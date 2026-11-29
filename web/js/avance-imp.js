@@ -62,5 +62,5 @@ async function avImpGo(){const I=AVI,p=AVP.get(I.pid);if(!I||!p||I.busy||!avaCfg
     const pk=o.old?o.old.piso:o.piso/* la fila que ya existe se corrige en SU documento */,R=byPiso.get(pk)||{};R[id]=o.old?{q}:{amb:o.amb,sec:'',desc:o.desc.slice(0,160),und:o.und.slice(0,10),q,et:null,o:t0+m,an:(S.amb.get(o.amb)||{}).name||o.an};byPiso.set(pk,R)});
   const eq={niv:{},amb:{}};for(const a in I.niv)if(I.niv[a])eq.niv[a]=I.niv[a];for(const a in I.amb)if(I.amb[a])eq.amb[a]=I.amb[a];
   try{const b=db.batch();b.set(fcol('avp').doc(p.id),{eq,by:w.by,n:w.n,t:w.t},{merge:true});byPiso.forEach((R,pi)=>b.set(fcol('avm').doc(p.id+'_'+pi),{p:p.id,piso:pi,r:R,by:w.by,t:w.t},{merge:true}));
-    await bgWrite(b.commit());AVI=null;lqClose();toast(`Importado: ${P.nu} filas nuevas${P.ch?', '+P.ch+' actualizadas':''}${P.skip?' · '+P.skip+' sin importar':''}`);requestRender()}
+    const pr=b.commit();bgWrite(pr);/* bgWrite avisa del error pero no lo deja pasar: aquí se espera la respuesta real de la base */await pr;AVI=null;lqClose();toast(`Importado: ${P.nu} filas nuevas${P.ch?', '+P.ch+' actualizadas':''}${P.skip?' · '+P.skip+' sin importar':''}`);requestRender()}
   catch(err){I.busy=false;toast('No se pudo importar: '+(err.code||err.message))}}

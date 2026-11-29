@@ -608,3 +608,77 @@ test('Avance: el material se reparte por orden de instalación: qué puedo insta
   const card = page.locator('.avrcard', { hasText: 'Material en obra' }); await expect(card).toContainText('Mobiliario'); await expect(card).toContainText('65 %'); await expect(card).toContainText('7 und');
   noErrors(errors);
 });
+
+// ── Revisión de Codex (29-11-2026): cinco defectos de funcionalidad, cada uno con su prueba ──
+test('Avance: una fila «por metrar» de otra unidad no cambia el avance del grupo', async ({ page }) => {
+  const errors = await openApp(page);
+  const r = await page.evaluate(() => {
+    const ex = { b: { _: { '2026-10-01': 10 } } }, a = { id: 'a', und: 'm²', q: 100, et: null }, b = { id: 'b', und: 'm²', q: 10, et: null }, z = { id: 'z', und: 'und', q: 0, et: null };
+    return { sin: avGrpPct(ex, [a, b]), con: avGrpPct(ex, [a, b, z]), dia: avGrpDay(ex, [a, b, z], '2026-10-01'), solo: avGrpPct(ex, [z]), nada: avGrpPct(ex, []) };
+  });
+  expect(r.sin).toBeCloseTo(10 / 110, 6);
+  expect(r.con).toBeCloseTo(10 / 110, 6);        // antes: 50 % (promedio simple por la unidad de la fila sin metrado)
+  expect(r.dia).toBeCloseTo(10 / 110, 6);
+  expect([r.solo, r.nada]).toEqual([0, 0]);
+  noErrors(errors, 'por metrar');
+});
+
+test('Avance en el celular: «Todo lo que falta» no completa las filas ocultas por la búsqueda', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ex2 = extra.map(x => x[1] === 'pm_p1' && x[0] === 'avm' ? ['avm', 'pm_p1', { ...x[2], r: { ...x[2].r, r9: { amb: 'a1', sec: '', desc: 'Puerta', und: 'und', q: 3, et: null, o: 9, an: 'Dpto 101' } } }] : x);
+  const errors = await abrir(page, { as: 'campo', extra: ex2 });
+  await page.fill('#avq', 'Puerta');
+  await expect(page.locator('.avcard')).toHaveCount(1);
+  await page.click('.avcard[data-avgrp="p1~Aa1"]');
+  await expect(page.locator('.avcrow')).toHaveCount(1);                 // solo se ve la puerta
+  await page.click('[data-av="todo"]');
+  await expect.poll(() => page.evaluate(k => ((__dbGet('ava', k) || {}).c || {})['2026-10-01'], SEM)).toEqual({ r9: { _: 3 } });   // el escritorio (r1), oculto, no se toca
+  noErrors(errors, 'todo con búsqueda');
+});
+
+test('Avance: deshacer una fila nueva no la quita si otra persona ya le registró avance', async ({ page }) => {
+  const errors = await abrir(page);
+  await page.click('[data-av="edf"]');
+  await page.locator('tr.avgho[data-g="p1||a1"] .gd').click();
+  await page.keyboard.type('Puerta'); await page.keyboard.press('Enter'); await page.keyboard.type('3'); await page.keyboard.press('Enter');
+  await expect(page.locator('tr.avrw')).toHaveCount(4);
+  const rid = await page.evaluate(() => Object.entries(__dbGet('avm', 'pm_p1').r).find(x => x[1].desc === 'Puerta')[0]);
+  await page.evaluate(([k, id]) => { window.__dbRemote = true; return fcol('ava').doc(k).set({ p: 'pm', piso: 'p1', w: '2026-09-28', c: { '2026-09-30': { [id]: { _: 2 } } }, log: [] }, { merge: true }).then(() => { window.__dbRemote = false; }); }, [SEM, rid]);
+  await expect(celda(page, `c|${rid}|_|2026-09-30`)).toHaveText('2');
+  await page.locator('tr.avrw', { hasText: 'Silla' }).click();          // fuera de la línea en blanco
+  await page.click('[data-av="undo"]');
+  await expect(page.locator('#toast')).toContainText('otra persona');
+  await expect(page.locator('tr.avrw')).toHaveCount(4);
+  expect((await page.evaluate(() => __dbGet('avm', 'pm_p1'))).r[rid].arch).toBeFalsy();
+  noErrors(errors, 'deshacer fila con avance ajeno');
+});
+
+test('Avance: pegar un bloque que mueve cantidad de un día a otro no pierde avance', async ({ page }) => {
+  const errors = await abrir(page);
+  await escribir(page, 'c|r2|_|2026-09-29', 4);                         // la silla (4 und) completa el martes
+  await expect.poll(() => page.evaluate(k => ((__dbGet('ava', k) || {}).c || {})['2026-09-29'], SEM)).toEqual({ r2: { _: 4 } });
+  await celda(page, 'c|r2|_|2026-09-28').click();
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.setData('text', '4\t0'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await expect(celda(page, 'c|r2|_|2026-09-28')).toHaveText('4');       // antes: se recortaba a 0 y el total quedaba en 0
+  const c = await page.evaluate(k => __dbGet('ava', k).c, SEM);
+  expect(c['2026-09-28'].r2._).toBe(4); expect((c['2026-09-29'] || {}).r2 ? c['2026-09-29'].r2._ || 0 : 0).toBe(0);
+  // y lo que de verdad no cabe se sigue ajustando: 3 + 3 sobre 4 und deja 3 + 1
+  await celda(page, 'c|r2|_|2026-09-28').click();
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.setData('text', '3\t3'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await expect(page.locator('#toast')).toContainText('ajustada');
+  const c2 = await page.evaluate(k => __dbGet('ava', k).c, SEM);
+  expect([c2['2026-09-28'].r2._, c2['2026-09-29'].r2._]).toEqual([3, 1]);
+  noErrors(errors, 'pegar bloque');
+});
+
+test('Avance: si la base rechaza la importación, no dice «Importado» y la ventana sigue abierta', async ({ page }) => {
+  const errors = await abrir(page);
+  await page.evaluate(() => { const ob = db.batch.bind(db); db.batch = () => { const b = ob(); b.commit = () => Promise.reject(Object.assign(new Error('rechazado'), { code: 'unavailable' })); return b; }; });
+  await page.click('[data-av="imp"]'); await page.fill('#avitxt', 'partida,codigo,descripcion,unidad,plano,nivel,ambiente,cantidad\nMobiliario,M-1,MESA,und,AB-02,PRIMER PISO,DPTO 101,5'); await page.click('[data-avi="read"]');
+  await expect(page.locator('[data-avi="go"]')).toBeEnabled();
+  await page.click('[data-avi="go"]');
+  await expect(page.locator('#toast')).toContainText('No se pudo importar');
+  await expect(page.locator('#lqm')).toHaveCount(1);
+  expect(Object.keys((await page.evaluate(() => __dbGet('avm', 'pm_p1'))).r)).toHaveLength(2);
+  noErrors(errors, 'importación rechazada');
+});

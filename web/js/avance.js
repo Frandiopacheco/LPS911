@@ -89,7 +89,7 @@ function renderAReg(main){ensureAv();const p=avCur();avSubData(p?p.id:'');
        Se busca en la descripción y en los nombres del ambiente, del sector y del piso */
     let rows=qw.length?rows0.filter(r=>{const a=r.amb?avAmb(r.amb):null,s=r.sec?avSec(r.sec):null,pi=S.pis.get(r.piso)||ARCH.pis.get(r.piso),tx=mnk(r.desc+' '+(a?a.name||'':r.an||'')+' '+(s?s.name||'':'')+' '+(pi?pi.name||'':''));return qw.some(W=>W.every(w=>tx.includes(w)))}):rows0;
     /* material: «qué puedo instalar» = filas por terminar con material (aunque sea para una parte); «sin material» = las frenadas */
-    const MA=avMatOf(p,D);if(!MA)AV.mf='';if(AV.mf)rows=rows.filter(r=>{const a=MA.R.get(r.id);return!!a&&(AV.mf==='con'?a.st==='ok'||a.st==='par':a.st==='sin')});AV.nf=rows0.length-rows.length;
+    const MA=avMatOf(p,D);if(!MA)AV.mf='';if(AV.mf)rows=rows.filter(r=>{const a=MA.R.get(r.id);return!!a&&(AV.mf==='con'?a.st==='ok'||a.st==='par':a.st==='sin')});AV.nf=rows0.length-rows.length;AV.vis=new Set(rows.map(r=>r.id));/* lo que está a la vista: «Todo lo que falta» no toca lo oculto por la búsqueda o el filtro */
     h+=`<div class="avbar">${rows0.length?`<input class="tin avq" id="avq" data-fk="avq" type="search" placeholder="Buscar ambiente o fila (varios: separa con coma)" value="${esc(AV.q||'')}" aria-label="Buscar">${qw.length?`<button class="ib" data-av="qclr" title="Quitar la búsqueda">✕ Quitar búsqueda</button>`:''}`:''}<select class="tin" id="avp" aria-label="Partida">${parts.map(x=>`<option value="${esc(x.id)}"${x.id===p.id?' selected':''}>${esc(x.nom)}</option>`).join('')}</select>
       ${MA?`<select class="tin" id="avmf" aria-label="Filtrar por material" title="Según lo que hay en obra (botón «Material»)"><option value="">Material: todo</option><option value="con"${AV.mf==='con'?' selected':''}>Con material (se puede instalar)</option><option value="sin"${AV.mf==='sin'?' selected':''}>Sin material</option></select>`:''}
       <select class="tin" id="avpiso" aria-label="Piso"><option value="">Todos los pisos</option>${pisoOptsZG(avPisoOpts(ps,rows0),U.piso)}</select>
@@ -138,8 +138,8 @@ function avGridHtml(p,D,rows){const ex=D.ex,C=avWeeks(p),reg=avaReg(),cfg=avaCfg
     if(ini)t+=c(AV_INI,'');C.W.forEach(w=>{if(wo(w))w.days.forEach(d=>t+=c(d,dcls(d)));const s=w.days.reduce((a,d)=>a+(fn(d)||0),0);t+=`<td class="num avwt">${ro(s)}</td>`});return t};
   const MA=avMatOf(p,D);
   const dot=(c,tx)=>`<i class="avdt ${c}" title="${esc(tx)}" aria-label="${esc(tx)}"></i>`;
-  const grp=(cls,lab,rs,key,dep)=>{const sm=avSame(rs),v=avGrpPct(ex,rs),t=avSumQ(rs),o=!AV.C.has(key),n=rs.filter(r=>avOver(ex,r)||avFrac(ex,r)).length;
-    return`<tr class="${cls}" data-avcol="${esc(key)}"><td class="avs0${wide?'':' avskl'}" title="${esc(lab)}"><div class="avdw">${ind(dep)}<span class="avnt">${o?'▾':'▸'} ${esc(lab)}</span>${MA&&cls==='avam'&&rs.length?avMatTag(avMatGrp(MA,rs[0].amb&&MA.byAmb.get(rs[0].piso+'|'+rs[0].amb)||rs)):''}${edf&&key&&rs.length?(AV.gr.set(key,{lab,ids:rs.map(r=>r.id)}),`<button type="button" class="avdel" data-avdel="g:${esc(key)}" title="Quitar de la partida las ${rs.length} filas de ${esc(lab)}" aria-label="Quitar las filas de ${esc(lab)}">✕</button>`):''}</div></td><td class="${kU.c}"${kU.a}>${!rs.length?'':sm?esc(rs[0].und):'<span class="avmu">varias</span>'}</td><td class="num${kQ.c}"${kQ.a}>${sm&&rs.length?avF(t):''}</td><td class="num${kA.c}"${kA.a}>${sm&&rs.length?avF(v*t):''}</td><td class="avpc${kP.c}"${kP.a}>${rs.length?avBar(v):''}${n?dot('w',n+(n===1?' fila con aviso':' filas con aviso')):''}</td>${days(d=>!rs.length?0:pct?avGrpDay(ex,rs,d)*100:sm?avGrpDay(ex,rs,d)*t:0)}</tr>`};
+  const grp=(cls,lab,rs,key,dep)=>{const MQ=rs.filter(r=>+r.q>0)/* las filas «por metrar» no deciden la unidad del grupo, igual que en avGrpPct */,sm=avSame(MQ.length?MQ:rs),v=avGrpPct(ex,rs),t=avSumQ(rs),o=!AV.C.has(key),n=rs.filter(r=>avOver(ex,r)||avFrac(ex,r)).length;
+    return`<tr class="${cls}" data-avcol="${esc(key)}"><td class="avs0${wide?'':' avskl'}" title="${esc(lab)}"><div class="avdw">${ind(dep)}<span class="avnt">${o?'▾':'▸'} ${esc(lab)}</span>${MA&&cls==='avam'&&rs.length?avMatTag(avMatGrp(MA,rs[0].amb&&MA.byAmb.get(rs[0].piso+'|'+rs[0].amb)||rs)):''}${edf&&key&&rs.length?(AV.gr.set(key,{lab,ids:rs.map(r=>r.id)}),`<button type="button" class="avdel" data-avdel="g:${esc(key)}" title="Quitar de la partida las ${rs.length} filas de ${esc(lab)}" aria-label="Quitar las filas de ${esc(lab)}">✕</button>`):''}</div></td><td class="${kU.c}"${kU.a}>${!rs.length?'':sm?esc((MQ[0]||rs[0]).und):'<span class="avmu">varias</span>'}</td><td class="num${kQ.c}"${kQ.a}>${sm&&rs.length?avF(t):''}</td><td class="num${kA.c}"${kA.a}>${sm&&rs.length?avF(v*t):''}</td><td class="avpc${kP.c}"${kP.a}>${rs.length?avBar(v):''}${n?dot('w',n+(n===1?' fila con aviso':' filas con aviso')):''}</td>${days(d=>!rs.length?0:pct?avGrpDay(ex,rs,d)*100:sm?avGrpDay(ex,rs,d)*t:0)}</tr>`};
   const row=(r,dep)=>{const v=avRowPct(ex,r),he=avHasEt(r);let al='';if(avOver(ex,r))al+=dot('w','Supera el metrado');const ma=MA&&MA.R.get(r.id);if(ma&&ma.st==='sin')al+=dot('b','Sin material: lo que hay en obra de este tipo no alcanza para esta fila (ver «Material»)');else if(ma&&ma.st==='par')al+=dot('p',`Material para ${avF(avR4(ma.give))} de ${avF(avR4(ma.falta))} que faltan`);else if(ma&&ma.st==='ok')al+=dot('g','Hay material en obra para terminar esta fila');if(avFrac(ex,r))al+=dot('n','Fracción de unidad (p. ej. 2.5 und)');
     let t=`<tr class="avrw${he?' avmad':''}"><td class="avs0${wide?'':' avskl'}" title="${esc(r.desc)}"><div class="avdw">${ind(dep)}${he?`<button type="button" class="avetg" data-avet="${esc(r.id)}" aria-expanded="${!AV.C.has('e:'+r.id)}" title="${AV.C.has('e:'+r.id)?'Mostrar':'Ocultar'} las etapas de esta fila" aria-label="${AV.C.has('e:'+r.id)?'Mostrar':'Ocultar'} las etapas">${AV.C.has('e:'+r.id)?'▸':'▾'}</button>`:''}${cfg?`<span class="aved avnm" contenteditable="true" data-k="d|${esc(r.id)}" data-o="${esc(r.desc)}" title="${esc(r.desc)}">${esc(r.desc)}</span><button type="button" class="avmb" data-avm="${esc(r.id)}" title="Etapas y opciones de la fila" aria-label="Opciones de la fila">⋯</button>${edf?`<button type="button" class="avdel" data-avdel="r:${esc(r.id)}" title="Quitar esta fila" aria-label="Quitar la fila">✕</button>`:''}`:`<span class="avnt" title="${esc(r.desc)}">${esc(r.desc)}</span>`}</div></td>${cfg?`<td class="aved avtx${kU.c}"${kU.a} contenteditable="true" data-k="u|${esc(r.id)}" data-o="${esc(r.und)}">${esc(r.und)}</td>`:`<td class="${kU.c}"${kU.a}>${esc(r.und)}</td>`}${edc('q|'+r.id,avE(r.q),kQ.c,cfg,kQ.a)}<td class="num${kA.c}"${kA.a}>${r.q>0?avF(v*r.q):''}</td><td class="avpc${kP.c}"${kP.a}>${r.q>0?avBar(v)+al:'<span class="avmu" title="Escribe su metrado para poder registrar el avance">por metrar</span>'}</td>`;
     /* la fila con etapas no se llena: en % muestra lo que aportó cada día; en cantidad queda en blanco (sumar etapas no da una cantidad real) */
@@ -192,7 +192,9 @@ function avUndo(redo){const p=avCur(),from=redo?AVU.r:AVU.u,to=redo?AVU.u:AVU.r;
   try{(redo?g:[...g].reverse()).forEach(o=>{
       if(o.k==='c'){const cur=avCell(ex,o.row.id,o.et,o.d);if(Math.abs(cur-(redo?o.a:o.b))>1e-9){skip++;return}cells.push({row:o.row,et:o.et,d:o.d,q:redo?o.b:o.a,old:cur})}
       else if(o.k==='r'){const cur=((AVM.get(p.id+'_'+o.row.piso)||{}).r||{})[o.row.id]||{},exp=redo?o.a:o.b;if(Object.keys(exp).some(k=>nz(cur[k])!==nz(exp[k]))){skip++;return}avRowPatch(p,o.row,redo?o.b:o.a)}
-      else avRowPatch(p,o.row,{arch:redo?null:avWho()})});
+      else{/* fila nueva: si después alguien le registró avance (que no sea el de esta misma acción, que ya va en `cells`), no se quita */
+        if(!redo){const E=ex[o.row.id]||{};let otro=false;for(const et in E)for(const d in E[et]){const c=cells.find(x=>x.row.id===o.row.id&&x.et===et&&x.d===d);if(Math.abs(c?c.q:+E[et][d]||0)>1e-9)otro=true}if(otro){skip++;return}}
+        avRowPatch(p,o.row,{arch:redo?null:avWho()})}});
     avPutCells(p,cells.filter(c=>Math.abs(c.q-c.old)>1e-9))}finally{AVU.lock=false}
   to.push(g);const n=g.length-skip;toast((n>0?`${redo?'Rehecho':'Deshecho'}: ${n===1?'1 cambio':n+' cambios'}`:`No se ${redo?'rehízo':'deshizo'} nada`)+(skip?` · ${skip} ${skip===1?'lo cambió':'los cambió'} otra persona después y no se ${skip===1?'tocó':'tocaron'}`:''));AV.pend=false;requestRender()}
 /* Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z). Si se está tecleando en una celda o en un campo, deshace lo tecleado (lo hace el navegador) */
@@ -317,7 +319,7 @@ function avKey(e){const t=e.target;if(U.tab!=='areg'||!t.classList)return;
 function avPaste(e){const t=e.target&&e.target.closest?e.target.closest('.aved,.avgh'):null;if(U.tab!=='areg'||!t)return;const raw=(e.clipboardData||window.clipboardData).getData('text');e.preventDefault();
   const M=String(raw||'').replace(/\r\n?/g,'\n').replace(/\n$/,'').split('\n').map(l=>l.split('\t'));const k0=t.classList.contains('aved')?t.dataset.k.split('|'):null;
   if(!k0||(M.length===1&&M[0].length===1)||k0[0]==='n'||k0[0]==='w'){document.execCommand('insertText',false,String(M[0][0]||'').trim());return}
-  const accM=new Map();let adj=0;
+  let adj=0;
   const p=avCur(),D=avData();if(!p||!avReady(p))return;const day=k0[0]==='c',sel=day?'tr.avrw:not(.avmad),tr.avet':'tr.avrw',col0=avColOf(t),cells=[],rowsPatch=new Map();let tr=t.closest('tr'),bad=0,n=0,skip=0;
   for(const line of M){if(!tr)break;const L=[...tr.querySelectorAll('.aved')],i0=L.findIndex(x=>avColOf(x)===col0);
     line.forEach((txt,j)=>{txt=txt.trim();let c=null;
@@ -327,10 +329,14 @@ function avPaste(e){const t=e.target&&e.target.closest?e.target.closest('.aved,.
       if(k[0]==='d'||k[0]==='u'){if(txt&&avaCfg()){P.patch[k[0]==='d'?'desc':'und']=txt.slice(0,k[0]==='d'?160:10);rowsPatch.set(row.id,P);n++}return}
       const v=txt===''?0:avNum(txt);if(txt!==''&&(!/^[\d\s.,%]+$/.test(txt)||!(v>=0))){bad++;return}
       if(k[0]==='q'){if(v>0&&avaCfg()){P.patch.q=avR4(v);rowsPatch.set(row.id,P);n++}return}
-      if(row.q>0&&avaReg()){const pc=U.avPct||txt.includes('%'),old=avCell(D.ex,row.id,k[2],k[3]),ak=row.id+'|'+k[2],base=accM.has(ak)?accM.get(ak):avAcc(D.ex,row.id,k[2]);let q=avR4(pc?v/100*row.q:v);
-        /* al pegar no se pregunta celda por celda: lo que superaría el metrado se ajusta para cuadrar y se avisa cuántas */
-        if(q>old&&base-old+q>row.q+1e-9){q=avR4(Math.max(old,row.q-(base-old)));adj++}accM.set(ak,base-old+q);cells.push({row,et:k[2],d:k[3],q,old});n++}else if(txt)skip++});
+      if(row.q>0&&avaReg()){const pc=U.avPct||txt.includes('%'),old=avCell(D.ex,row.id,k[2],k[3]),q=avR4(pc?v/100*row.q:v);
+        cells.push({row,et:k[2],d:k[3],q,old});n++}else if(txt)skip++});
     do{tr=tr.nextElementSibling}while(tr&&!tr.matches(sel))}
+  /* al pegar no se pregunta celda por celda: lo que superaría el metrado se ajusta para cuadrar y se avisa cuántas. Primero se junta todo lo
+     pegado en una fila (o etapa) y recién ahí se mira el metrado, para que mover cantidad de un día a otro no pierda nada (como el Excel) */
+  const porFila=new Map();cells.forEach(c=>{const ak=c.row.id+'|'+c.et;porFila.set(ak,[...(porFila.get(ak)||[]),c])});
+  porFila.forEach(L=>{L.sort((a,b)=>a.d===AV_INI?-1:b.d===AV_INI?1:a.d<b.d?-1:1);let over=avAcc(D.ex,L[0].row.id,L[0].et)+L.reduce((s,c)=>s+c.q-c.old,0)-L[0].row.q;
+    for(let i=L.length-1;i>=0&&over>1e-9;i--){const c=L[i],cut=Math.min(over,c.q-c.old);if(cut>1e-9){c.q=avR4(c.q-cut);over-=cut;adj++}}});
   avUGroup(()=>{rowsPatch.forEach(x=>avRowPatch(p,x.row,x.patch));avPutCells(p,cells.filter(c=>Math.abs(c.q-c.old)>1e-9))});
   t.textContent=t.dataset.o||'';/* lo que estuviera a medio escribir no debe pisar lo pegado */t.blur();AV.pend=false;
   toast((n?`Pegado: ${n} celda${n===1?'':'s'}`:'No había celdas donde pegar eso')+(skip?` · ${skip} sin pegar (semana plegada, fuera de las fechas o fila sin metrado)`:'')+(adj?` · ${adj} ajustada${adj===1?'':'s'} para no superar el metrado`:'')+(bad?` · ${bad} no eran números`:''));requestRender()}
@@ -367,8 +373,8 @@ function avClick(e){if(U.tab!=='areg')return;const g=a=>{const el=e.target.close
     else if(v==='pmenu'){const c=avCur();openPop(e.target.closest('[data-av]'),`<div class="ph">${esc(c?c.nom:'Partida')}</div><button data-do="ed">✎ Nombre y fechas…</button><button data-do="nw">＋ Nueva partida…</button>`,{ed:()=>avPartDlg(avCur()),nw:()=>avPartDlg(null)})}
     else if(v==='undo')avUndo(false);else if(v==='redo')avUndo(true);else if(v==='todo')avTodo();return}
   else return;requestRender()}
-/** celular: completa de un toque lo que falta en el lugar abierto */
-function avTodo(){const p=avCur(),D=avData();if(!p||!avaReg()||!avReady(p))return;let g=null;avCelAll(D.rows).forEach(x=>x.G.forEach(y=>{if(y.k===AV.grp)g=y}));if(!g)return;let n=0;
+/** celular: completa de un toque lo que falta en el lugar abierto (solo las filas que se ven: la búsqueda y el filtro de material también valen aquí) */
+function avTodo(){const p=avCur(),D=avData();if(!p||!avaReg()||!avReady(p))return;let g=null;avCelAll(AV.vis?D.rows.filter(r=>AV.vis.has(r.id)):D.rows).forEach(x=>x.G.forEach(y=>{if(y.k===AV.grp)g=y}));if(!g)return;let n=0;
   avUGroup(()=>g.rows.forEach(r=>avEtOf(r).forEach(e=>{const fa=r.q-avAcc(D.ex,r.id,e.id);if(fa>1e-9){const c=avCell(D.ex,r.id,e.id,AV.day);avPutCell(p,r,e.id,AV.day,avR4(c+fa),c);n++}})));
   toast(n?`Completado: ${n} fila${n===1?'':'s'}`:'No faltaba nada aquí');requestRender()}
 
