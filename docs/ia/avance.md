@@ -162,6 +162,17 @@ El dueño propuso un interruptor para columnas de llegada de material; se analiz
 - `tests/e2e/avance.spec.js` (15; las dos últimas son «material en obra por tipo» y «reparto por orden de instalación»; las cuatro últimas: quitar filas y grupos, ida y vuelta con Excel, mover entre días y conflictos, y permisos del ingeniero de campo; incluye «fila de total, buscar, reordenar y rango» y «Resumen»): cálculo; registro con historial, confirmación al superar el metrado y fracción de unidad; interruptor Cantidad | %, pesos de etapas, unidades mezcladas y permisos de lectura; partida nueva, filas desde la tabla y etapas; importar con equivalencias; celular.
 - `tests/rules/firestore.test.mjs` «avance: …».
 
+## Revisión de Codex (29-11-2026): cinco correcciones
+
+Primera revisión hecha con Codex desde Claude Code (`auditoria-externa.md` sección 5): 19 hallazgos; el dueño aprobó corregir cinco. Cada uno tiene su prueba en `avance.spec.js` (falla con el código anterior).
+- **«Todo lo que falta» (celular) solo completa lo que se ve.** `renderAReg` guarda en `AV.vis` los ids de las filas que pasaron la búsqueda y el filtro de material, y `avTodo` solo toma esas. Antes completaba también las filas ocultas del ambiente.
+- **Las filas «por metrar» no deciden el tipo de promedio.** `avGrpPct` y `avGrpDay` apartan las filas sin metrado **antes** de mirar si las unidades son iguales (antes, una fila sin metrado de otra unidad pasaba el grupo a promedio simple: de 9 % a 50 %). El Resumen ya las apartaba.
+- **Importar espera la respuesta de la base.** `avImpGo` espera el `commit()` directo; `bgWrite` avisa del error pero resuelve igual, así que antes salía «Importado» aunque la base lo rechazara. Ojo con ese patrón: `await bgWrite(...)` nunca entra al `catch`.
+- **Deshacer una fila nueva no la quita si ya tiene avance de otra persona.** `avUndo` mira lo ejecutado de la fila (descontando las celdas que la misma acción va a deshacer); si queda algo, no la archiva y lo cuenta en «lo cambió otra persona después».
+- **Pegar un bloque mira el metrado con todo el bloque junto,** por fila o etapa, y recorta las subidas desde el último día (igual que el Excel). Antes iba celda por celda y pegar «10, 0» sobre «0, 10» dejaba el total en 0.
+
+Lo que no se corrigió quedó en la lista de abajo.
+
 ## Pendiente
 
 - El global del Resumen suma también lo registrado en días futuros; las columnas por semana llegan hasta la semana actual, así que pueden no cuadrar si se llenó hacia adelante.
@@ -178,3 +189,15 @@ El dueño propuso un interruptor para columnas de llegada de material; se analiz
 - Quitar una etapa con avance deja ese avance en la base sin forma de recuperarlo desde la pantalla: decidir con el dueño si la etapa se archiva en vez de quitarse.
 - Reordenar filas dentro de un ambiente (hoy van en el orden en que se crearon).
 - Opcional, si el dueño lo pide: que el SC y su capataz registren solo su partida, y el puente con la Matriz o Productividad.
+- De la revisión de Codex (29-11-2026), ciertos pero sin corregir (decidir con el dueño si alguno molesta en obra):
+  - Un Excel con el mismo ID repetido en dos líneas puede pasar del metrado sin aviso (el tope se calcula por línea).
+  - Dos personas en la misma celda: gana la última; en días distintos pueden pasar juntas el metrado (la app solo compara con lo que tiene a la vista).
+  - Dos editores importando el mismo archivo a la vez duplican filas.
+  - `avNum` asume el formato peruano (`1,234.50`): «1.234,50» se lee 1,2345, y `parseFloat` acepta «1.2.3» y «12abc». Convendría rechazar lo mal formado.
+  - `mnk()` iguala `m`, `m²` y `m³` al importar y en Material (solo afecta filas con la misma descripción en el mismo ambiente).
+  - `ava.log`: las reglas solo exigen que no se acorte; se puede reemplazar por otro del mismo tamaño saltándose la pantalla.
+  - Si `meta/mods.ava` llegara a incluir `capataz` (respaldo o edición a mano), las reglas le dejarían leer Avance aunque la pantalla no.
+  - La etiqueta del último punto de la curva usa el global sin corte de fecha; con avance en días futuros no coincide con el punto.
+  - `avRowDay` usa la cantidad bruta: si se bajó el metrado después, el aporte diario en % puede no cuadrar con el acumulado.
+  - El «Aplicados N cambios» del Excel sale antes de la respuesta de la base (escribe por el camino normal, que sí avisa si falla).
+  - Sin contrastar todavía: Excel con piso y sector cuando hay ambientes del mismo nombre; acortar las fechas de la partida oculta registros que siguen contando (y la grilla tiene tope de 104 semanas); cambiar la unidad con registros cargados; cantidades menores a 0,005 se ven en blanco; no hay pantalla para recuperar filas o partidas archivadas.
