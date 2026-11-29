@@ -682,3 +682,45 @@ test('Avance: si la base rechaza la importación, no dice «Importado» y la ven
   expect(Object.keys((await page.evaluate(() => __dbGet('avm', 'pm_p1'))).r)).toHaveLength(2);
   noErrors(errors, 'importación rechazada');
 });
+
+// ── Revisión visual de Codex en Chromium (29-11-2026) ──
+test('Avance en el celular: la cantidad acepta coma o punto, y lo que no es un número no se guarda', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await abrir(page, { as: 'campo' });
+  await page.click('.avcard[data-avgrp="p1~Aa1"]');
+  const inp = page.locator('[data-avin="r1|_"]');
+  await expect(inp).toHaveAttribute('inputmode', 'decimal');
+  await inp.fill('2,5'); await inp.blur();                                  // antes: el campo numérico descartaba la coma y guardaba 25
+  await expect.poll(() => page.evaluate(k => ((__dbGet('ava', k) || {}).c || {})['2026-10-01'], SEM)).toEqual({ r1: { _: 2.5 } });
+  await inp.fill('1.5'); await inp.blur();
+  await expect.poll(() => page.evaluate(k => __dbGet('ava', k).c['2026-10-01'].r1._, SEM)).toBe(1.5);
+  for (const malo of ['abc', '1.2.3', '2,5,1']) { await inp.fill(malo); await inp.blur(); await expect(page.locator('#toast')).toContainText('no es una cantidad'); }
+  expect(await page.evaluate(k => __dbGet('ava', k).c['2026-10-01'].r1._, SEM)).toBe(1.5);
+  // fuera de las fechas de la partida, el aviso sale junto al selector de día (antes quedaba debajo de las filas)
+  await page.evaluate(() => { AV.day = '2026-09-01'; requestRender(); });
+  await expect(page.locator('.avcday + .avnote')).toContainText('fuera de las fechas');
+  noErrors(errors, 'celular coma');
+});
+
+test('Avance: una celda del Excel con error de fórmula no borra el avance', async ({ page }) => {
+  const errors = await abrir(page);
+  await escribir(page, 'c|r1|_|2026-09-29', 3);
+  const r = await page.evaluate(() => {
+    const wb = avXlErrCells({ SheetNames: ['h'], Sheets: { h: { '!ref': 'A1:B1', A1: { t: 'e', v: 7, w: '#DIV/0!' }, B1: { t: 'n', v: 2 } } } });
+    const D = avData(), aoa = avXlAoa(avCur(), D.rows, D.ex, NOW() - 5000), c = aoa[1].indexOf('29/09/2026');
+    aoa.find(x => x[0] === 'r1')[c] = wb.Sheets.h.A1.v;                     // lo que llega al importador en vez de una celda vacía
+    const P = avXlPlan(aoa, false); return { cel: wb.Sheets.h.A1, b: wb.Sheets.h.B1.v, cells: P.cells.length, errs: P.errs };
+  });
+  expect(r.cel).toEqual({ t: 's', v: '#DIV/0!' }); expect(r.b).toBe(2);
+  expect(r.cells).toBe(0); expect(r.errs.join(' ')).toContain('#DIV/0!');   // antes: 3 → 0 sin aviso
+  noErrors(errors, 'excel error de fórmula');
+});
+
+test('Avance: el lector abre el historial de una celda', async ({ page }) => {
+  const ex2 = [...extra, ['ava', SEM, { p: 'pm', piso: 'p1', w: '2026-09-28', c: { '2026-09-29': { r1: { _: 3 } } }, log: [{ d: '2026-09-29', r: 'r1', e: '_', a: 0, q: 3, n: 'Camila Campo', by: 'campo@x.pe', t: 1790000000000 }] }]];
+  const errors = await abrir(page, { as: 'lector', extra: ex2 });
+  await expect(page.locator('.aved')).toHaveCount(0);
+  await page.locator('td[data-h="c|r1|_|2026-09-29"]').click({ button: 'right' });
+  await expect(page.locator('.avhist')).toContainText('0 → 3 und'); await expect(page.locator('.avhist')).toContainText('Camila Campo');
+  noErrors(errors, 'historial lector');
+});
