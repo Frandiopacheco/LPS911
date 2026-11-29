@@ -173,6 +173,15 @@ Primera revisión hecha con Codex desde Claude Code (`auditoria-externa.md` secc
 
 Lo que no se corrigió quedó en la lista de abajo.
 
+### Revisión visual en Chromium (29-11-2026, misma fecha)
+
+Segunda pasada: Codex usó la app en Chromium (computadora y celular, claro y oscuro, cuatro roles) con una planilla de 25 filas; 18 hallazgos con captura. El dueño dijo «decide tú y corrige»; se corrigió esto:
+- **Celular, cantidad con coma:** el campo `data-avin` pasó de `type="number"` a `type="text"` con `inputmode="decimal"`. El numérico descartaba la coma en algunos teclados y «2,5» se guardaba como 25, sin aviso. Ahora vale coma o punto (`avNum`) y lo que no es una cantidad («abc», «1.2.3») no se guarda: avisa y vuelve lo anterior. No vuelvas a `type="number"`.
+- **Excel con error de fórmula:** `avXlErrCells` pasa las celdas `#DIV/0!`, `#N/A`… como texto antes de leer la hoja; SheetJS las entregaba vacías y el importador las leía como 0 (borraba el avance de ese día). Ahora salen como dato que no se importa.
+- **Historial para quien no edita:** las celdas de día no editables llevan `data-h` y `avCtx` las acepta (el lector no podía ver quién registró).
+- **Celular:** el aviso «Ese día está fuera de las fechas de la partida» sale junto al selector de día, con el rango; antes quedaba debajo de las filas. En «Supera el metrado» la frase de cada botón va en un `<span>` (el `.ib` es flex y partía la frase en tres). Botones `%` y nombres de partida del Resumen con 40 px.
+- **Textos:** el buscador dice «Buscar (usa comas)» (el anterior se cortaba) y explica el resto en el `title`; el resumen del Excel dice de qué ambiente es cada cambio y habla de «datos del archivo que no se importan», no de «líneas»; la alerta de una fila sin etapas dice cuánto hay registrado y cuál es el metrado.
+
 ## Pendiente
 
 - El global del Resumen suma también lo registrado en días futuros; las columnas por semana llegan hasta la semana actual, así que pueden no cuadrar si se llenó hacia adelante.
@@ -203,3 +212,11 @@ Lo que no se corrigió quedó en la lista de abajo.
   - Rehacer después de un deshacer que conservó una fila nueva vuelve a escribir `arch:null`: si otra persona la archivó entre ambos pasos, la reactiva (la pila de rehacer guarda el grupo entero, también lo que se saltó).
   - Si se pulsa «Ver todos» mientras una importación se guarda y esta falla, el botón Importar queda deshabilitado hasta reabrir la ventana.
   - Sin contrastar todavía: Excel con piso y sector cuando hay ambientes del mismo nombre; acortar las fechas de la partida oculta registros que siguen contando (y la grilla tiene tope de 104 semanas); cambiar la unidad con registros cargados; cantidades menores a 0,005 se ven en blanco; no hay pantalla para recuperar filas o partidas archivadas.
+- De la revisión visual de Codex (29-11-2026), sin tocar porque cambian un criterio (verlos con el dueño en la copia de prueba):
+  - «Acum.» nunca pasa del metrado (muestra 16 con 18 registrados; la alerta ya dice la cantidad real). Mostrar el real descuadraría los subtotales.
+  - El avance cargado en días futuros descuenta material hoy (Material no tiene corte de fecha).
+  - «✓ material» en un ambiente aunque uno de sus tipos no tenga «Llegó» cargado (no se controla).
+  - Pegar «50%» con el interruptor en Cantidad: una celda sola pide cambiar a %, un bloque lo convierte sin decirlo.
+  - Resumen en celular: al deslizar la tabla por piso se pierden los nombres de las partidas (falta fijar la primera columna) y las etiquetas de la curva quedan muy chicas.
+  - Material en celular: al abrir, el foco corre la tabla y tapa el inicio de los nombres.
+  - No es defecto: el selector de fecha en mes/día/año era del navegador de prueba; en un teléfono sigue el idioma del equipo.

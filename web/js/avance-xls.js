@@ -37,12 +37,17 @@ async function avXlExport(){const p=avCur();if(!p||!avReady(p))return;try{toast(
     X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa),AVX_ORIG);wb.Workbook={Sheets:[{Hidden:0},{Hidden:0},{Hidden:1}]};
     saveBlob(`${P().code||'LPS'}_Avance_${String(p.nom).replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').trim().replace(/\s+/g,'_')}_${todayIso()}.xlsx`,new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     toast('Excel descargado. Edítalo y vuelve a cargarlo con «Importar…».')}catch(e){toast('No se pudo generar el Excel: '+(e.message||e))}}
+/** celdas con error de fórmula (#DIV/0!, #N/A…): pasan como texto para que el importador las avise; si no, llegarían vacías y se leerían como 0 */
+const AVX_ERR=/^#(DIV\/0!|N\/A|VALUE!|REF!|NAME\?|NUM!|NULL!|ERROR)$/;
+function avXlErrCells(wb){wb.SheetNames.forEach(n=>{const ws=wb.Sheets[n];for(const a in ws)if(a[0]!=='!'&&ws[a]&&ws[a].t==='e')ws[a]={t:'s',v:String(ws[a].w||'#ERROR')}});return wb}
 /** lee el .xlsx elegido en «Importar…»: si es una planilla exportada, abre el resumen de cambios; si no, lo pasa al importador de filas */
 async function avXlRead(file){try{await loadXlsx();const X=window.XLSX,wb=X.read(new Uint8Array(await file.arrayBuffer()),{type:'array'});let aoa=null;
+    /* SheetJS entrega vacías las celdas con error de fórmula: aquí pasan como texto («#DIV/0!») para que se avisen y no se lean como 0 */
+    avXlErrCells(wb);
     const os=wb.Sheets[AVX_ORIG],orig=os?X.utils.sheet_to_json(os,{header:1,raw:true,defval:''}):null;
     for(const n of wb.SheetNames){if(n===AVX_ORIG)continue;const a=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(a[0]&&a[0][0]===AVX_MARK){aoa=a;break}if(!aoa)aoa=a}
     if(aoa&&aoa[0]&&aoa[0][0]===AVX_MARK){avXlOpen(aoa,orig&&orig[0]&&orig[0][0]===AVX_MARK&&orig[0][1]===aoa[0][1]?orig:null);return}
-    const ta=$('#avitxt');if(!ta||!avaCfg()){toast('Ese archivo no es una planilla descargada con «Exportar».');return}if(aoa){ta.value=aoa.map(r=>r.map(c=>String(c??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');avImpRead()}}
+    const ta=$('#avitxt');if(!ta||!avaCfg()){toast('Ese archivo no es una planilla descargada con «Exportar».');return}if(aoa){ta.value=aoa.map(r=>r.map(c=>String(c??'').replace(AVX_ERR,'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');avImpRead()}}
   catch(e){toast('No se pudo leer el Excel: '+(e.message||e))}}
 let AVX=null;
 /** compara la matriz del archivo con lo que hay → plan de cambios (función pura sobre el estado de la partida abierta) */
@@ -66,10 +71,10 @@ function avXlPlan(aoa,pisar,orig){const p=avCur(),D=avData(),ex=D.ex,P={errs:[],
     let over=avAcc(ex,row.id,etId)+ch.reduce((s,c)=>s+c.q-c.old,0)-q;
     for(let i=ch.length-1;i>=0&&over>1e-9;i--){const c=ch[i],cut=Math.min(over,c.q-c.old);if(cut>1e-9){c.q=avR4(c.q-cut);over-=cut;P.adj++}}
     ch.forEach(c=>{if(Math.abs(c.q-c.old)>1e-9)P.cells.push(c)})};
-  aoa.slice(2).forEach((r,i)=>{const ln=i+3,id=String(g(r,I.id)||'').trim(),desc=String(g(r,I.desc)||'').trim();if(!id&&!desc&&!r.some(x=>x!==''))return;
+  aoa.slice(2).forEach((r,i)=>{const ln=i+3,id=String(g(r,I.id)||'').trim(),desc=String(g(r,I.desc)||'').trim().replace(AVX_ERR,'');if(!id&&!desc&&!r.some(x=>x!==''))return;
     if(id){const[rid,eid]=id.split('#'),row=byId.get(rid);if(!row){P.errs.push(`Fila ${ln}: el ID «${id}» no es de esta partida o la fila ya se quitó (se ignora).`);return}
       const et=avHasEt(row)?row.et.find(e=>e.id===eid):null;if(avHasEt(row)!==!!eid||(eid&&!et)){P.errs.push(`Fila ${ln}: «${row.desc}» cambió de etapas en la app después de la descarga (se ignora; descarga de nuevo).`);return}
-      let q=row.q;if(!seen.has(rid)){seen.add(rid);const patch={},und=String(g(r,I.und)||'').trim(),nq=num(g(r,I.q),ln,'Metrado');
+      let q=row.q;if(!seen.has(rid)){seen.add(rid);const patch={},und=String(g(r,I.und)||'').trim().replace(AVX_ERR,''),nq=num(g(r,I.q),ln,'Metrado');
         let np=0;const or=O&&O.rows.get(id),sS=(a,b)=>a===b,sN=(a,b)=>Math.abs(a-b)<1e-9,set=(k,nv,same,oi)=>{if(same(nv,row[k]))return;if(!cfg){np=1;return}
           if(or){const ov=k==='q'?avR4(avNum(or[oi])||0):String(or[oi]??'').trim().slice(0,k==='desc'?160:10);if(same(nv,ov))return;if(!same(row[k],ov)){P.conf++;if(!pisar)return}}patch[k]=nv};
         if(desc)set('desc',desc.slice(0,160),sS,4);if(und)set('und',und.slice(0,10),sS,6);if(nq!=null&&nq>0)set('q',avR4(nq),sN,7);
@@ -81,7 +86,7 @@ function avXlPlan(aoa,pisar,orig){const p=avCur(),D=avData(),ex=D.ex,P={errs:[],
     const an=String(g(r,I.amb)||'').trim(),sn=String(g(r,I.sec)||'').trim();let amb='',sec='';
     if(an){const L=[...S.amb.values()].filter(a=>pisoOfAmb(a.id)===pi&&mnk(a.name)===mnk(an));amb=L.length===1?L[0].id:(eq.amb&&S.amb.has(eq.amb[pi+'|'+mnk(an)])?eq.amb[pi+'|'+mnk(an)]:'');if(!amb){P.errs.push(`Fila ${ln}: ${L.length>1?'hay varios ambientes llamados':'no reconozco el ambiente'} «${an}» en ese piso (fila nueva «${desc}»).`);return}}
     else if(sn){const L=[...S.sec.values()].filter(s=>s.pisoId===pi&&mnk(s.name)===mnk(sn));if(L.length!==1){P.errs.push(`Fila ${ln}: no reconozco el sector «${sn}» (fila nueva «${desc}»).`);return}sec=L[0].id}
-    const q=num(g(r,I.q),ln,'Metrado');if(q==null)return;const und=String(g(r,I.und)||'').trim()||'und';
+    const q=num(g(r,I.q),ln,'Metrado');if(q==null)return;const und=String(g(r,I.und)||'').trim().replace(AVX_ERR,'')||'und';
     const igual=x=>x.piso===pi&&(x.amb||'')===amb&&(amb||(x.sec||'')===sec)&&mnk(x.desc)===mnk(desc)&&mnk(x.und)===mnk(und);
     if(D.rows.some(igual)||P.news.some(x=>igual({piso:x.row.piso,...x.data}))){P.errs.push(`Fila ${ln}: «${desc}» ya existe en ese lugar (para cambiarla usa su fila con ID).`);return}
     const row={id:avNid('r'),piso:pi,q:avR4(q)};P.news.push({row,data:{amb,sec,desc:desc.slice(0,160),und:und.slice(0,10),q:avR4(q),et:null,o:NOW()+P.news.length,an:amb?(S.amb.get(amb).name||''):''}});if(q>0)put(row,AV_E0,avR4(q),ln,r,null)});
@@ -91,13 +96,13 @@ function avXlDraw(){const X=AVX,p=avCur();if(!X||!p)return;const P=avXlPlan(X.ao
   let h=`<div class="avh"><b>Importar la planilla editada · ${esc(p.nom)}</b><button class="ib" data-lqx="1" aria-label="Cerrar">✕</button></div>`;
   if(P.otra)h+=`<p class="avtg b avblk">Este archivo es de «${esc(P.otra)}». Abre esa partida en la planilla y vuelve a importarlo.</p>`;
   else{h+=`<p class="avnote">Esto es lo que cambiaría. Nada se aplica hasta que confirmes.</p><div class="avisum">${it(P.news.length,'filas nuevas')}${it(P.rowsP.length,'filas con descripción, unidad o metrado cambiados')}${it(P.cells.length,'celdas de avance')}${n?'':'<span>No hay cambios que aplicar.</span>'}</div>`;
-    const L=[];P.rowsP.slice(0,6).forEach(x=>L.push(`${esc(x.row.desc)}: ${Object.entries(x.patch).map(([k,v])=>`${{desc:'descripción',und:'unidad',q:'metrado'}[k]} <b>${esc(String(x.row[k]))} → ${esc(String(v))}</b>`).join(', ')}`));
-    P.news.slice(0,4).forEach(x=>L.push(`Nueva: ${esc(x.data.desc)} · <b>${avF(x.data.q)} ${esc(x.data.und)}</b>`));P.cells.slice(0,8).forEach(c=>L.push(`${esc(c.row.desc||'fila nueva')} · ${fmtD(c.d)}: <b>${avF(c.old)} → ${avF(c.q)}</b>`));
+    const L=[];P.rowsP.slice(0,6).forEach(x=>L.push(`${esc(x.row.desc)} <span class="avmu">(${esc(avLoc(x.row))})</span>: ${Object.entries(x.patch).map(([k,v])=>`${{desc:'descripción',und:'unidad',q:'metrado'}[k]} <b>${esc(String(x.row[k]))} → ${esc(String(v))}</b>`).join(', ')}`));
+    P.news.slice(0,4).forEach(x=>L.push(`Nueva: ${esc(x.data.desc)} · <b>${avF(x.data.q)} ${esc(x.data.und)}</b>`));P.cells.slice(0,8).forEach(c=>L.push(`${esc(c.row.desc||'fila nueva')}${c.row.desc?` <span class="avmu">(${esc(avLoc(c.row))})</span>`:''} · ${fmtD(c.d)}: <b>${avF(c.old)} → ${avF(c.q)}</b>`));
     if(L.length)h+=`<div class="avxl">${L.map(x=>`<div>${x}</div>`).join('')}${n>L.length?`<div class="avmu">… y ${n-L.length} cambios más</div>`:''}</div>`;
     if(P.conf)h+=`<label class="avck"><input type="checkbox" id="avxpis"${X.pisar?' checked':''}> <span><b>${P.conf}</b> dato${P.conf===1?'':'s'} ${P.conf===1?'cambió':'cambiaron'} en la app después de tu descarga. Marca aquí para pisar${P.conf===1?'lo':'los'} con el Excel; sin marcar, se conserva${P.conf===1?'':'n'} lo de la app.</span></label>`;
     const notas=[P.adj?`${P.adj} celda${P.adj===1?'':'s'} se ajusta${P.adj===1?'':'n'} para no superar el metrado.`:'',P.faltan?`${P.faltan} fila${P.faltan===1?'':'s'} de la app no está${P.faltan===1?'':'n'} en el archivo: se deja${P.faltan===1?'':'n'} como está${P.faltan===1?'':'n'}.`:'',P.fuera?`${P.fuera} columna${P.fuera===1?'':'s'} de días fuera de las fechas de la partida: se ignora${P.fuera===1?'':'n'}.`:'',P.noperm?`${P.noperm} cambio${P.noperm===1?'':'s'} que tu rol no puede aplicar (filas y metrados: administrador y editores).`:''].filter(Boolean);
     if(notas.length)h+=`<p class="avnote">${notas.join(' ')}</p>`;
-    if(P.errs.length)h+=`<details class="avierr"${P.errs.length<4?' open':''}><summary>${P.errs.length} línea${P.errs.length===1?'':'s'} que no se pueden importar</summary>${P.errs.slice(0,40).map(x=>`<div>${esc(x)}</div>`).join('')}</details>`}
+    if(P.errs.length)h+=`<details class="avierr"${P.errs.length<4?' open':''}><summary>${P.errs.length} dato${P.errs.length===1?'':'s'} del archivo que no se import${P.errs.length===1?'a':'an'} (el resto sí)</summary>${P.errs.slice(0,40).map(x=>`<div>${esc(x)}</div>`).join('')}</details>`}
   h+=`<div class="avact"><span class="avsp"></span><button type="button" class="ib" data-lqx="1">Cancelar</button><button type="button" class="ib pri" data-avx="go"${n&&!P.otra?'':' disabled'}>Aplicar ${n} cambio${n===1?'':'s'}</button></div>`;
   lqModal(h,e=>{if(e.target.closest('[data-avx="go"]'))avXlGo()},e=>{if(e.target.id==='avxpis'){AVX.pisar=e.target.checked;avXlDraw()}})}
 function avXlGo(){const X=AVX,p=avCur();if(!X||!p||!avReady(p))return;const P=avXlPlan(X.aoa,X.pisar,X.orig),n=P.rowsP.length+P.news.length+P.cells.length;if(!n||P.otra)return;
