@@ -354,7 +354,8 @@ function avChange(e){const t=e.target;if(U.tab!=='areg')return;
   if(t.dataset&&t.dataset.avday){const p=avCur();if(t.value&&p&&t.value>=(p.d0||t.value)&&t.value<=(p.d1||t.value))AV.day=t.value;requestRender();return}
   if(t.dataset&&t.dataset.avin){const k=t.dataset.avin.split('|'),row=avRowOf(k[0]),tx=t.value.trim(),v=tx===''?0:avNum(tx);if(!row)return requestRender();
     /* texto con teclado decimal: vale coma o punto; lo que no es un número no se guarda como 0, se avisa y vuelve lo anterior */
-    if(tx!==''&&!(/\d/.test(tx)&&(/^\d*[.,]?\d*\s?%?$/.test(tx)||/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(tx)))){toast(`«${tx.slice(0,20)}» no es una cantidad: escribe solo números (2.5 o 2,5).`);t.value=t.defaultValue;return requestRender()}avSetCell(row,k[1],AV.day,U.avPct?v/100*row.q:v).then(()=>requestRender())}}
+    if(tx!==''&&!(/\d/.test(tx)&&(/^\d*[.,]?\d*\s?%?$/.test(tx)||/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(tx)))){toast(`«${tx.slice(0,20)}» no es una cantidad: escribe solo números (2.5 o 2,5).`);t.value=t.defaultValue;return requestRender()}
+    if(!U.avPct&&tx.includes('%')){toast('Para escribir porcentajes cambia el interruptor a «%».');t.value=t.defaultValue;return requestRender()}avSetCell(row,k[1],AV.day,U.avPct?v/100*row.q:v).then(()=>requestRender())}}
 function avClick(e){if(U.tab!=='areg')return;const g=a=>{const el=e.target.closest('['+a+']');return el?el.getAttribute(a):null};let v;
   if((v=g('data-avdel'))){avDelAsk(v);return}
   if((v=g('data-avm'))){avRowMenu(v);return}

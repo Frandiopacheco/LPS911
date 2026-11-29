@@ -694,7 +694,7 @@ test('Avance en el celular: la cantidad acepta coma o punto, y lo que no es un n
   await expect.poll(() => page.evaluate(k => ((__dbGet('ava', k) || {}).c || {})['2026-10-01'], SEM)).toEqual({ r1: { _: 2.5 } });
   await inp.fill('1.5'); await inp.blur();
   await expect.poll(() => page.evaluate(k => __dbGet('ava', k).c['2026-10-01'].r1._, SEM)).toBe(1.5);
-  for (const malo of ['abc', '1.2.3', '2,5,1']) { await inp.fill(malo); await inp.blur(); await expect(page.locator('#toast')).toContainText('no es una cantidad'); }
+  for (const malo of ['abc', '1.2.3', '2,5,1', '50%']) { await page.evaluate(() => { document.querySelector('#toast').hidden = true; }); await inp.fill(malo); await inp.blur(); await expect(page.locator('#toast')).toContainText(malo === '50%' ? 'cambia el interruptor' : 'no es una cantidad'); }
   expect(await page.evaluate(k => __dbGet('ava', k).c['2026-10-01'].r1._, SEM)).toBe(1.5);
   // fuera de las fechas de la partida, el aviso sale junto al selector de día (antes quedaba debajo de las filas)
   await page.evaluate(() => { AV.day = '2026-09-01'; requestRender(); });
@@ -708,11 +708,12 @@ test('Avance: una celda del Excel con error de fórmula no borra el avance', asy
   const r = await page.evaluate(() => {
     const wb = avXlErrCells({ SheetNames: ['h'], Sheets: { h: { '!ref': 'A1:B1', A1: { t: 'e', v: 7, w: '#DIV/0!' }, B1: { t: 'n', v: 2 } } } });
     const D = avData(), aoa = avXlAoa(avCur(), D.rows, D.ex, NOW() - 5000), c = aoa[1].indexOf('29/09/2026');
-    aoa.find(x => x[0] === 'r1')[c] = wb.Sheets.h.A1.v;                     // lo que llega al importador en vez de una celda vacía
-    const P = avXlPlan(aoa, false); return { cel: wb.Sheets.h.A1, b: wb.Sheets.h.B1.v, cells: P.cells.length, errs: P.errs };
+    aoa.find(x => x[0] === 'r1')[c] = wb.Sheets.h.A1.v; aoa.find(x => x[0] === 'r2')[4] = '#N/A';   // en la descripción se ignora, no renombra la fila
+                         // lo que llega al importador en vez de una celda vacía
+    const P = avXlPlan(aoa, false); return { cel: wb.Sheets.h.A1, b: wb.Sheets.h.B1.v, cells: P.cells.length, errs: P.errs, rowsP: P.rowsP.length };
   });
   expect(r.cel).toEqual({ t: 's', v: '#DIV/0!' }); expect(r.b).toBe(2);
-  expect(r.cells).toBe(0); expect(r.errs.join(' ')).toContain('#DIV/0!');   // antes: 3 → 0 sin aviso
+  expect(r.cells).toBe(0); expect(r.rowsP).toBe(0); expect(r.errs.join(' ')).toContain('#DIV/0!');   // antes: 3 → 0 sin aviso
   noErrors(errors, 'excel error de fórmula');
 });
 
