@@ -200,4 +200,6 @@ Lo que no se corrigió quedó en la lista de abajo.
   - La etiqueta del último punto de la curva usa el global sin corte de fecha; con avance en días futuros no coincide con el punto.
   - `avRowDay` usa la cantidad bruta: si se bajó el metrado después, el aporte diario en % puede no cuadrar con el acumulado.
   - El «Aplicados N cambios» del Excel sale antes de la respuesta de la base (escribe por el camino normal, que sí avisa si falla).
+  - Rehacer después de un deshacer que conservó una fila nueva vuelve a escribir `arch:null`: si otra persona la archivó entre ambos pasos, la reactiva (la pila de rehacer guarda el grupo entero, también lo que se saltó).
+  - Si se pulsa «Ver todos» mientras una importación se guarda y esta falla, el botón Importar queda deshabilitado hasta reabrir la ventana.
   - Sin contrastar todavía: Excel con piso y sector cuando hay ambientes del mismo nombre; acortar las fechas de la partida oculta registros que siguen contando (y la grilla tiene tope de 104 semanas); cambiar la unidad con registros cargados; cantidades menores a 0,005 se ven en blanco; no hay pantalla para recuperar filas o partidas archivadas.
