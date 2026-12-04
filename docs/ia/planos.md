@@ -75,6 +75,7 @@ Los mosaicos son 300 dpi en WebP con pérdida (`PL_Q` 0,82): pasado ~1 px de pan
 
 - **☰ Planos** (arriba a la izquierda): panel con buscador y chips de piso, especialidad y tipo (`PLV.pf`; especialidad y tipo se recuerdan en `lps911.plvf`, el piso abre en el del plano actual). Tocar un resultado abre esa lámina y las flechas ‹ › recorren esos resultados.
 - **Fila «Mismo punto»** (`plSameSpot`): láminas del mismo piso y tipo; tocar una abre esa especialidad **en la misma zona y con el mismo zoom** (`V.getView()`/`V.setView()` en coordenadas normalizadas de la hoja: sirve porque las láminas de un piso tienen el mismo formato y encuadre). **▲ ▼** (`plFloorStep`): misma especialidad y tipo en el piso de arriba/abajo, con el título más parecido (agua ↔ agua), también en la misma zona.
+  - **Agrupada por especialidad** (dic 2026, pedido del dueño: con ~40 láminas en un piso «se ve muy desorganizado»): con más de 8 láminas (`PL_SG_MIN`) de varias especialidades, `plvChips` pone un botón por especialidad («COM 30 ▸», `data-psg`); la del plano abierto viene desplegada, un clic abre otra (cierra la anterior) y otro clic la cierra (`PLV.sg`; vuelve a la del plano al cambiar de lámina). La especialidad con una sola lámina salta directo. Abrir o cerrar solo rehace la fila `.plvq`, no el visor. En PC la fila agrupada baja a otra línea si no cabe (`.plvq.grp`); en el celular sigue deslizándose. Con pocas láminas queda plana, como antes.
 
 ## Celular: modo lectura (`plPhone()`, 11-11-2026, decidido con el dueño)
 
