@@ -3541,6 +3541,12 @@ body.ipr-on{overflow:hidden}
 .plchip b{font-weight:700}
 .plchip:hover{border-color:var(--accent)}
 .plchip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* «Mismo punto» agrupado por especialidad: el grupo abierto y sus láminas van teñidos para leerse juntos */
+.plchip.plgrp i{font-style:normal;opacity:.7;margin-left:1px}
+.plchip.plgrp.cur{border-color:var(--accent)}
+.plchip.plgrp.open{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.plchip.plsub:not(.on){background:color-mix(in srgb,var(--accent) 7%,var(--panel));border-style:dashed}
+.plv:not(.mob) .plvq.grp{flex-wrap:wrap;overflow:auto;max-height:112px}
 .plvmenu.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .plvp{position:absolute;left:0;bottom:0;width:min(360px,88vw);z-index:20;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--panel);border-right:1px solid var(--line);box-shadow:var(--sh-2);animation:lps-fade var(--t,.2s) var(--ease,ease)}
 .plvph{display:flex;align-items:center;justify-content:space-between}

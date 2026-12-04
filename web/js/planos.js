@@ -711,13 +711,27 @@ function plClose(silent,fromPop,keepHist){if(!PLV)return;if(!fromPop&&!keepHist)
 function plStep(d){if(!PLV)return;const L=PLV.list.filter(i=>PLB.has(i));const i=L.indexOf(PLV.id);if(i<0||L.length<2)return;const n=L[(i+d+L.length)%L.length];PLV.id=n;PLV.rev=PLB.get(n).rev||1;PLV.back=[];plvDraw()}
 function plSpecOf(p,rev){if(!rev||rev===(p.rev||1))return{base:p.base,W:p.W,H:p.H,Z:p.Z,T:p.T||PL_T,crop:p.crop||null,fname:p.fname,ts:p.ts,byN:p.byN,cur:true,rev:p.rev||1,dxf:p.dxf||null,fix:p.fix&&p.fix.rev===(p.rev||1)?p.fix:null};
   const r=(p.revs||[]).find(x=>x.rev===rev);return r?{base:r.base,W:r.W,H:r.H,Z:r.Z,T:PL_T,crop:r.crop||null,fname:r.fname,ts:r.ts,byN:r.byN,cur:false,rev:r.rev,dxf:r.dxf||null,fix:r.fix||(r.h&&typeof plHistNow==='function'?((plHistNow(r.h)||{}).fix||null):null),hl:!!r.h&&typeof plHistNow==='function'&&plHistNow(r.h)===undefined}:plSpecOf(p,0)}
+/* ---------- Fila «Mismo punto» agrupada (dic 2026, pedido del dueño: con 40 láminas en un piso la fila «se ve muy desorganizada») ----------
+   Con más de PL_SG_MIN láminas de varias especialidades, la fila muestra un botón por especialidad («COM 30 ▸») y solo la del plano
+   abierto viene desplegada; un clic en otra la abre (y cierra la anterior), otro clic la cierra. La especialidad con una sola lámina
+   salta directo. Con pocas láminas la fila sigue plana, como antes. Abrir o cerrar un grupo solo rehace la fila (no el visor). */
+const PL_SG_MIN=8;
+const plvGrp=sib=>sib.length>PL_SG_MIN&&new Set(sib.map(q=>q.disc)).size>1;
+function plvChips(p,sp,sib,up,dn){if(!sp.cur||!(sib.length>1||up||dn))return'';const pc=q=>esc(plLvCode(plLvOf(q)));
+  const one=(q,sub)=>`<button type="button" class="plchip${sub?' plsub':''}${q.id===p.id?' on':''}" data-pj="${esc(q.id)}" title="${esc(q.cod+' · '+(q.tit||''))}">${sub?'':`<b>${esc(q.disc)}</b> `}${esc(q.cod)}</button>`;
+  let h='';
+  if(sib.length>1){h=`<span class="plvql" title="Abre otra especialidad del mismo piso en la misma zona y con el mismo zoom">Mismo punto</span>`;
+    if(!plvGrp(sib))h+=sib.map(q=>one(q)).join('');
+    else{const G=new Map();sib.forEach(q=>{if(!G.has(q.disc))G.set(q.disc,[]);G.get(q.disc).push(q)});
+      G.forEach((L,d)=>{if(L.length<2){h+=one(L[0]);return}const op=PLV.sg===d;
+        h+=`<button type="button" class="plchip plgrp${op?' open':''}${d===p.disc?' cur':''}" data-psg="${esc(d)}" aria-expanded="${op}" title="${esc((PL_DN[d]||d)+' · '+L.length+' láminas'+(op?'':' · clic para verlas'))}"><b>${esc(d)}</b> ${L.length} <i aria-hidden="true">${op?'▾':'▸'}</i></button>${op?L.map(q=>one(q,true)).join(''):''}`})}}
+  return`${h}<span class="plvsp"></span>${dn?`<button type="button" class="plchip" data-pj="${esc(dn.id)}" title="Piso de abajo, misma zona: ${esc(dn.cod+' · '+(dn.tit||''))}" aria-label="Piso de abajo: ${esc(dn.cod)}">▼ ${pc(dn)}</button>`:''}${up?`<button type="button" class="plchip" data-pj="${esc(up.id)}" title="Piso de arriba, misma zona: ${esc(up.cod+' · '+(up.tit||''))}" aria-label="Piso de arriba: ${esc(up.cod)}">▲ ${pc(up)}</button>`:''}`}
 function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSpecOf(p,PLV.rev);const L=PLV.list.filter(i=>PLB.has(i));const n=L.length,i=L.indexOf(PLV.id);
   const revs=[{rev:p.rev||1,cur:true},...(p.revs||[]).slice().reverse()];
-  const sib=p.eto?[]:plSameSpot(p),up=p.eto?null:plFloorStep(p,1),dn=p.eto?null:plFloorStep(p,-1);const pc=q=>esc(plLvCode(plLvOf(q)));
+  const sib=p.eto?[]:plSameSpot(p),up=p.eto?null:plFloorStep(p,1),dn=p.eto?null:plFloorStep(p,-1);
   const mob=plPhone();PLV.mob=mob;PLV.box.classList.toggle('mob',mob);PLV.box.classList.toggle('hid',mob&&!!PLV.hid);plRecent(PLV.id);
   const meta=esc((p.eto?['ETO · '+etoScName(p.sc)]:[PL_DN[p.disc]||p.disc,p.tipo]).concat([plLvName(plLvOf(p))||p.niv||'General']).filter(Boolean).join(' · '))+(n>1?` · ${i+1} de ${n}`:'');
-  const chips=sp.cur&&(sib.length>1||up||dn)?`${sib.length>1?`<span class="plvql" title="Abre otra especialidad del mismo piso en la misma zona y con el mismo zoom">Mismo punto</span>${sib.map(q=>`<button type="button" class="plchip${q.id===p.id?' on':''}" data-pj="${esc(q.id)}" title="${esc(q.cod+' · '+(q.tit||''))}"><b>${esc(q.disc)}</b> ${esc(q.cod)}</button>`).join('')}`:''}
-      <span class="plvsp"></span>${dn?`<button type="button" class="plchip" data-pj="${esc(dn.id)}" title="Piso de abajo, misma zona: ${esc(dn.cod+' · '+(dn.tit||''))}" aria-label="Piso de abajo: ${esc(dn.cod)}">▼ ${pc(dn)}</button>`:''}${up?`<button type="button" class="plchip" data-pj="${esc(up.id)}" title="Piso de arriba, misma zona: ${esc(up.cod+' · '+(up.tit||''))}" aria-label="Piso de arriba: ${esc(up.cod)}">▲ ${pc(up)}</button>`:''}`:'';
+  if(PLV.sgFor!==p.id){PLV.sgFor=p.id;PLV.sg=p.disc}const chips=plvChips(p,sp,sib,up,dn),qc=`plvq${plvGrp(sib)?' grp':''}`;
   const old=sp.cur?'':`<div class="plvold">Estás viendo la <b>revisión ${sp.rev}</b>, que ya no es la vigente (vigente: rev. ${p.rev||1}).</div>`;
   if(mob)PLV.box.innerHTML=`<div class="plvh">
     <button class="ib" data-pv="x" aria-label="Cerrar">✕</button>
@@ -726,7 +740,7 @@ function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSp
     <button class="ib" data-pv="next" aria-label="Plano siguiente"${n<2?' disabled':''}>›</button>
     <button class="ib" data-pv="more" aria-label="Más opciones del plano" aria-haspopup="dialog">⋯</button>${old}</div>
     <div class="plvb"></div>
-    <div class="plvbot">${chips?`<div class="plvq">${chips}</div>`:'<span class="plvsp"></span>'}<button class="ib plvmed${PLM.on?' on':''}" data-pv="med" aria-label="Medir distancias y áreas">📏<span> Medir</span></button></div>`;
+    <div class="plvbot">${chips?`<div class="${qc}">${chips}</div>`:'<span class="plvsp"></span>'}<button class="ib plvmed${PLM.on?' on':''}" data-pv="med" aria-label="Medir distancias y áreas">📏<span> Medir</span></button></div>`;
   else PLV.box.innerHTML=`<div class="plvh">
     ${p.eto?'':`<button class="ib plvmenu${PLV.panel?' on':''}" data-pv="menu" aria-expanded="${PLV.panel}" title="Buscar y filtrar planos sin salir">☰ Planos</button>`}
     ${plkBackBtn()}
@@ -746,7 +760,7 @@ function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSp
     ${plEdOf(p)?`<button class="ib" data-pv="edit" title="Corregir los datos o archivar">⋯</button>`:''}
     ${PLV.canDock&&!plPhone()?`<button class="ib" data-pv="dock" title="${PLV.dock?'Agrandar a pantalla completa':PLV.tab==='mapa'?'Volver al lado del plan diario':'Volver al lado del lookahead'}" aria-label="${PLV.dock?'Pantalla completa':'Al lado'}">${PLV.dock?'⛶':'◧'}</button>`:''}
     <button class="ib" data-pv="x" aria-label="Cerrar">✕</button></div>
-    ${chips?`<div class="plvq">${chips}</div>`:''}
+    ${chips?`<div class="${qc}">${chips}</div>`:''}
     ${old}
     <div class="plvb"></div>
     <div class="plvf">${esc(sp.fname||'')}${sp.ts?' · cargado '+esc(ldt(sp.ts))+(sp.byN?' por '+esc(sp.byN):''):''}${p.rot&&p.rot.cod&&!p.rot.ok?` · <b class="plwarn">El rótulo dice ${esc(p.rot.cod)}</b>`:''}</div>`;
@@ -755,6 +769,8 @@ function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSp
     PLV.tv.onPinch=()=>{if(PLV&&!PLV.hid&&!PLM.on&&!PLD.on&&!PLV.panel)plvBars(false)}}
   if(PLV.panel)plvPanel();plmAttach();plkAttach();pldAttach();plTxAttach();palAttach();plDockSplitAdd();
   PLV.box.onclick=async e=>{const j=e.target.closest('[data-pj]');if(j){plJump(j.dataset.pj,true);return}
+    const sg=e.target.closest('[data-psg]');if(sg){const d=sg.dataset.psg;PLV.sg=PLV.sg===d?'':d;const q=PLV.box.querySelector('.plvq');
+      if(q){q.innerHTML=plvChips(p,sp,sib,up,dn);const h=[...q.querySelectorAll('[data-psg]')].find(x=>x.dataset.psg===d);if(h){h.focus({preventScroll:true});if(PLV.mob)h.scrollIntoView({block:'nearest',inline:'start'})}}return}
     const g=e.target.closest('[data-pg]');if(g){if(PLV.pf.qm==='tx'){PLV.hq=PLV.pf.q;PLV.list=plTxIds(plvRes(true))}else PLV.list=plvRes().map(x=>x.id);plJump(g.dataset.pg,false);if(window.innerWidth<900||PLV.mob){PLV.panel=false;plvPanel()}return}
     const f=e.target.closest('[data-pf]');if(f){const[k,v]=f.dataset.pf.split(':');PLV.pf[k]=v;store.set('plvf',{disc:PLV.pf.disc,tipo:PLV.pf.tipo,qm:PLV.pf.qm||''});plvPanel();return}
     const b=e.target.closest('[data-pv]');if(!b||b.tagName==='SELECT')return;const a=b.dataset.pv;
