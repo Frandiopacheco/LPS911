@@ -456,6 +456,21 @@ test('visor: panel ☰ Planos, otra especialidad en la misma zona y ▲▼ de pi
   await page.keyboard.press('Escape'); // cierra primero el panel
   await expect(page.locator('#plv .plvp')).toHaveCount(0);
   await expect(page.locator('#plv')).toHaveCount(1);
+  // «Mismo punto» con muchas láminas: un botón por especialidad; la del plano abierto viene desplegada y un clic abre otra
+  await page.evaluate(() => { const a = PLB.get('ARQ_AG03'), b = PLB.get('IS_IS06');
+    for (let i = 1; i <= 6; i++) { PLB.set('ARQ_X' + i, { ...a, id: 'ARQ_X' + i, cod: 'X' + i }); PLB.set('IS_Y' + i, { ...b, id: 'IS_Y' + i, cod: 'Y' + i }); } plvDraw(); });
+  await expect(page.locator('#plv .plvq [data-psg]')).toHaveCount(2);
+  await expect(page.locator('#plv .plvq [data-psg="ARQ"]')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#plv .plvq .plsub')).toHaveCount(7);
+  await expect(page.locator('#plv .plvq [data-pj="IS_IS06"]')).toHaveCount(0);
+  await page.click('#plv .plvq [data-psg="IS"]');
+  await expect(page.locator('#plv .plvq [data-psg="ARQ"]')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#plv .plvq .plsub')).toHaveCount(7);
+  await page.click('#plv .plvq [data-pj="IS_IS06"]');
+  await expect(page.locator('#plv .plvt b')).toHaveText('IS06');
+  await expect(page.locator('#plv .plvq [data-pj="IS_IS06"]')).toHaveClass(/on/);
+  await page.click('#plv .plvq [data-psg="IS"]'); // otro clic la cierra
+  await expect(page.locator('#plv .plvq .plsub')).toHaveCount(0);
   noErrors(errors, 'panel');
 });
 
