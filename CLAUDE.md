@@ -39,7 +39,7 @@ Léela antes de tocar el código. Sirve para cualquier IA (Claude, Copilot, Code
 | `scripts/reglas-casco.mjs` | Genera las reglas de Casco (`cs_`) copiando las de Last Planner (`--check` solo revisa; lo usa `check.mjs`). |
 | `scripts/check.mjs` | Revisión de `web/`: sintaxis de cada archivo, que todo lo que carga `index.html` exista (y que no sobre nada en `js/`), `"use strict"` al inicio y `inicio.js` al final: `node scripts/check.mjs`. |
 | `tests/e2e/` | Pruebas de la interfaz con Playwright y un Firebase falso en memoria (ver "Cómo probar"). `mundo-compartido.js` + `auditoria-ciclo.spec.js`: el ciclo diario con 16 usuarios a la vez sobre una misma base (corre aparte con `CICLO=1`). |
-| `.github/workflows/ci.yml` | Revisa (sintaxis, functions, reglas) y prueba la interfaz (Playwright en 3 partes + ciclo diario, a la vez; no se repite al unir si el código ya pasó en el PR) → instala en Firebase → publica la página en Firebase Hosting. |
+| `.github/workflows/ci.yml` | Revisa (sintaxis, functions, reglas) y prueba la interfaz (Playwright en 3 partes + ciclo diario, a la vez, sin frenar la copia de prueba: «Flujo de trabajo con GitHub») → instala en Firebase → publica la página en Firebase Hosting. |
 
 ## Entornos
 
@@ -158,7 +158,7 @@ Este archivo tiene lo esencial. El detalle de cada módulo está aparte para no 
 - En un PR, un push nuevo **corta** la corrida anterior (`cancel-in-progress` solo en PR). No subas nada a un PR con `auto-unir` en marcha: un pedido nuevo va en otro PR.
 - Al unir a `main`, si el cambio no toca `firebase/`, `functions/`, `firebase.json`, `.firebaserc` ni `.github/`, no se reinstala Firebase (el trabajo «Instalar» pasa en segundos); en `produccion` siempre se instala.
 - «Instalar en Firebase» y «Publicar» reintentan solos (hasta 3 veces, a los 30 y 60 s) cuando Google responde con un error pasajero (HTTP 409/429/5xx, «currently unavailable», cortes de conexión); cualquier otro error corta al primer intento. El 409 «Release …/cloud.firestore already exists» con las reglas «already up to date» no es pasajero (se repite): ahí las reglas ya están instaladas y se sigue solo con las tareas del servidor. Antes, un 503 o un 409 de Google dejaba la copia de prueba sin publicar sin que nadie lo notara (10 y 11-11-2026). Si aun así falla, relanzar el trabajo fallido.
-- Solo con aprobación explícita del dueño: *pull request* `main → produccion` y unir con *merge* (no squash). En `produccion` no se repiten las pruebas de la interfaz (ya pasaron en `main`): corre «Revisar» → instalar → publicar (~5 min).
+- Solo con aprobación explícita del dueño: *pull request* `main → produccion` y unir con *merge* (no squash). En `produccion` no corren las pruebas de la interfaz: antes del pase hay que comprobar que pasaron en `main` (`scripts/probado.sh`); corre «Revisar» → instalar → publicar (~5 min).
 - Las máquinas de GitHub van fijas en `ubuntu-24.04` (`ci.yml`): el 17-11-2026 `ubuntu-latest` pasó a 26.04, Playwright 1.56 no instala Chromium ahí y fallaban todas las pruebas de la interfaz en segundos («does not support chromium on ubuntu26.04»). Subir de Ubuntu solo junto con una versión de Playwright que lo soporte.
 - Si `gh pr create` falla por GraphQL, usa la API REST: `gh api repos/Frandiopacheco/LPS911/pulls` (POST) y `.../pulls/N/merge` (PUT).
 
@@ -204,7 +204,7 @@ El dueño prioriza ver los cambios pronto en la copia de prueba. Salvo que pida 
 - **Pruebas nuevas solo para lógica delicada:** PPC, transacciones, permisos/reglas, cierre/publicación del plan, datos que se puedan perder. Ajustes de texto, estilo o diseño van sin prueba nueva. No hace falta demostrar que la prueba falla con el código anterior salvo en correcciones de auditoría.
 - **Juntar** los cambios pedidos en la misma conversación en **una rama y un PR**.
 - **No esperar a GitHub (unir solo):** crear el PR a `main` y ponerle en seguida la etiqueta **`auto-unir`** (`gh api repos/Frandiopacheco/LPS911/issues/N/labels -X POST -f 'labels[]=auto-unir'`) y **responder al dueño en ese momento**: al pasar «Revisar» GitHub lo une y publica la copia de prueba (~5 min en total), sin esperar las pruebas de la interfaz. Después, revisar que esas pruebas pasaron (`scripts/esperar-ci.sh <sha del PR>` o el issue `pruebas-rojas`); si una falló y es ajena al cambio, relanzarla (`gh api -X POST repos/Frandiopacheco/LPS911/actions/runs/<id>/rerun-failed-jobs`). Sin etiqueta: unir a mano.
-- **A producción**, cuando el dueño lo apruebe: PR `main → produccion` y unir en cuanto pase «Revisar» (~4–5 min en total); no se repiten las pruebas de la interfaz.
+- **A producción**, cuando el dueño lo apruebe: PR `main → produccion` y unir en cuanto pase «Revisar» (~4–5 min en total); allí no corren las pruebas de la interfaz, así que antes se comprueba con `scripts/probado.sh <sha>` que pasaron en `main`.
 - **Conversaciones cortas:** una conversación por tema; todo lo necesario está en este archivo y en `docs/ia/` (lee solo el tema que tocas).
 - **Flujo completo** (batería entera en local, prueba que falla antes) solo para cambios grandes en reglas, servidor (`functions/`) o el ciclo diario/PPC.
 

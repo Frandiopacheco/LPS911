@@ -315,7 +315,7 @@ jobs:
     # que siguen corriendo en esta misma corrida (si fallan, «aviso» abre un issue). La etiqueta debe estar puesta antes de que termine «Revisar».
     # Lo que une GitHub con su token no dispara «push»: por eso después se lanza este mismo flujo en main (instala y publica).
     needs: [revisar, previo]
-    if: always() && github.event_name == 'pull_request' && github.base_ref == 'main' && needs.revisar.result == 'success'
+    if: always() && github.event_name == 'pull_request' && github.base_ref == 'main' && needs.revisar.result == 'success' && needs.previo.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: { contents: write, pull-requests: write, actions: write }
@@ -333,14 +333,16 @@ jobs:
   aviso:
     name: Avisar si las pruebas fallan con el cambio ya publicado
     # las pruebas de la interfaz ya no frenan la copia de prueba: si fallan en main, o en un pull request que ya se unió, queda un issue «pruebas-rojas»
-    needs: [interfaz, ciclo]
-    if: always() && (needs.interfaz.result == 'failure' || needs.ciclo.result == 'failure') && github.ref_name != 'produccion' && github.base_ref != 'produccion'
+    # espera también a «unir» (si las pruebas fallan en segundos, que no mire antes de que el pull request se una); un tiempo agotado cuenta como fallo
+    needs: [interfaz, ciclo, unir]
+    if: always() && contains(fromJSON('["failure","cancelled"]'), needs.interfaz.result) || always() && contains(fromJSON('["failure","cancelled"]'), needs.ciclo.result)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: { issues: write, pull-requests: read }
     env: { GH_TOKEN: '${{ github.token }}', N: '${{ github.event.pull_request.number }}', R: '${{ github.repository }}' }
     steps:
       - run: |
+          if [ "${{ github.ref_name }}" != "main" ] && [ "${{ github.base_ref }}" != "main" ]; then echo "No es main ni un pull request a main."; exit 0; fi
           Q="main (${GITHUB_SHA::7})"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             [ "$(gh api "repos/$R/pulls/$N" --jq .merged)" = "true" ] || { echo "El pull request no se unió: el rojo se ve en el propio pull request."; exit 0; }
