@@ -38,6 +38,10 @@ test('casco DXF: la lámina de un plano DXF da los ejes, la escala exacta, colum
   expect(r.ref).toBe('lamE03');
   expect(r.st).toBe('dxf'); expect(r.ab).toBeCloseTo(4, 2); /* coordenadas de la lámina redondeadas a 0,1 px */
   expect(r.col).toBe(5); expect(r.chico).toBe(1); expect(r.ln).toBeGreaterThan(2);
+  /* tercio central por luz libre (planos-dig.js): los 4 vanos del eje 2 entre caras de columnas, como franja verde de sugerencia; los tercios de eje a eje siguen */
+  const ll = await page.evaluate(() => { const ref = csRefLam(csSzFr(), 'E'); const G = csGuides(ref, ref, true); return { L: csThirdsLL(ref).map(t => t.L), ej: csThirdsLL(ref).map(t => t.eje).join(''), g: G.guides.filter(g => g.c === '#1F9D63').length, apo: csDxf(ref).apo.map(a => a.cls).join(','), snap: G.snap.length, sin: csGuides(ref, ref, false).guides.filter(g => g.c === '#1F9D63').length }; });
+  expect(ll.L.length).toBe(4); expect(ll.L[0]).toBeCloseTo(3.35, 1); expect(ll.L[1]).toBeCloseTo(3.6, 1); expect(ll.ej).toBe('2222');
+  expect(ll.g).toBe(4); expect(ll.sin).toBe(0); expect(ll.apo).toBe('col,col,col,col,col'); expect(ll.snap).toBeGreaterThan(0);
   /* el techo 4 (otro plano DXF, lámina a la mitad de tamaño) queda alineado solo por los cruces de los ejes */
   expect(r.T).toMatchObject({ dxf: 1, n: 15 }); expect(r.T.a).toBeCloseTo(0.5, 2); expect(r.T.b).toBeCloseTo(0, 3);
   await expect(page.locator('#csszsc')).toContainText('Escala exacta del DXF');

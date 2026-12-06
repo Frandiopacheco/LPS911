@@ -12,7 +12,7 @@
      Con una revisión nueva, la lista de diferencias (nuevos, eliminados, con otra área) se decide uno por uno (`plb.amd`). */
 
 /* ---------- historial ---------- */
-const PLH_K=['fix','ctn','alc','amb','amd'];
+const PLH_K=['fix','ctn','alc','amb','amd','dg'];
 /** lo de Alistar de la revisión vigente de p (null si no hay nada que guardar) */
 function plHistOf(p){if(!p||p.eto)return null;const rv=p.rev||1;const o={};for(const k of PLH_K){const v=p[k];if(v&&v.rev===rv)o[k]=v}
   if(p.ok&&p.ok.rev===rv&&p.ok.chk)o.okChk=p.ok.chk;return Object.keys(o).length?o:null}

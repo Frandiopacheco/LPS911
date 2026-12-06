@@ -377,7 +377,7 @@ const PLDXL=new Map();
 function plDxfLam(l){if(!l||!l.plb||typeof PLB==='undefined')return null;const p=PLB.get(l.plb.id);if(!p)return null;const sp=plSpecOf(p,l.plb.rev);if(!sp.dxf||!(sp.W>0)||!(l.w>0)||!plRevOk(p,sp.rev)||sp.hl)return null;   /* solo alistado (y con su historial leído) */
   const G=plGeoNow(sp);if(!G)return null;const lay=sp.dxf.lay||{},mpp=sp.dxf.mpp;const fx=sp.fix||null;const key=[plGeoKey(sp),JSON.stringify(lay),mpp,l.w,fx?fx.L.length+':'+((fx.L[fx.L.length-1]||{}).id||''):'',p.amb?p.amb.rev+':'+(p.amb.t||0):''].join('|');const c=PLDXL.get(l.id);if(c&&c.key===key)return c.v;
   const R=dxfRolesFix(G,lay,mpp,fx);const f=l.w/sp.W;   /* con las correcciones de Alistar */const S=A=>A.map(v=>Math.round(v*f*10)/10);
-  const v={ej:R.ej.map(e=>({n:e.n,p:S(e.p)})),amb:(()=>{const I=typeof plAmbIds==='function'?plAmbIds(p,sp,R.amb||[]):null;return(R.amb||[]).map(a=>({n:a.n,p:S(a.p),...(I&&I.get(a)?{id:I.get(a)}:{})}))})(),col:R.col.map(q=>({p:S(q.p)})),ln:S(R.ln),tx:R.tx.map(t=>({...t,x:t.x*f,y:t.y*f})),cnt:R.cnt,p,sp,mpp:mpp/f};
+  const v={ej:R.ej.map(e=>({n:e.n,p:S(e.p)})),amb:(()=>{const I=typeof plAmbIds==='function'?plAmbIds(p,sp,R.amb||[]):null;return(R.amb||[]).map(a=>({n:a.n,p:S(a.p),...(I&&I.get(a)?{id:I.get(a)}:{})}))})(),col:R.col.map(q=>({p:S(q.p)})),apo:typeof dxfApoyos==='function'?dxfApoyos(R,mpp).map(a=>({cls:a.cls,b:a.b,h:a.h,eje:a.eje,p:S(a.p)})):[],ln:S(R.ln),tx:R.tx.map(t=>({...t,x:t.x*f,y:t.y*f})),cnt:R.cnt,p,sp,mpp:mpp/f};
   PLDXL.set(l.id,{key,v});return v}
 /* ---------- de cada plano listo a la malla de ejes del proyecto (17-11-2026, etapa 2 de «Planta digitalizada», docs/ia/planos.md) ----------
    Una sola alineación por plano: px de su revisión vigente → metros de la malla. La usan la capa del Plan diario (pd-capas.js) y Casco
@@ -533,7 +533,7 @@ async function plDxfAttach(it,P,say){const dx=await plDxfPrep(it,say);say('Calza
      coordenadas (el PDF es el mismo); una revisión nueva del PDF toma lo de la última revisión con correcciones, por los ejes (planos-rev.js) */
   /* `dxfH` enlaza la copia: si el traspaso falla, Alistar ofrece reintentarlo (planos-rev.js palCarryHtml) */
   const same=plHistOf(P);const B=db.batch();const hid=same?plHistPut(B,P,'dxf'):'';
-  B.update(plCol(P).doc(P.id),plMallaKeep(P,{dxf:{...dx.meta,...plMapMeta(M),mpp,gz:gz.z,...(gv?{gv}:{}),sobre:'pdf',dfname:plItName(it),dfsize:it.file.size,dts:NOW(),dby:me.email},cal:{mpp,rev:P.rev||1,dxf:1,by:me.email,byN:me.name||me.email,ts:NOW()},ok:D,fix:D,alc:D,ctn:D,amb:D,amd:D,dxfH:hid?{h:hid,rev:P.rev||1}:D}));await B.commit();
+  B.update(plCol(P).doc(P.id),plMallaKeep(P,{dxf:{...dx.meta,...plMapMeta(M),mpp,gz:gz.z,...(gv?{gv}:{}),sobre:'pdf',dfname:plItName(it),dfsize:it.file.size,dts:NOW(),dby:me.email},cal:{mpp,rev:P.rev||1,dxf:1,by:me.email,byN:me.name||me.email,ts:NOW()},ok:D,fix:D,alc:D,ctn:D,amb:D,amd:D,dg:D,dxfH:hid?{h:hid,rev:P.rev||1}:D}));await B.commit();
   try{const r=await palCarry(P.id,same?{same}:null);const t=palCarryMsg(P.cod,r);if(t){it.carry=t;toast(t)}}catch(e){console.warn('pasar correcciones',e)}
   return{id:P.id,rev:P.rev||1,att:true,mm:P.mm,crop:true,dxf:{...dx.meta,mpp}}}
 /** une un plano solo DXF (o la revisión DXF anterior) con un plano en PDF: la geometría, las capas, las correcciones de Alistar, el contorno y
