@@ -2,32 +2,31 @@
 
 Instrucciones genéricas (sirven en cualquier proyecto: copia `.claude/modelos.md` y `.claude/agents/` y agrega `@.claude/modelos.md` al `CLAUDE.md`).
 
-El modelo principal de la conversación es fijo (lo elige el usuario; se recomienda uno de nivel alto con esfuerzo medio). Lo que cambia según la tarea es **a qué subagente se le pasa trabajo**:
+El modelo principal de la conversación es fijo y **del nivel más alto** (lo elige el usuario; hoy Fable 5.2). Esfuerzo **medio** para el día a día y **alto** en las conversaciones delicadas (permisos, servidor, datos, producción). Como el principal ya es el modelo más capaz, **decide el enfoque y ejecuta directo**: no consulta a un asesor antes de empezar (se retiró el 06-12-2026: era el mismo modelo releyendo el repositorio desde cero, dos veces por tarea, y alargaba cada pedido varios minutos).
+
+Lo que cambia según la tarea es **a qué subagente se le pasa trabajo**:
 
 | Subagente | Modelo | Para qué |
 | --- | --- | --- |
-| `asesor` | el más alto (Fable 5.2), esfuerzo alto | Decidir el enfoque de una tarea compleja y revisar el cambio terminado. Solo lectura. |
+| `asesor` | el más alto (Fable 5.2), esfuerzo alto | **Revisar el cambio terminado** cuando es delicado: una lectura con ojos frescos, antes del commit o del PR. Solo lectura. |
 | `buscador` | económico, esfuerzo bajo | Buscar y verificar en el código. Solo lectura. |
 
 ## Clasificar cada pedido al empezar
 
-Antes de trabajar, clasifica el pedido y dilo en **una línea visible**, p. ej. «Básica: la hago directo» o «Compleja (toca permisos): consulto al asesor antes y al final».
+Antes de trabajar, clasifica el pedido y dilo en **una línea visible**, p. ej. «Básica: la hago directo» o «Delicada (toca permisos): la hago directo y el asesor revisa al final».
 
-Es **compleja** si se cumple al menos una:
+Es **delicada** si se cumple al menos una:
 1. Un error puede perder datos, abrir un hueco de seguridad o afectar a usuarios reales.
 2. Es difícil de deshacer (datos, permisos, servidor, producción).
-3. Hay que elegir entre varios enfoques o el pedido es ambiguo.
-4. Toca muchas partes del sistema o cómo se conectan entre sí.
 
-Si no, es **básica**: la hace el modelo principal directo. Si es solo buscar, leer o verificar en muchos archivos, va al `buscador`.
+Si no, es **básica**, aunque sea grande o toque muchas partes: la hace el modelo principal directo, sin asesor. Si el pedido es ambiguo o hay que elegir entre enfoques que le importan al usuario, se le pregunta **al usuario**, no a un subagente. Si es solo buscar, leer o verificar en muchos archivos, va al `buscador`.
 
-## Flujo de una tarea compleja
+## Flujo de una tarea delicada
 
-1. **Asesor al inicio:** pásale el pedido del usuario con sus palabras y lo que ya sabes; él lee el repo por su cuenta.
-2. **El modelo principal ejecuta** siguiendo el enfoque (si discrepas del asesor, dilo al usuario en vez de ignorarlo).
-3. **Asesor al final,** antes del commit o del PR: que revise el diff real. Corrige lo que encuentre o explica por qué no.
+1. **El modelo principal decide el enfoque y ejecuta.**
+2. **Asesor al final,** antes del commit o del PR: que revise el diff real (pásale el diff y qué debía lograr el cambio, no tu conclusión). Corrige lo que encuentre o explica por qué no.
 
 ## El usuario manda
 
-- Si el usuario dice «usa el asesor» o «no hace falta», se hace así aunque la clasificación diga otra cosa.
+- Si el usuario dice «usa el asesor» (también para decidir un enfoque antes de empezar) o «no hace falta», se hace así aunque la clasificación diga otra cosa.
 - No pases a un subagente un cambio chico: explicarle el contexto cuesta más que hacerlo directo.

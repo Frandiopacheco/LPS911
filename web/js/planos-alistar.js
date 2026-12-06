@@ -205,7 +205,12 @@ function dxfCheck(c){const{p,G,lay,mpp}=c;const k=(p.dxf&&p.dxf.k)||1;const R=dx
 function palState(it,chk){chk=chk||{};const L=it.map(x=>({...x,ef:x.st==='warn'?(chk[x.id]?'conf':'warn'):x.st}));return{L,ready:L.every(x=>x.ef==='ok'||x.ef==='conf')}}
 
 /* ---------- pantalla (panel en el visor de Planos) ---------- */
-const palP=()=>PLV&&PLB.get(PLV.id);
+/** Alistar vive en dos sitios: el panel del visor y, en las plantas de estructuras, la pantalla Digitalizar (planos-dig.js, 06-12-2026: el
+    dueño pidió corregir ahí mismo, sin salir). `palDg()` dice si manda Digitalizar; `palTv()` es el visor de mosaicos que toca. */
+const palDg=()=>typeof PDG!=='undefined'&&PDG.on;
+const palP=()=>palDg()?PLB.get(PDG.id):PLV&&PLB.get(PLV.id);
+const palTv=()=>palDg()?PDG.tv:PLV&&PLV.tv;
+function palRedraw(){if(palDg())pdgRender();else palRender()}
 const palAlc=p=>p&&p.alc&&p.alc.rev===(p.rev||1)?p.alc:{rev:(p&&p.rev)||1,chk:{}};
 const palCtn=p=>p&&p.ctn&&p.ctn.rev===(p.rev||1)?p.ctn:null;
 /** huecos del contorno (escaleras interiores, ductos, tragaluces): se restan del área */
@@ -263,11 +268,11 @@ function palFixTxt(f,mpp){const m=v=>pal2(v);switch(f.k){
   case'ejSet':return f.how?`Eje ${f.n} ${f.how}`:`Eje ${f.n} movido`;case'ejAdd':return f.lin?`Línea sin nombre nombrada como eje ${f.n}`:`Eje ${f.n} agregado`;
   case'linIgn':return'Línea de la capa de ejes descartada (no es eje)';case'colDel':return`Columna quitada${f.sz?` (${f.sz} m)`:''}`;case'colDelSz':return`Columnas de ${m(f.w)}×${m(f.h)} m quitadas (no son columnas)`;
   case'colAdd':return`Columna agregada${f.sz?` (${f.sz} m)`:''}`;case'txDel':return`Rótulo «${f.t||''}» quitado`;case'ambRen':return`Ambiente renombrado a «${f.a}»`;case'ambDel':return`Ambiente «${f.n||''}» quitado`;case'ambAdd':return`Ambiente «${f.a||''}» agregado`}return typeof dxfReglaTxt==='function'?dxfReglaTxt(f):f.k}
-async function palSet(p,o,msg){try{await plCol(p).doc(p.id).update(plMallaKeep(p,o));if(msg)toast(msg)}catch(e){toast('No se pudo guardar: '+(e.code||e.message||e))}}
+async function palSet(p,o,msg){const w=PAL.warn||'';PAL.warn='';try{await plCol(p).doc(p.id).update(plMallaKeep(p,o));if(msg||w)toast([msg,w].filter(Boolean).join(' · '))}catch(e){toast('No se pudo guardar: '+(e.code||e.message||e))}}
 /** agrega una corrección (con quién y cuándo); si el plano estaba listo vuelve a «Por alistar» */
-async function palFixAdd(p,f,msg){const F=palFix(p);const L=[...F.L,{...f,id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()}];const o={fix:{rev:p.rev||1,L}};if(plUsable(p))o.ok=firebase.firestore.FieldValue.delete();
+async function palFixAdd(p,f,msg){const F=palFix(p);const L=[...F.L,{...f,id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()}];const o=palOkAfter(p,{fix:{rev:p.rev||1,L}});
   PAL.sel=null;PAL.prev=null;await palSet(p,o,msg)}
-async function palFixDel(p,id){const F=palFix(p);const f=F.L.find(x=>x.id===id);if(!f)return;const o={fix:{rev:p.rev||1,L:F.L.filter(x=>x.id!==id)}};if(plUsable(p))o.ok=firebase.firestore.FieldValue.delete();await palSet(p,o,'Corrección deshecha: '+palFixTxt(f,p.dxf.mpp))}
+async function palFixDel(p,id){const F=palFix(p);const f=F.L.find(x=>x.id===id);if(!f)return;const o=palOkAfter(p,{fix:{rev:p.rev||1,L:F.L.filter(x=>x.id!==id)}});await palSet(p,o,'Corrección deshecha: '+palFixTxt(f,p.dxf.mpp))}
 async function palClick(e){const b=e.target.closest('[data-pal]');if(!b)return;const k=b.dataset.pal;const p=palP();if(!p)return;
   if(k==='x'){palToggle(false);return}
   if(k==='carry'||k.startsWith('amd:')){await palRevClick(p,k,b);return}
@@ -276,15 +281,15 @@ async function palClick(e){const b=e.target.closest('[data-pal]');if(!b)return;c
   if(k==='chkall'){if(!plAlEd(p))return;const A=palAlc(p);const chk={...A.chk};const L=palRest(p);if(!L.length)return;for(const x of L)chk[x.id]={n:'',t:NOW(),by:me.email,lote:1};
     await palSet(p,{alc:{rev:p.rev||1,chk}},`${L.length} punto(s) marcados como revisados.`);return}
   if(k.startsWith('go:')){const it=PAL.C&&PAL.C.it.find(x=>x.id===k.slice(3));if(it&&it.pts.length){PAL.goi=((PAL.goi||0)+1)%it.pts.length;const q=it.pts[PAL.goi];palGo(q.x,q.y)}return}
-  if(k==='selx'){PAL.sel=null;PAL.prev=null;palRender();return}
+  if(k==='selx'){PAL.sel=null;PAL.prev=null;palRedraw();return}
   if(k.startsWith('sugo:')){const it=PAL.C&&PAL.C.it.find(x=>x.id==='sug');const s=it&&it.sug[+k.slice(5)];if(s&&s.pts.length){PAL.sgi=((PAL.sgi||0)+1)%s.pts.length;const q=s.pts[PAL.sgi];palGo(q.x,q.y)}return}
   /* lista de ambientes: ◎ los elige en el plano (como tocarlos); ✎ y ✕ son las mismas correcciones que desde el plano */
   const ambR=k.startsWith('amb:')&&(()=>{const it=PAL.C&&PAL.C.it.find(x=>x.id==='amb');return it&&it.amb&&it.amb[+k.split(':')[2]]})();
   if(k.startsWith('amb:')&&!ambR)return;
-  if(k.startsWith('amb:go:')){const q=dxfAmbAt(PAL.C.R.amb,ambR.x,ambR.y);PAL.sel=q?{k:'amb',p:q.p,n:q.n,x:ambR.x,y:ambR.y}:null;PAL.prev=null;palGo(ambR.x,ambR.y);palRender();return}
+  if(k.startsWith('amb:go:')){const q=dxfAmbAt(PAL.C.R.amb,ambR.x,ambR.y);PAL.sel=q?{k:'amb',p:q.p,n:q.n,x:ambR.x,y:ambR.y}:null;PAL.prev=null;palGo(ambR.x,ambR.y);palRedraw();return}
   if(!plAlEd(p))return;
   /* con el plano ya listo todo se puede seguir corrigiendo: se avisa una vez y vuelve a «Por alistar» */
-  if(plUsable(p)&&!['undo','malla','edit'].includes(k)&&!await palOkEdit(p))return;
+  if(plUsable(p)&&!['undo','malla','edit'].includes(k)&&!(palDg()&&k!=='lay')&&!await palOkEdit(p))return;   /* en Digitalizar corregir no lo desalista (palOkAfter); cambiar capas sí */
   if(k==='edit')plEdit(p,b);else if(k==='lay')plDxfLay(p);
   else if(k==='ctn'||k==='hueco'||k==='colAdd'||k==='ambAdd'||k==='ejAdd')palTraceStart(k);
   else if(k.startsWith('hdel:')){const ct=palCtn(p);if(!ct)return;const H=palHoles(ct).filter((h,i)=>i!==+k.slice(5));await palCtnPut(p,ct.P,H,'Hueco quitado.')}
@@ -314,7 +319,7 @@ async function palChange(e){const t=e.target;const p=palP();if(!p||!plAlEd(p))re
   else if(t.dataset.paln){const id=t.dataset.paln;if(!chk[id]){toast('Marca «Revisado» para guardar la nota.');return}chk[id]={...chk[id],n:t.value.trim().slice(0,300)}}else return;
   await palSet(p,{alc:{rev:p.rev||1,chk}})}
 /** acerca el plano a un punto (px del nivel de detalle) */
-function palGo(x,y){const v=PLV&&PLV.tv;if(!v)return;v.setView({nx:x/v.W,ny:y/v.H,k:6})}
+function palGo(x,y){const v=palTv();if(!v)return;v.setView({nx:x/v.W,ny:y/v.H,k:6})}
 
 /* ---------- elegir un objeto en el plano ---------- */
 /** el objeto más cercano al toque: eje, línea sin nombre, columna, rótulo o ambiente */
@@ -383,7 +388,7 @@ function palEndOpts(R,n,mpp){const E=R.ej;const e=E.find(x=>x.n===n);if(!e)retur
 function palEnd(p,n,mode){const C=PAL.C;if(!C)return;const mpp=p.dxf.mpp;const X=palEndOpts(C.R,n,mpp);if(!X)return;const end=mode==='end';
   const opt=end?X.O:[];let sel=end?'a':'d';const dist=X.N?pal3(Math.abs(X.me-X.cN)*mpp):'';
   const pOf=()=>{if(sel==='d'){const v=+String((document.getElementById('paldd')||{}).value||'').replace(',','.');if(!(v>0)||!X.N)return null;const sg=Math.sign(X.me-X.cN)||1;return X.line(X.cN+sg*v/mpp)}const o=opt.find(x=>x.k===sel);return o?o.p:null};
-  const draw=()=>{PAL.prev=pOf();if(PLV&&PLV.tv)PLV.tv.tick()};
+  const draw=()=>{PAL.prev=pOf();const tv=palTv();if(tv)tv.tick()};
   lqModal(`<div class="lqtop"><b>${end?'Enderezar':'Mover'} el eje ${esc(n)}</b><button class="kx" data-lqx aria-label="Cerrar">&times;</button></div>
     <p class="mu">${end?`El eje está girado. Elige dónde queda recto${X.N?` (distancias al eje ${esc(X.N.n)})`:''}; se ve en naranja sobre el plano.`:`Escribe a qué distancia del eje ${X.N?esc(X.N.n):'vecino'} debe quedar.`}</p>
     <div class="palopt">${opt.map(o=>`<label class="chk"><input type="radio" name="palend" value="${o.k}"${o.k===sel?' checked':''}> ${esc(o.t)}${o.d!=null?` · a ${pal3(o.d)} m del eje ${esc(X.N.n)}`:''}</label>`).join('')}
@@ -395,18 +400,18 @@ function palEnd(p,n,mode){const C=PAL.C;if(!C)return;const mpp=p.dxf.mpp;const X
       const nota=(document.getElementById('paldn').value||'').trim().slice(0,200);lqClose();PAL.prev=null;await palFixAdd(p,{k:'ejSet',n,p:q.map(v=>Math.round(v*100)/100),how,...(nota?{nota}:{})},`Eje ${n} ${how}`)},
     e=>{const t=e.target;if(t.name==='palend'){sel=t.value;draw()}else if(t.id==='paldd'){sel='d';const r=document.querySelector('input[name="palend"][value="d"]');if(r)r.checked=true;draw()}});
   const dd=document.getElementById('paldd');if(dd)dd.addEventListener('input',()=>{sel='d';const r=document.querySelector('input[name="palend"][value="d"]');if(r)r.checked=true;draw()});
-  const lq=document.getElementById('lqm');if(lq){const obs=new MutationObserver(()=>{if(!document.getElementById('lqm')){PAL.prev=null;if(PLV&&PLV.tv)PLV.tv.tick();obs.disconnect()}});obs.observe(document.body,{childList:true})}
+  const lq=document.getElementById('lqm');if(lq){const obs=new MutationObserver(()=>{if(!document.getElementById('lqm')){PAL.prev=null;const tv=palTv();if(tv)tv.tick();obs.disconnect()}});obs.observe(document.body,{childList:true})}
   draw()}
 
 /* ---------- trazar con Medir: contorno, columna, ambiente o eje ---------- */
 const PAL_TR={ctn:['area','Usar como contorno'],hueco:['area','Usar como hueco'],colAdd:['area','Usar como columna'],ambAdd:['area','Usar como ambiente'],ejAdd:['dist','Usar como eje']};
-function palTraceStart(k){const p=palP();PAL.trace=k;PAL.ctn=k==='ctn';PAL.sel=null;if(PLV.tv.onTap===palTap)PLV.tv.onTap=null;if(!PLM.on)plmToggle();const[tool]=PAL_TR[k];PLM.tool=tool;
-  const ct=k==='ctn'&&palCtn(p);PLM.L[tool]=ct?csUnflatPal(ct.P):[];PLV.tv.tick();plmBar();
+function palTraceStart(k){const p=palP();PAL.trace=k;PAL.ctn=k==='ctn';PAL.sel=null;const tv=palTv();if(tv.onTap===palTap)tv.onTap=null;if(!PLM.on)plmToggle();const[tool]=PAL_TR[k];PLM.tool=tool;
+  const ct=k==='ctn'&&palCtn(p);PLM.L[tool]=ct?csUnflatPal(ct.P):[];tv.tick();plmBar();
   if(k==='hueco'){toast('Toca cada esquina del hueco (escalera interior, ducto, tragaluz) y luego «Usar como hueco».');return}
   toast(k==='ctn'?(ct?'Arrastra las esquinas para ajustar el contorno y toca «Usar como contorno».':'Toca cada esquina del contorno (se pega al dibujo) y luego «Usar como contorno».'):k==='ejAdd'?'Toca los dos extremos del eje (se pega al dibujo) y luego «Usar como eje».':'Toca cada esquina (se pega al dibujo) y luego «'+PAL_TR[k][1]+'».')}
 const csUnflatPal=P=>{const o=[];for(let i=0;i+1<P.length;i+=2)o.push({x:P[i],y:P[i+1]});return o};
 /** barra de Medir: el botón para usar lo trazado */
-const palCtnBar=()=>{if(!PAL.on||!PAL.trace)return'';const[tool,t]=PAL_TR[PAL.trace];if(PLM.tool!==tool)return'';const need=tool==='dist'?2:3;return`<button type="button" class="ib pri" data-pm="ctnok"${plmList().length>=need?'':' disabled'}>${t}</button>`};
+const palCtnBar=()=>{if(!(PAL.on||palDg())||!PAL.trace)return'';const[tool,t]=PAL_TR[PAL.trace];if(PLM.tool!==tool)return'';const need=tool==='dist'?2:3;return`<button type="button" class="ib pri" data-pm="ctnok"${plmList().length>=need?'':' disabled'}>${t}</button>`};
 async function palCtnSave(){const p=palP();if(!p||!plAlEd(p)||!PAL.trace)return;const k=PAL.trace;const[tool]=PAL_TR[k];const L=PLM.L[tool];const P=L.flatMap(q=>[Math.round(q.x*100)/100,Math.round(q.y*100)/100]);
   if(tool==='area'&&L.length<3){toast('Necesita al menos 3 esquinas.');return}if(tool==='dist'&&L.length<2){toast('Toca los dos extremos del eje.');return}
   PAL.trace='';PAL.ctn=false;plmToggle();const mpp=p.dxf.mpp;
@@ -419,15 +424,29 @@ async function palCtnSave(){const p=palP();if(!p||!plAlEd(p)||!PAL.trace)return;
     await palFixAdd(p,{k:'ejAdd',n:u,p:q},`Eje ${u} agregado`)}}
 /** guarda el contorno (px del nivel de detalle) */
 async function palCtnPut(p,P,H,msg){const mpp=p.dxf.mpp;const r=v=>Math.round(v*10)/10;const Q=P.map(r);const HH=(H||[]).map(h=>({p:h.p.map(r)}));const a=palArea(Q)-HH.reduce((t,h)=>t+palArea(h.p),0);
-  const o={ctn:{rev:p.rev||1,P:Q,H:HH,a:Math.round(a*mpp*mpp*100)/100,t:NOW(),by:me.email}};if(plUsable(p))o.ok=firebase.firestore.FieldValue.delete();await palSet(p,o,msg||'Contorno guardado.')}
-async function palOk(p){if(!PAL.C||!PAL.G)return;
-  /* se verifica de nuevo justo antes de guardar: el panel pudo quedar con una verificación vieja */
-  const C0=palCheck(p,PAL.G);const C={...C0,it:C0.it.slice()};if(p.disc==='ARQ'||palAmbOf(p))palAmbItem(p,C,plAlEd(p));PAL.C=C;const A=palAlc(p);const S=palState(C.it,A.chk);if(!S.ready){toast('Faltan puntos por resolver o confirmar.');return}const M=plMalla();const fija=!M;const rev=p.rev||1;
+  const o=palOkAfter(p,{ctn:{rev:p.rev||1,P:Q,H:HH,a:Math.round(a*mpp*mpp*100)/100,t:NOW(),by:me.email}});await palSet(p,o,msg||'Contorno guardado.')}
+/** lo que se guarda al marcar listo el plano p con la verificación C (null si falta algo): {ok, malla?, amb?} y `fija` (este plano fija la malla) */
+function palOkDoc(p,C){const A=palAlc(p);const S=palState(C.it,A.chk);if(!S.ready)return null;const M=plMalla();const fija=!M;const rev=p.rev||1;
   const sum={ej:C.R.cnt.ej,col:C.R.cnt.col,ln:C.R.cnt.ln,tx:C.R.cnt.tx,fix:palFix(p).L.length};const ok={rev,t:NOW(),by:me.email,byN:me.name||me.email,chk:A.chk,sum,malla:fija||palEsMalla(M,p),...(C.fit&&C.M?{fit:{a:C.fit.a,b:C.fit.b,e:C.fit.e,f:C.fit.f,de:C.M.id,dr:C.M.rev,dt:C.M.t||0}}:{})};
   const o={ok};if(fija)o.malla=palMallaDoc(p,C);
   /* ambientes con id estable (planos-rev.js): los que siguen conservan su id */
   {const am=palAmbSave(p,C.R,p.dxf.mpp);if(am)o.amb=am}
-  await palSet(p,o,fija?`${p.cod} listo: sus ${C.mine.length} ejes son la malla del proyecto.`:`${p.cod} listo: ya se puede vincular.`)}
+  return{o,fija}}
+/** la verificación de p como la arma el panel (con el punto de ambientes) */
+function palCheckFull(p,G){const C0=palCheck(p,G);const C={...C0,it:C0.it.slice()};if(p.disc==='ARQ'||palAmbOf(p))palAmbItem(p,C,plAlEd(p));return C}
+async function palOk(p){if(!PAL.C||!PAL.G)return;
+  /* se verifica de nuevo justo antes de guardar: el panel pudo quedar con una verificación vieja */
+  const C=palCheckFull(p,PAL.G);PAL.C=C;const d=palOkDoc(p,C);if(!d){toast('Faltan puntos por resolver o confirmar.');return}
+  await palSet(p,d.o,d.fija?`${p.cod} listo: sus ${C.mine.length} ejes son la malla del proyecto.`:`${p.cod} listo: ya se puede vincular.`)}
+/** Digitalizar (decisión del dueño, 06-12-2026: «que los planos ya listos también se puedan corregir allí mismo, sin mandarlos a alistar»):
+    una corrección o un contorno nuevo sobre un plano listo **no lo devuelve a «Por alistar»** si con el cambio la verificación sigue
+    pasando: `ok` se rehace en la misma escritura (alineación con la malla, resumen y ambientes al día). Si con el cambio queda algo por
+    resolver, el plano sí deja de estar listo y la pantalla dice qué falta. `o` son los campos que se van a guardar (fix o ctn). */
+function palOkAfter(p,o){const X=firebase.firestore.FieldValue.delete();if(!plUsable(p))return o;if(!palDg()||!PAL.G)return{...o,ok:X};
+  try{const q={...p,...o};delete q.ok;const d=palOkDoc(q,palCheckFull(q,PAL.G));
+    if(d&&!d.fija){/* el plano de la malla no calcula `fit`: se conserva el que dejaron «Recalcular el calce» o «Unir» (si no, quedaría corrido frente a los demás) */
+      if(!d.o.ok.fit&&p.ok.fit&&typeof plFitOk==='function'&&plFitOk(p.ok.fit,plMalla(),p))d.o.ok.fit=p.ok.fit;return{...o,...d.o}}}catch(e){console.warn('verificar tras corregir',e)}
+  PAL.warn='Con este cambio quedó algo por revisar: el plano vuelve a «por verificar».';return{...o,ok:X}}
 /** el administrador cambia qué plano fija la malla de ejes */
 /** la malla guardada en el plano: ejes en metros de esta revisión, con quién y cuándo */
 const palMallaDoc=(p,C)=>({ej:C.mine,rev:p.rev||1,base:p.base||'',t:NOW(),mt:NOW(),by:me.email,byN:me.name||me.email});
