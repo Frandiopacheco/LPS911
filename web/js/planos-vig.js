@@ -13,7 +13,8 @@
           sin rótulo) o `desc` (descartada sola: sin rótulo y sin ningún apoyo o de menos de 1 m: peldaños, trazos sueltos).
    - Decisiones del usuario, como correcciones en `plb.fix.L` (el DXF no cambia; pasan a la revisión siguiente por los ejes):
        vgSi {d,x,y} es viga · vgNo {d,x,y} no es viga · vgSec {d,x,y,b,h} sección escrita a mano · vgAdd {p:[x1,y1,x2,y2],w,b?,h?}
-       viga trazada por 4 puntos (eje y ancho en m). El punto es el centro del tramo. No tocan `ok`: el plano sigue listo.
+       viga trazada por 4 puntos (eje y ancho en m) · vgExt {d,x,y,w,p} largo ajustado arrastrando un extremo (06-12-2026, pedido del
+       dueño: una viga que quedó corta por una línea de ducto). El punto es el centro del tramo leído. No tocan `ok`: el plano sigue listo.
    - «Vigas revisadas» guarda `dg.vig {by, byN, t, n, fx}`; si después cambia cualquier corrección, pide revisar de nuevo.
    - Pendiente (etapas siguientes): «tocar una cara», Partir y Unir; vigas inclinadas automáticas; losas; metrado por sector. */
 
@@ -47,7 +48,7 @@ const dxfVgIn=(t,x,y,tol)=>{const dx=t.b[0]-t.a[0],dy=t.b[1]-t.a[1],l=Math.hypot
 /* Dos tramos pueden tener el mismo centro (una escalera: un par de caras dentro de otro, de 0,84 y 0,30 m). Sin el ancho, la corrección
    caía siempre en el primero y «No es viga» no hacía nada sobre el elegido (el dueño, 06-12-2026): la corrección guarda su ancho `w` (m)
    y aquí desempata. Las correcciones de antes, sin `w`, siguen resolviéndose igual. */
-function dxfVgAt(T,f){let b=null,bd=Infinity;const fw=typeof f.w==='number'&&f.k!=='vgAdd'?f.w:null;for(const t of T){if(f.d&&t.d!==f.d)continue;if(!dxfVgIn(t,f.x,f.y,0.5))continue;
+function dxfVgAt(T,f){let b=null,bd=Infinity;const fw=typeof f.w==='number'&&f.k!=='vgAdd'?f.w:null;for(const t of T){if(f.d&&t.d!==f.d)continue;if(!dxfVgIn(t.o||t,f.x,f.y,0.5))continue;
     const d=Math.hypot(t.x-f.x,t.y-f.y)+(fw!=null&&t.an>0?Math.abs(t.an-fw)*t.w/t.an:0);if(d<bd){bd=d;b=t}}return b}
 /** estado y grupo de un tramo según sus apoyos y su rótulo (las decisiones a mano mandan) */
 function dxfVgCls(t){const nAp=(t.ap[0]?1:0)+(t.ap[1]?1:0);t.mot=[];if(nAp<2)t.mot.push('ext');if(t.sec&&!t.cal)t.mot.push('ancho');if(!t.sec)t.mot.push('rot');
@@ -86,7 +87,13 @@ function dxfVigas(R,A,mpp,fixL){const K=dxfCaras(R.ln||[],mpp);const e=0.01/mpp,
     const d=Math.abs(dy)<=e?'h':Math.abs(dx)<=e?'v':'x';const end=(x,y)=>dxfApoHit(A,x-w/2-r,y-w/2-r,x+w/2+r,y+w/2+r)||(T.some(t=>!t.fid&&dxfVgIn(t,x,y,r+w/2))?'vig':'');
     T.push({d,a:[p[0],p[1]],b:[p[2],p[3]],w,P:[p[0]+nx,p[1]+ny,p[2]+nx,p[3]+ny,p[2]-nx,p[3]-ny,p[0]-nx,p[1]-ny],x:(p[0]+p[2])/2,y:(p[1]+p[3])/2,an:r2(+f.w||0.25),L:r2(l*mpp),ap:[end(p[0],p[1]),end(p[2],p[3])],
       sec:f.b>0?{b:+f.b,h:f.h>0?+f.h:null,man:1}:null,cal:true,nom:'',eje:d==='x'?'':ejeDe(d,d==='h'?p[1]:p[0],d==='h'?p[0]:p[1],d==='h'?p[2]:p[3]),man:'add',fid:f.id||''})}
-  for(const f of FX){if(f.k==='vgAdd'||typeof f.x!=='number')continue;const t=dxfVgAt(T,f);if(!t)continue;
+  /* tramos alargados o acortados a mano (vgExt {d,x,y,w,p:[x1,y1,x2,y2]}): cambia el largo, no el ancho ni el eje. El ancla (x,y) y la
+     geometría leída (`t.o`) no cambian: las demás decisiones siguen cayendo en el mismo tramo aunque se acorte */
+  for(const f of FX){if(f.k!=='vgExt'||!Array.isArray(f.p)||f.p.length<4||typeof f.x!=='number')continue;const t=dxfVgAt(T,f);if(!t||t.fid||t.d==='x')continue;
+    const h=t.d==='h',cm=h?t.a[1]:t.a[0];let s0=h?f.p[0]:f.p[1],s1=h?f.p[2]:f.p[3];if(s0>s1)[s0,s1]=[s1,s0];if(!((s1-s0)*mpp>=0.3))continue;const c0=cm-t.w/2,c1=cm+t.w/2;
+    const end=s=>hit(t.d,s-r,s+r,c0-r,c1+r)||(T.some(q=>q._o&&q.d!==t.d&&s>=q._o.c0-r&&s<=q._o.c1+r&&q._o.s0-r<=c1&&q._o.s1+r>=c0)?'vig':'');
+    if(!t.o)t.o={a:t.a,b:t.b,w:t.w};t.a=h?[s0,cm]:[cm,s0];t.b=h?[s1,cm]:[cm,s1];const q=rc(t.d,s0,s1,c0,c1);t.P=[q[0],q[1],q[2],q[1],q[2],q[3],q[0],q[3]];t.L=r2((s1-s0)*mpp);t.ap=[end(s0),end(s1)];t.ext=1}
+  for(const f of FX){if(f.k==='vgAdd'||f.k==='vgExt'||typeof f.x!=='number')continue;const t=dxfVgAt(T,f);if(!t)continue;
     if(f.k==='vgNo')t.man='no';else if(f.k==='vgSi'){if(t.man!=='add')t.man='si'}else if(f.k==='vgSec'&&f.b>0){t.sec={b:+f.b,h:f.h>0?+f.h:null,man:1};t.cal=true}}
   /* la clave de cada tramo es única: dos tramos casi encimados (líneas dobles del dibujo, un par de caras dentro de otro) compartían
      clave y la pantalla elegía siempre el primero: el segundo no se podía descartar */
@@ -113,7 +120,7 @@ function pdgS4(p,ed,dg){const VG=PDG.VG;if(!VG)return'<h4>4 · Vigas</h4><p clas
   const card=s?`<div class="pdgcard"><h5>Viga${s.nom?' '+esc(s.nom):''}${s.eje?' · eje '+esc(s.eje):''}</h5><dl><dt>Estado</dt><dd><b>${stT[s.st]}</b>${s.man==='si'?' (aceptada por ti)':s.man==='add'?' (trazada por ti)':''}${s.st==='rev'||s.st==='desc'?`<br><span class="mu">${esc(s.mot.map(m=>PVG_MOT[m]).join(' · '))}</span>`:''}</dd>
      <dt>Ancho en el dibujo</dt><dd>${pal2(s.an)} m</dd><dt>Sección</dt><dd>${s.sec?esc(pdgVgSecTxt(s.sec))+' m'+(s.sec.man?' <span class="mu">(a mano)</span>':s.cal?'':' <span class="pdgfal">no calza con el dibujo</span>'):'<span class="pdgfal">sin rótulo</span>'}</dd>
      <dt>Luz libre</dt><dd>${pal2(s.L)} m</dd><dt>Apoyos</dt><dd>${PVG_AP[s.ap[0]]} → ${PVG_AP[s.ap[1]]}</dd></dl>
-     ${ed?`<div class="palac">${s.st!=='ok'?'<button type="button" class="ib pri" data-pdg="vg:si" title="Enter">✓ Es viga</button>':''}${s.st!=='no'?`<button type="button" class="ib" data-pdg="vg:no" title="Supr">✕ No es viga</button>`:''}<button type="button" class="ib" data-pdg="vg:sec">Sección…</button>${s.man&&s.man!=='add'?'<button type="button" class="ib" data-pdg="vg:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}</div>`:''}</div>`
+     ${ed?`<div class="palac">${s.st!=='ok'?'<button type="button" class="ib pri" data-pdg="vg:si" title="Enter">✓ Es viga</button>':''}${s.st!=='no'?`<button type="button" class="ib" data-pdg="vg:no" title="Supr">✕ No es viga</button>`:''}<button type="button" class="ib" data-pdg="vg:sec">Sección…</button>${s.man&&s.man!=='add'?'<button type="button" class="ib" data-pdg="vg:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}${s.ext?'<button type="button" class="ib" data-pdg="vg:xrst" title="Vuelve al largo que la app leyó">↶ Largo original</button>':''}</div>${pdgVgCanExt(s)?`<p class="mu pdghint">${s.ext?'Largo ajustado por ti. ':''}Arrastra los círculos de los extremos para alargarla o acortarla: se pegan a la cara del apoyo, a otra viga y al dibujo (con <kbd>Alt</kbd>, libre).</p>`:''}`:''}</div>`
     :`<p class="mu pdghint">Toca una viga en el plano para ver sus datos. ${ed?'Con «Siguiente dudosa» recorres las que hay que revisar: <kbd>Enter</kbd> la acepta, <kbd>Supr</kbd> la descarta, <kbd>→</kbd> pasa a la siguiente.':''}</p>`;
   const g=PVG_G.find(x=>x[0]===PDG.grp);const gn=g?n(g[0]):0;
   const bulk=ed&&g&&gn&&g[0]!=='ok'?`<div class="palac">${g[0]!=='man'?`<button type="button" class="ib" data-pdg="vg:gsi">Aceptar las ${gn}</button>`:''}${g[0]!=='no'&&g[0]!=='desc'?`<button type="button" class="ib" data-pdg="vg:gno">Descartar las ${gn}</button>`:''}</div>`:'';
@@ -132,7 +139,35 @@ function pdgVgDraw(g,s,z){const VG=PDG.VG;if(!VG)return;const poly=P=>{g.beginPa
   const C={ok:['rgba(31,157,99,.42)','#15803D'],rev:['rgba(217,119,6,.5)','#B45309'],desc:['rgba(100,116,139,.16)','#64748B'],no:['rgba(100,116,139,.16)','#64748B']};
   for(const t of VG.T){if(!pdgVgVis(t))continue;const dim=PDG.grp&&PDG.grp!==t.g&&t.k!==PDG.vs;const off=t.st==='desc'||t.st==='no';g.globalAlpha=dim?.22:1;poly(t.P);g.fillStyle=C[t.st][0];g.fill();g.setLineDash(off?[5,4]:[]);g.lineWidth=1.2;g.strokeStyle=C[t.st][1];g.stroke();g.setLineDash([]);
     if(!off&&!dim)[t.a,t.b].forEach((q,i)=>{if(t.ap[i])return;const c=s(q[0],q[1]);g.fillStyle='#DC2626';g.beginPath();g.arc(c.x,c.y,Math.max(4,Math.min(9,t.w*z*.5)),0,2*Math.PI);g.fill()})}
-  g.globalAlpha=1;const t=pdgVgSel();if(t){poly(t.P);g.lineWidth=4;g.strokeStyle='#EAB308';g.stroke()}}
+  g.globalAlpha=1;const t=pdgVgSel();if(!t)return;poly(t.P);g.lineWidth=4;g.strokeStyle='#EAB308';g.stroke();
+  /* controles para alargar o acortar: un círculo en cada extremo; mientras se arrastra, el tramo como quedaría con su largo */
+  const p=pdgP();if(!pdgVgCanExt(t)||!p||!plAlEd(p)||PLM.on)return;const D=PDG.vdrag&&PDG.vdrag.k===t.k?PDG.vdrag:null;const a=D?D.a:t.a,b=D?D.b:t.b;
+  if(D&&D.mv){const h=t.d==='h',w2=t.w/2;poly(h?[a[0],a[1]-w2,b[0],a[1]-w2,b[0],a[1]+w2,a[0],a[1]+w2]:[a[0]-w2,a[1],a[0]+w2,a[1],a[0]+w2,b[1],a[0]-w2,b[1]]);g.fillStyle='rgba(234,88,12,.28)';g.fill();g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#EA580C';g.stroke();g.setLineDash([]);
+    const m=s((a[0]+b[0])/2,(a[1]+b[1])/2);const tx=pal2(Math.hypot(b[0]-a[0],b[1]-a[1])*p.dxf.mpp)+' m';g.font='600 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.strokeStyle='#fff';g.strokeText(tx,m.x,m.y);g.fillStyle='#9A3412';g.fillText(tx,m.x,m.y)}
+  [a,b].forEach((q,i)=>{const c=s(q[0],q[1]);g.beginPath();g.arc(c.x,c.y,D&&D.i===i?9:7,0,2*Math.PI);g.fillStyle='#fff';g.fill();g.lineWidth=3;g.strokeStyle=D&&D.i===i?'#EA580C':'#A16207';g.stroke()})}
+/* ---------- alargar o acortar un tramo arrastrando sus extremos ---------- */
+const pdgVgCanExt=t=>!!t&&!t.fid&&t.d!=='x'&&t.st!=='no';
+/** ¿el toque cae en el control de un extremo de la viga elegida? → 0 | 1 | -1 */
+function pdgVgHandle(cx,cy){const t=pdgVgSel(),p=pdgP();if(PDG.step!==4||PLM.on||!pdgVgCanExt(t)||!p||!plAlEd(p))return-1;const v=PDG.tv,r=v.cv.getBoundingClientRect();let b=-1,bd=18;
+  [t.a,t.b].forEach((q,i)=>{const c=v.toScreen(q[0],q[1]);const d=Math.hypot(r.left+c.x-cx,r.top+c.y-cy);if(d<bd){bd=d;b=i}});return b}
+function pdgVgDown(cx,cy){const i=pdgVgHandle(cx,cy);if(i<0)return false;const t=pdgVgSel();PDG.vdrag={k:t.k,i,a:t.a.slice(),b:t.b.slice(),mv:false};return true}
+/** dónde queda el extremo i del tramo t si el cursor está en w: sobre su eje, pegado (a `tol` px) a la cara de un apoyo que cruza el tramo,
+    a la cara de una viga perpendicular o al dibujo; nunca a menos de 0,30 m del otro extremo */
+function pdgVgSnapS(t,i,w,tol,mpp){const h=t.d==='h';let sv=h?w.x:w.y;const cm=h?t.a[1]:t.a[0],c0=cm-t.w/2,c1=cm+t.w/2;const C=[];
+  if(tol>0){for(const a of PDG.A||[]){if(a.cls==='mur')continue;const q=h?a.bb:[a.bb[1],a.bb[0],a.bb[3],a.bb[2]];if(q[1]<c1&&q[3]>c0)C.push(q[0],q[2])}
+    for(const q of PDG.VG.T){if(q===t||q.d===t.d||q.d==='x'||q.st==='no'||q.st==='desc')continue;const qc=h?q.a[0]:q.a[1],q0=h?q.a[1]:q.a[0],q1=h?q.b[1]:q.b[0];if(Math.min(q0,q1)-tol<=c1&&Math.max(q0,q1)+tol>=c0)C.push(qc-q.w/2,qc+q.w/2)}
+    let b=null,bd=tol;for(const c of C){const d=Math.abs(c-sv);if(d<bd){bd=d;b=c}}
+    if(b!=null)sv=b;else{const g=typeof plGeoSnap==='function'&&PDG.G?plGeoSnap(PDG.G,{x:h?w.x:cm,y:h?cm:w.y},tol):null;if(g)sv=h?g.x:g.y}}
+  const o=i?(h?t.a[0]:t.a[1]):(h?t.b[0]:t.b[1]),min=0.3/mpp;return i?Math.max(sv,o+min):Math.min(sv,o-min)}
+function pdgVgMove(cx,cy,e){const D=PDG.vdrag,t=pdgVgSel(),p=pdgP();if(!D||!t||t.k!==D.k||!p)return;const v=PDG.tv,w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const z=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;
+  const sv=pdgVgSnapS(t,D.i,w,e&&e.altKey?0:12/z,p.dxf.mpp);const h=t.d==='h';const q=(D.i?D.b:D.a).slice();q[h?0:1]=sv;if(D.i)D.b=q;else D.a=q;D.mv=true;v.tick()}
+async function pdgVgUp(){const D=PDG.vdrag;if(!D)return;const t=pdgVgSel(),p=pdgP();const h=t&&t.d==='h';
+  if(!D.mv||!t||t.k!==D.k||!p||!plAlEd(p)||(Math.abs(D.a[h?0:1]-t.a[h?0:1])<0.3&&Math.abs(D.b[h?0:1]-t.b[h?0:1])<0.3)){PDG.vdrag=null;if(PDG.tv)PDG.tv.tick();return}
+  await pdgVgExtPut(p,t,[...D.a,...D.b]);PDG.vdrag=null;if(PDG.tv)PDG.tv.tick()}
+/** guarda (o quita, con P = null) el largo ajustado de un tramo; reemplaza el ajuste anterior del mismo tramo. No toca `ok`. */
+async function pdgVgExtPut(p,t,P){const F=palFix(p);const L=F.L.filter(f=>!(f.k==='vgExt'&&dxfVgAt(PDG.VG.T,f)===t));
+  if(P)L.push({k:'vgExt',d:t.d,x:plr2(t.x),y:plr2(t.y),w:t.an,p:P.map(plr2),id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()});
+  await palSet(p,{fix:{rev:p.rev||1,L}},P?`Largo de la viga ajustado: ${pal2(Math.hypot(P[2]-P[0],P[3]-P[1])*p.dxf.mpp)} m.`:'La viga vuelve al largo que la app leyó.')}
 /** toque en el plano: la viga visible más chica que contiene el punto */
 function pdgVgTap(w,tol){if(!PDG.VG)return;let b=null,ba=Infinity;for(const t of PDG.VG.T){if(!pdgVgVis(t)||!dxfVgIn(t,w.x,w.y,tol))continue;const a=t.w*Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);if(a<ba){ba=a;b=t}}
   PDG.vs=b?b.k:'';if(b&&PDG.grp&&PDG.grp!==b.g)PDG.grp='';pdgRender()}
@@ -152,6 +187,7 @@ async function pdgVgClick(k,p,b){const ed=plAlEd(p);const VG=PDG.VG;if(!VG)retur
   if(k==='vg:next'){const t=pdgVgAfter();if(t)pdgVgGo(t);else toast('No quedan vigas por revisar.');pdgRender();return}
   if(!ed)return;
   if(k==='vg:si'||k==='vg:no'){if(!s)return;const nx=s.st==='rev'?pdgVgAfter([s]):null;await pdgVgPut(p,[s],k==='vg:si'?'vgSi':'vgNo',null,k==='vg:si'?'Aceptada como viga.':'Descartada: no es viga.');if(nx)pdgVgGo(nx);else if(k==='vg:no'&&!PDG.vdes)PDG.vs='';pdgRender();return}
+  if(k==='vg:xrst'){if(!s)return;await pdgVgExtPut(p,s,null);return}
   if(k==='vg:rst'){if(!s)return;await pdgVgPut(p,[s],'',null,'Vuelve a lo que la app leyó.');return}
   if(k==='vg:sec'){if(!s)return;const v=await uiAsk({title:'Sección de la viga',text:`Ancho en el dibujo: ${pal2(s.an)} m. Escribe ancho × peralte en metros, como en el plano.`,input:{label:'b × h (p. ej. .25x.60)',required:true,value:s.sec?`${s.sec.b}x${s.sec.h||''}`:`${s.an}x`},ok:'Guardar'});if(!v)return;
     const m=/(\.?\d+(?:[.,]\d+)?)\s*[xX×*]\s*(\.?\d+(?:[.,]\d+)?)/.exec(String(v));const bb=m?dxfVgNum(m[1]):null,hh=m?dxfVgNum(m[2]):null;if(!(bb>0&&hh>0)){toast('Escribe la sección como .25x.60 (ancho × peralte, en metros).');return}

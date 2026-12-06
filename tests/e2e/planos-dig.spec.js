@@ -28,6 +28,27 @@ test('vigas (puras): dos tramos casi encimados (líneas dobles) tienen clave pro
   expect(errors).toEqual([]);
 });
 
+test('vigas (puras): un tramo que quedó corto se alarga hasta el apoyo (vgExt) y las demás decisiones siguen cayendo en él', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  const r = await page.evaluate(() => {
+    /* 1 px = 1 cm. Columnas en x = 1000 y 1800; la cara de abajo de la viga se corta en x = 1400 (una línea de ducto): el tramo queda de 3.80 m */
+    const rc = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1]; const mpp = 0.01;
+    const R = { ej: [], tx: [], col: [{ p: rc(980, 980, 1020, 1020) }, { p: rc(1780, 980, 1820, 1020) }], ln: [1020, 985, 1780, 985, 1020, 1015, 1400, 1015] };
+    const A = dxfApoyos(R, mpp); const row = V => V.T.map(t => [t.L, t.ap.join('>'), t.st, !!t.ext]);
+    const V = dxfVigas(R, A, mpp, []); const t = V.T[0]; const ext = { k: 'vgExt', d: 'h', x: t.x, y: t.y, w: t.an, p: [1020, 1000, 1780, 1000], id: 'a' };
+    const V2 = dxfVigas(R, A, mpp, [ext]);
+    /* acortada hasta dejar el ancla fuera: «No es viga» (con el ancla del tramo leído) sigue cayendo en ella */
+    const V3 = dxfVigas(R, A, mpp, [{ ...ext, p: [1020, 1000, 1100, 1000] }, { k: 'vgNo', d: 'h', x: t.x, y: t.y, w: t.an, id: 'b' }]);
+    const V4 = dxfVigas(R, A, mpp, [{ ...ext, p: [1020, 1000, 1030, 1000] }]);   /* menos de 0.30 m: no se aplica */
+    return { a: row(V), b: row(V2), c: row(V3), d: row(V4), key: V.T[0].k === V2.T[0].k };
+  });
+  expect(r.a).toEqual([[3.8, 'col>', 'rev', false]]);
+  expect(r.b).toEqual([[7.6, 'col>col', 'rev', true]]);
+  expect(r.c).toEqual([[0.8, 'col>', 'no', true]]);
+  expect(r.d).toEqual(r.a); expect(r.key).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('digitalizar (puras): datos del membrete y del título, clase de cada apoyo y luz libre entre caras', async ({ page }) => {
   const errors = await openApp(page, { as: 'admin', editar: false });
   const r = await page.evaluate(() => {
@@ -251,5 +272,17 @@ test('digitalizar › vigas: la app genera los tramos; Enter acepta, Supr descar
   await expect.poll(() => page.evaluate(() => PDG.VG.T.filter(t => t.man === 'add').map(t => [t.L, t.an, t.st]))).toEqual([[3.35, 0.3, 'ok']]);
   await expect(box.locator('.pdgs')).toContainText('cambiaron desde la revisión');
   expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
+  /* alargar una viga arrastrando el control de un extremo: se guarda como corrección `vgExt` y «↶ Largo original» la quita */
+  const ex = await page.evaluate(async () => { const t = PDG.VG.T.find(t => t.d !== 'x' && !t.fid && t.st !== 'no' && t.st !== 'desc'); PDG.vs = t.k; await pdgRender();
+    const v = PDG.tv, r = v.cv.getBoundingClientRect(), h = t.d === 'h'; const q = v.toScreen(t.b[0], t.b[1]); const down = pdgVgDown(r.left + q.x, r.top + q.y);
+    const m = v.toScreen(t.b[0] + (h ? 37 : 0), t.b[1] + (h ? 0 : 37)); pdgVgMove(r.left + m.x, r.top + m.y, { altKey: true }); await pdgVgUp(); return { down, L: t.L, k: t.k }; });
+  expect(ex.down).toBe(true);
+  await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).filter(f => f.k === 'vgExt').length)).toBe(1);
+  await expect.poll(() => page.evaluate(k => { const t = PDG.VG.T.find(t => t.k === k); return !!(t && t.ext && t.L > 0); }, ex.k)).toBe(true);
+  expect(await page.evaluate(k => PDG.VG.T.find(t => t.k === k).L, ex.k)).toBeGreaterThan(ex.L);
+  expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);   /* el plano sigue listo */
+  await page.evaluate(k => { PDG.vs = k; return pdgRender(); }, ex.k);
+  await box.locator('.pdgcard [data-pdg="vg:xrst"]').click();
+  await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).filter(f => f.k === 'vgExt').length)).toBe(0);
   expect(errors).toEqual([]);
 });
