@@ -118,7 +118,7 @@ async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSp
   let e=GEO.get(plGeoKey(sp));if(!e||!e.g){hd('');shx(box.querySelector('.pdgs'),'<p class="mu">Cargando la geometría del DXF…</p>');try{await plGeoGet(sp)}catch(err){shx(box.querySelector('.pdgs'),`<p class="note">No se pudo leer la geometría: ${esc(err.message||err)}</p>`);return}if(!PDG.on||PDG.box!==box||PDG.id!==p.id)return;e=GEO.get(plGeoKey(sp));if(!e||!e.g)return}
   pdgCalc(p,e.g);const A=PDG.A,n=k=>A.filter(a=>a.cls===k).length;
   /* la misma verificación de Alistar; queda en PAL.C para que sus acciones (elegir, mover un eje, marcar listo) trabajen desde aquí */
-  const C0=palCheck(p,e.g);const C={...C0,it:C0.it.slice()};if(palAmbOf(p))palAmbItem(p,C,ed);PAL.C=C;PAL.G=e.g;if(PAL.LG!==e.g){PAL.LG=e.g;PAL.Ls=dxfLayers(dxfGeoF(e.g))}if(PAL.sel&&PAL.sel.k==='raw'&&!e.g.L.includes(PAL.sel.o))PAL.sel=null;
+  const C0=palCheck(p,e.g);const C={...C0,it:C0.it.slice()};PAL.dif=null;if(palAmbOf(p))palAmbItem(p,C,ed);PAL.C=C;PAL.G=e.g;if(PAL.LG!==e.g){PAL.LG=e.g;PAL.Ls=dxfLayers(dxfGeoF(e.g))}if(PAL.sel&&PAL.sel.k==='raw'&&!e.g.L.includes(PAL.sel.o))PAL.sel=null;
   const S=palState(C.it,palAlc(p).chk);const st2=S.L.filter(x=>['escala','ejes','malla'].includes(x.id));const ok2=ok||st2.every(x=>x.ef==='ok'||x.ef==='conf');
   const lock=!ok2;if(PDG.step>=3&&lock)PDG.step=2;if(PDG.step>3)PDG.step=3;
   const done={1:!!dg,2:ok,3:!!(dg&&dg.apo&&!pdgApoOld(p,dg))};
@@ -128,6 +128,7 @@ async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSp
   const nxt=PDG.step===1?(dg?'Siguiente: Ejes y escala ›':''):PDG.step===2?(ok2?'Siguiente: Apoyos ›':''):'';hd(nxt?`<button type="button" class="ib pri" data-pdg="st:${PDG.step+1}">${nxt}</button>`:'');
   shx(box.querySelector('.pdgt'),PDG.step===3?`<span class="pdgleg"><i class="c"></i>Columna</span><span class="pdgleg"><i class="p"></i>Placa</span><span class="pdgleg"><i class="m"></i>Muro</span><span class="pdgleg"><i class="t"></i>Tercio central de la luz libre</span><span class="pdgsp"></span><button type="button" class="plchip${PDG.ter?' on':''}" data-pdg="ter" aria-pressed="${PDG.ter}">Tercios</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`:`<span class="mu">${PDG.step===1?'Compara lo que dice la ficha con lo que el plano trae escrito.':ed?'Toca un eje o cualquier trazo del plano para corregirlo aquí mismo.':'Ejes y escala del plano.'}</span><span class="pdgsp"></span><button type="button" class="ib" data-pdg="fit">Ver todo</button>`);
   shx(box.querySelector('.pdgs'),PDG.step===1?pdgS1(p,ed,dg):PDG.step===2?pdgS2(p,ed,ok,S,ok2):pdgS3(p,ed,dg));
+  {const fxd=box.querySelector('.pdgs .palfx');if(fxd)fxd.addEventListener('toggle',()=>{PAL.fxo=fxd.open})}
   PDG.sig=palSig(p)+'|'+palCtx(p).key;if(PDG.tv)PDG.tv.tick()}
 /* paso 1 */
 function pdgRows(p){const D=PDG.D||{};const lv=plLvName(plLvOf(p));const esc1=p.dxf&&p.dxf.esc?'1/'+p.dxf.esc:'';const eq=(a,b)=>!a||!b||pdgNorm(a)===pdgNorm(b)||pdgNorm(b).includes(pdgNorm(a))||pdgNorm(a).includes(pdgNorm(b));
@@ -145,7 +146,7 @@ function pdgS2(p,ed,ok,S,ok2){const ico={ok:'✓',conf:'☑',warn:'⚠',err:'✕
   /* plano con PDF + DXF: si el dibujo del DXF quedó corrido del PDF, todo lo leído (ejes, columnas) se ve corrido */
   const cal=p.dxf.sobre?`<li class="palit ${mp?'ok':'warn'}"><div class="paltop"><span class="palic" aria-hidden="true">${mp?'✓':'⚠'}</span><b>Calce con el PDF</b></div><p>${mp?`Las líneas del DXF quedan a ${esc(String(mp.med))} mm de las del PDF (${Math.round((mp.en1||0)*100)} % a menos de 1 mm).`:'Este plano se unió con su PDF antes del calce por dibujo: puede estar corrido.'} Si los ejes y las columnas se ven corridos respecto del dibujo, recalcula el calce (mueve juntos la geometría, las correcciones y el contorno).</p>${ed&&plEdOf(p)?'<div class="palac"><button type="button" class="ib" data-pdg="recal">Recalcular el calce</button></div>':''}</li>`:'';
   return`<h4>2 · Ejes y escala</h4><div class="pdgst1 ${ok?'ok':nE?'err':'warn'}">${ok?`<b>✓ Plano listo</b> · ${esc(p.ok.byN||p.ok.by||'')} · ${esc(fmtD(ldt(p.ok.t)))}${palEsMalla(M,p)?' · fija la malla de ejes':''}`:nE?`<b>${nE} punto(s) por resolver</b>${nW?` y ${nW} por confirmar`:''}`:nW?`<b>${nW} punto(s) por confirmar</b>`:'<b>Todo revisado</b>: ya puedes marcarlo como listo'}</div>
-   ${palSelHtml(p,ed)}
+   ${palSelHtml(p,ed)}${palCarryHtml(p,ed)}
    ${ed?`<p class="note palhint">Toca un eje en el plano para moverlo, enderezarlo, renombrarlo o quitarlo; una línea sin nombre, para nombrarla como eje. Cualquier otro trazo muestra su capa.${ok?' Corregir un plano listo lo devuelve a «por verificar» hasta marcarlo listo otra vez.':''}</p><div class="palac"><button type="button" class="ib" data-pal="lay">◇ Capas y unidades…</button></div>`:''}
    <ol class="plall">${cal}${S.L.map(x=>`<li class="palit ${x.ef}"><div class="paltop"><span class="palic" aria-hidden="true">${ico[x.ef]}</span><b>${esc(x.t)}</b>${x.pts.length?`<button type="button" class="ab palgo" data-pal="go:${x.id}" title="Ver en el plano">◎ Ver</button>`:''}</div><p>${esc(x.msg)}</p>
      ${x.html||''}${x.det.length?`<details><summary>Detalle</summary><ul>${x.det.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></details>`:''}
@@ -194,7 +195,10 @@ function pdgTap(cx,cy){if(!PDG.on||PLM.on)return;const v=PDG.tv;const w=v.toWorl
   if(best<0){let bd=tol;PDG.A.forEach((a,i)=>{if(a.cls!=='mur')return;const P=a.p,n=P.length/2;for(let j=0;j<n;j++){const q=(j+1)%n;const x1=P[2*j],y1=P[2*j+1],dx=P[2*q]-x1,dy=P[2*q+1]-y1,l2=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((w.x-x1)*dx+(w.y-y1)*dy)/l2));const d=Math.hypot(w.x-x1-t*dx,w.y-y1-t*dy);if(d<bd){bd=d;best=i}}})}
   PDG.sel=best;PDG.grp='';const a=best>=0?PDG.A[best]:null;
   /* la misma selección que usa Alistar, para «No es columna» desde la ficha */
-  PAL.sel=a&&a.cls!=='mur'?{k:'col',p:a.p,...(palPip(a.p,w.x,w.y)?{x:w.x,y:w.y}:{x:a.x,y:a.y}),add:!!a.add}:null;pdgRender()}
+  /* el punto de la corrección tiene que caer dentro de la figura (una placa en L tiene el centro afuera) y solo en ella: `colDel` quita
+     todas las figuras que lo contienen (dentro de un muro en anillo se llevaría también el muro) */
+  let q=null;if(a&&a.cls!=='mur'){q=palPip(a.p,w.x,w.y)?{x:w.x,y:w.y}:palInPt(a.p,[]);if(!q||!palPip(a.p,q.x,q.y)||PDG.R.col.filter(c=>palPip(c.p,q.x,q.y)).length!==1)q=null}
+  PAL.sel=q?{k:'col',p:a.p,x:q.x,y:q.y,add:!!a.add}:null;pdgRender()}
 /** dibujo encima del plano: solo lo del paso */
 function pdgDraw(g,V){const p=pdgP();if(!p||!p.dxf||!PDG.R)return;const s=V.toScreen.bind(V);const lt=(P,cl)=>{g.beginPath();for(let i=0;i+1<P.length;i+=2){const q=s(P[i],P[i+1]);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}if(cl)g.closePath()};
   const a0=s(0,0),a1=s(1,0);const z=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;const mpp=p.dxf.mpp;
