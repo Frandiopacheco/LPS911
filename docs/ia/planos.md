@@ -316,13 +316,13 @@ Antes de seguir con la fase 2 de vigas de Casco (`casco.md`), el dueño pidió d
 - **El agente de sectorización** usa los tercios centrales de la **luz libre de cada tramo** (hoy `csThirds`, casco-niv.js, va de eje a eje a lo largo de todo el edificio).
 
 **Qué se guarda de cada elemento (propuesta):**
-- Apoyo: polígono, clase (columna; placa si el lado mayor ≥ 1,5 m o ≥ 4× el menor; muro perimetral), sección y cruce de ejes. El tipo (C-1…) solo si hay rótulo: sirve nada más para el acero.
+- Apoyo: polígono, clase (columna; placa si el lado mayor ≥ 1,5 m o ≥ 4× el menor, aprobado; muro perimetral), sección y cruce de ejes. El tipo (C-1…) solo si hay rótulo: sirve nada más para el acero.
 - Tramo de viga: apoyos de cada extremo (columna, placa, muro u otra viga), ancho `b` (del dibujo), `h` y nombre (del rótulo), luz libre. Clave natural: eje + ejes que lo limitan («eje C · 7–8», como `V.pl` de Casco); registro con id solo para las vigas fuera de eje.
 - Paño de losa: polígono, área, espesor y tipo (nota general del plano, p. ej. «LOSA MACIZA h=.20», con excepciones por paño), nivel (NFP).
 - Hueco: lo que ya existe (`ctn.H`) más el tipo.
 - Dónde: en Planos (Alistar / `planos-*.js`), nunca en `casco*.js`; derivado de la geometría + correcciones en `fix` (como hoy), aditivo. Las vigas ya trazadas en Metrados (`kmet`) no se tocan; «Generar las vigas del nivel» leerá estos tramos.
 
-**Interfaz propuesta (bosquejo mostrado al dueño el 05-12-2026, por aprobar):** pantalla completa «Digitalizar la planta» con seis pasos a la izquierda (1 Datos generales, 2 Ejes y escala, 3 Apoyos, 4 Vigas, 5 Losas y huecos, 6 Resumen y metrado), cada uno con su avance. En el plano solo se resalta lo del paso (verde = confirmado por la geometría, ámbar = por revisar; lo demás atenuado). A la derecha, las excepciones **agrupadas por motivo** con su cantidad y la ficha del elemento elegido. Herramientas del paso arriba del plano (en Vigas: Elegir, «+ Viga: tocar una cara», «+ Viga por 4 puntos», Partir, Unir, No es viga). Recorrido «Siguiente dudosa» con teclado (Enter acepta, Supr descarta). Lo confirmado se acepta en bloque.
+**Interfaz (bosquejo aprobado por el dueño el 06-12-2026):** pantalla completa «Digitalizar la planta» con seis pasos a la izquierda (1 Datos generales, 2 Ejes y escala, 3 Apoyos, 4 Vigas, 5 Losas y huecos, 6 Resumen y metrado), cada uno con su avance. En el plano solo se resalta lo del paso (verde = confirmado por la geometría, ámbar = por revisar; lo demás atenuado). A la derecha, las excepciones **agrupadas por motivo** con su cantidad y la ficha del elemento elegido. Herramientas del paso arriba del plano (en Vigas: Elegir, «+ Viga: tocar una cara», «+ Viga por 4 puntos», Partir, Unir, No es viga). Recorrido «Siguiente dudosa» con teclado (Enter acepta, Supr descarta). Lo confirmado se acepta en bloque.
 
 **Experimento con los planos reales (05-12-2026; E-19 encofrado 1.er piso y E-15 encofrado sótano 1, mismo proyectista, capas ordenadas).** Guion aparte, fuera del repo, sobre lo que ya da `dxfRoles`:
 - **Método probado para vigas:** caras horizontales y verticales unidas por colinealidad (1 cm); pares de caras paralelas a 0,14–1,05 m que se solapan ≥ 0,40 m, tomando primero el par más angosto y sin usar dos veces el mismo tramo de cara; tiras colineales unidas si el hueco entre ellas (≤ 1,3 m) no tiene un apoyo (ahí cruza otra viga); extremo «apoyado» si queda a ≤ 15 cm del borde de un apoyo o llega a una tira perpendicular. Rótulo «(.bxh)» asignado a la tira más cercana de su misma dirección (≤ 1 m); calza si `b` = ancho ± 3,5 cm.
@@ -336,7 +336,15 @@ Antes de seguir con la fase 2 de vigas de Casco (`casco.md`), el dueño pidió d
 
 **Orden de etapas propuesto (un PR cada una):** 1) pantalla por pasos + Datos generales + apoyos con clase + tercios por luz libre en Sectorización; 2) vigas automáticas con revisión de excepciones, «tocar una cara» y 4 puntos; 3) paños de losa y huecos con tipo; 4) resumen y metrado de concreto y encofrado por sector, y «Generar las vigas del nivel» de Casco desde los tramos; 5) diferencias entre revisiones.
 
-**Por decidir con el dueño:** si el agente de sectorización solo sugiere o también pega; el límite columna/placa; si cimentación entra ahora; si esto es solo para el proyecto nuevo o también para la obra en curso; qué más va en «Datos generales» (p. ej. altura de entrepiso, que el plano en planta no trae); aprobar el bosquejo de la interfaz.
+**Decidido el 06-12-2026 (respuestas del dueño):**
+- El **bosquejo de la interfaz está aprobado** (pantalla por pasos, excepciones agrupadas, «Siguiente dudosa»).
+- «Datos generales»: por ahora basta con lo que el plano trae; la altura de entrepiso y otros datos se agregan cuando el metrado los pida.
+- El agente de sectorización **solo sugiere** los tercios; no pega el corte solo.
+- Placa: lado mayor ≥ 1,5 m o ≥ 4 veces el menor.
+- **Cimentación: después.**
+- **Solo para el proyecto nuevo**, no para la obra en curso (no es candidato a producción por ahora). Igual va en `planos-*.js`, aditivo y sin depender de `casco*.js`.
+
+**Sigue pendiente:** definir el nivel de digitalización de **arquitectura** con el mismo esquema; contrastar el metrado bruto con el del dueño; probar un plano desordenado y otro proyectista.
 
 ## Medir (`web/js/planos-medir.js`, oct 2026)
 
