@@ -1,0 +1,40 @@
+# Candado de la obra: en un pull request hacia produccion comprueba que cada commit ya pasó las pruebas de la interfaz en main
+# (scripts/candado.sh → scripts/probado.sh) y que no trae nada de Casco. La protección de la rama produccion exige este check
+# («Candado») y «Revisar» en verde para unir. Detalle y excepciones: CLAUDE.md «Flujo de trabajo con GitHub».
+# - pull_request_target: GitHub toma ESTE archivo y los scripts de la rama por defecto (main), nunca del pull request: un pull request
+#   no puede aflojar su propio candado. Por eso vive solo en main (en produccion no hace falta) y nunca se ejecuta código del pull request.
+# - Cambios a este archivo, a scripts/candado.sh o a scripts/probado.sh: pull request SIN «auto-unir», con visto bueno del dueño.
+# - No le pongas «if:» al trabajo: un check exigido que se salta cuenta como verde.
+name: Candado de la obra
+
+on:
+  pull_request_target:
+    branches: [produccion]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: candado-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  candado:
+    name: Candado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read, checks: read, issues: read, pull-requests: write }
+    env: { GH_TOKEN: '${{ github.token }}', N: '${{ github.event.pull_request.number }}', R: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, sparse-checkout: scripts, persist-credentials: false }
+      - name: La excepción vale solo para lo que el dueño vio
+        # al abrir el pull request o subirle commits se quita la etiqueta «excepcion-obra»: hay que volver a ponerla después de ver el rojo
+        if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+        run: |
+          if gh api "repos/$R/issues/$N/labels" --jq '.[].name' | grep -qx excepcion-obra; then
+            gh api -X DELETE "repos/$R/issues/$N/labels/excepcion-obra" > /dev/null
+            echo "::warning::Se quitó la etiqueta «excepcion-obra»: el pull request cambió después de ponerla."
+          fi
+      - name: ¿Todo lo que va a la obra está probado en main?
+        run: scripts/candado.sh "$N"
