@@ -58,3 +58,36 @@ async function pdgResClick(k,p){const ed=plAlEd(p);const dg=pdgDg(p);
   if(k==='rs:hp'){const v=await uiAsk({title:'Altura de entrepiso',text:'De piso terminado a piso terminado, en metros. Se usa para el concreto y el encofrado de columnas y placas.',input:{label:'Altura (p. ej. 3.20)',required:true,value:dg.hp?String(dg.hp):''},ok:'Guardar'});if(!v)return;
     const h=parseFloat(String(v).replace(',','.'));if(!(h>=1.5&&h<=12)){toast('Escribe la altura en metros, entre 1.50 y 12.');return}await palSet(p,{'dg.hp':Math.round(h*1000)/1000},`Altura de entrepiso: ${pal2(h)} m.`);return}
   if(k==='ok6'){const M=pdgResCalc(p);await palSet(p,{'dg.res':{by:me.email,byN:me.name||me.email,t:NOW(),hp:dg.hp||0,conc:M.tot.conc,enc:M.tot.enc,fx:palFix(p).L.map(f=>f.id).join(',')}},'Metrado confirmado.');return}}
+
+/* ---------- la planta digitalizada para quien la usa desde afuera (Casco › Sectorización, 06-12-2026) ----------
+   `plDig(p)`: el modelo de la revisión vigente (apoyos, tramos de viga, zonas de losa y su cuadrícula), con caché; null si el plano no
+   se digitalizó o su geometría aún no llega (`plGeoNow` redibuja al llegar).
+   `dxfMetIn(M, P)`: concreto y encofrado de lo que cae dentro del polígono P (px del plano; sin P, toda la planta), con los mismos
+   criterios de `dxfMetrado`. Columnas y placas van enteras donde cae su centro; una viga se reparte por la parte de su luz que queda
+   dentro; un paño de losa, por sus celdas de 5 cm que quedan dentro. Así sirve igual para un frente que para un sector. */
+const PLDIG=new Map();
+function plDig(p){if(!p||!p.dxf||typeof pdgDg!=='function'||typeof dxfVigas!=='function'||typeof dxfLosaGeo!=='function')return null;const dg=pdgDg(p);if(!dg)return null;const sp=plSpecOf(p);const G=plGeoNow(sp);if(!G)return null;
+  const fx=palFix(p),mpp=p.dxf.mpp,ct=palCtn(p);const D=dxfDatos(G);const lo=(dg.losa&&dg.losa[0])||(D.losa&&D.losa[0])||null;const nf=(dg.nfp&&dg.nfp[0])||(D.nfp&&D.nfp[0])||'';
+  const key=[plGeoKey(sp),JSON.stringify(p.dxf.lay||{}),mpp,fx.L.map(f=>f.id).join(','),lo?lo.h:'',nf,dg.hp||0,ct?JSON.stringify([ct.P,ct.H||[]]):'',[dg.apo,dg.vig,dg.los,dg.res].map(x=>x?x.t||1:0).join('.')].join('|');
+  const c=PLDIG.get(p.id);if(c&&c.key===key)return c.v;
+  const R=dxfRolesFix(G,p.dxf.lay||{},mpp,fx);const A=dxfApoyos(R,mpp);const VG=dxfVigas(R,A,mpp,fx.L);const geo=dxfLosaGeo(R,A,VG.T,mpp,fx.L.filter(f=>f.k==='lsBox'||f.k==='lsAdd'));
+  const LS=dxfLosas(geo,{tx:dxfTexts(G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,fixL:fx.L});
+  const v={p,mpp,A,T:VG.T,Z:LS.Z,geo,hp:+dg.hp||0,e0:lo?lo.h:0,ctn:ct,ok:{apo:!!(dg.apo&&!pdgApoOld(p,dg)),vig:!!(dg.vig&&!pdgVgOld(p,dg)),los:!!(dg.los&&!pdgLsOld(p,dg)),res:!!(dg.res&&!pdgResOld(p,dg))}};
+  PLDIG.set(p.id,{key,v});return v}
+/** celdas de cada zona dentro del polígono P (plano px): barrido por filas → Map(zona → celdas) */
+function dxfCellsIn(geo,P){const cnt=new Map();if(!geo||!geo.W)return cnt;const{x0,y0,c,W,H,zc}=geo;const n=P?P.length/2:0;
+  for(let j=0;j<H;j++){const y=y0+(j+.5)*c;let X=null;
+    if(P){X=[];for(let i=0,k=n-1;i<n;k=i++){const yi=P[2*i+1],yk=P[2*k+1];if((yi>y)!==(yk>y))X.push(P[2*i]+(y-yi)*(P[2*k]-P[2*i])/(yk-yi))}if(!X.length)continue;X.sort((a,b)=>a-b)}
+    const run=(a,b)=>{for(let i=a;i<=b;i++){const z=zc[j*W+i];if(z)cnt.set(z-1,(cnt.get(z-1)||0)+1)}};
+    if(!P)run(0,W-1);else for(let q=0;q+1<X.length;q+=2){const a=Math.max(0,Math.ceil((X[q]-x0)/c-.5)),b=Math.min(W-1,Math.floor((X[q+1]-x0)/c-.5));if(b>=a)run(a,b)}}
+  return cnt}
+function dxfMetIn(M,P){const mpp=M.mpp,hp=M.hp,e0=M.e0;const r2=v=>Math.round(v*100)/100;const inP=(x,y)=>!P||dxfPip(P,x,y);
+  const o={ver:{n:0,conc:0,enc:0,mur:0},vig:{n:0,L:0,conc:0,enc:0,sin:0},los:{n:0,a:0,conc:0,enc:0,sin:0},hue:{esc:0,duc:0,vac:0},rev:0};
+  for(const a of M.A||[]){const n=a.p.length/2;let x=0,y=0;for(let i=0;i<n;i++){x+=a.p[2*i];y+=a.p[2*i+1]}if(!inP(x/n,y/n))continue;if(a.cls==='mur'){o.ver.mur++;continue}o.ver.n++;const ar=dxfAreaP(a.p)*mpp*mpp;o.ver.conc+=ar*hp;o.ver.enc+=dxfPerim(a.p,mpp)*hp}
+  const N=40;for(const t of M.T||[]){if(t.st!=='ok'&&t.st!=='rev')continue;let k=0;if(!P)k=N;else for(let i=0;i<N;i++){const s=(i+.5)/N;if(dxfPip(P,t.a[0]+(t.b[0]-t.a[0])*s,t.a[1]+(t.b[1]-t.a[1])*s))k++}if(!k)continue;
+    if(t.st==='rev'){if(k*2>=N)o.rev++;continue}const L=t.L*k/N;if(k*2>=N)o.vig.n++;o.vig.L+=L;if(!t.sec||!t.sec.h){o.vig.sin+=L;continue}o.vig.conc+=t.sec.b*t.sec.h*L;o.vig.enc+=(t.sec.b+2*Math.max(0,t.sec.h-e0))*L}
+  if(!M.zn)M.zn=dxfCellsIn(M.geo,null);const cin=P?dxfCellsIn(M.geo,P):M.zn;
+  for(const z of M.Z||[]){const k=cin.get(z.i)||0,tot=M.zn.get(z.i)||0;const fr=tot?k/tot:(inP(z.x,z.y)?1:0);if(!fr)continue;if(z.st==='rev'){if(fr>=.5)o.rev++;continue}const a=z.a*fr;
+    if(z.tp==='los'){if(fr>=.5)o.los.n++;o.los.a+=a;o.los.enc+=a;if(z.h)o.los.conc+=a*z.h;else o.los.sin+=a}else if(o.hue[z.tp]!=null)o.hue[z.tp]+=a}
+  for(const g of[o.ver,o.vig,o.los,o.hue])for(const k of Object.keys(g))g[k]=r2(g[k]);
+  o.conc=r2(o.ver.conc+o.vig.conc+o.los.conc);o.enc=r2(o.ver.enc+o.vig.enc+o.los.enc);o.hor=r2(o.vig.conc+o.los.conc);return o}

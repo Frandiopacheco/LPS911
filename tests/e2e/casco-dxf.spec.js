@@ -80,3 +80,23 @@ test('casco DXF: la lámina de un plano DXF da los ejes, la escala exacta, colum
   expect(s.d).toBeNull(); expect(s.T).toBeNull(); expect(s.st).not.toBe('dxf'); expect(s.err).toContain('por alistar');
   expect(errors).toEqual([]);
 });
+
+test('casco › frentes: con la planta digitalizada el frente toma el contorno del plano y muestra su concreto y encofrado', async ({ page }) => {
+  const errors = await preparar(page);
+  await page.evaluate(() => { U.csSzV = 'fr'; render(); });
+  await page.locator('[data-csz="frnew"]').first().click();
+  await page.evaluate(() => { const f = csSzFr(); csFrSet({ from: 'n3', to: 'n4' }); CSZ.ftool = ''; csSzDraw(); return f.id; });
+  await expect(page.locator('#csszside')).toContainText('sin digitalizar', { timeout: 15000 });
+  await page.evaluate(() => { const p = PLB.get('EST_E03'); return fcol('plb').doc('EST_E03').update({ dg: { rev: 1, t: 1, hp: 3, losa: [{ h: 0.2 }] }, ctn: { rev: 1, P: [0, 0, p.W, 0, p.W, p.H, 0, p.H], H: [], a: 1 } }); });
+  await expect(page.locator('#csszside table.cstab')).toContainText('Columnas y placas', { timeout: 15000 });
+  const r = await page.evaluate(() => { const l = window.__plano.LAM.get('lamE03'); const D = csDig(l); const all = csDigMet(D, null); const p = PLB.get('EST_E03'); const W = p.W * D.f, H = p.H * D.f;
+    return { all, izq: csDigMet(D, [0, 0, W / 2, 0, W / 2, H, 0, H]), der: csDigMet(D, [W / 2, 0, W, 0, W, H, W / 2, H]), A: D.M.A.filter(a => a.cls !== 'mur').length }; });
+  expect(r.all.ver.n).toBe(r.A); expect(r.all.ver.n).toBeGreaterThan(0); expect(r.all.ver.conc).toBeGreaterThan(0);
+  /* partir la planta en dos no pierde ni duplica: columnas enteras por su centro, vigas por su largo, losas por sus celdas */
+  expect(r.izq.ver.n + r.der.ver.n).toBe(r.all.ver.n);
+  expect(r.izq.vig.L + r.der.vig.L).toBeCloseTo(r.all.vig.L, 1); expect(r.izq.los.a + r.der.los.a).toBeCloseTo(r.all.los.a, 0);
+  await page.locator('[data-csz="frctn"]').click();
+  await expect.poll(() => page.evaluate(() => { const c = csFrC(csSzFr(), 'E'); return c && c.pts ? c.pts.length : 0; })).toBe(8);
+  await expect(page.locator('#csszside')).toContainText('cubre toda la planta');
+  expect(errors).toEqual([]);
+});
