@@ -87,22 +87,22 @@ const pdgP=()=>PDG.on?PLB.get(PDG.id):null;
 const pdgDg=p=>p&&p.dg&&p.dg.rev===(p.rev||1)?p.dg:null;
 /** ¿se ofrece Digitalizar en este plano? (planta de estructuras en DXF, revisión vigente, no en el celular) */
 /** firma de las correcciones de Alistar: si cambia después de «Apoyos revisados», la revisión ya no vale */
-const pdgFxSig=p=>palFix(p).L.filter(f=>!String(f.k).startsWith('vg')).map(f=>f.id).join(',');   /* las decisiones de vigas (vg…) no cambian los apoyos */
+const pdgFxSig=p=>palFix(p).L.filter(f=>!/^(vg|ls)/.test(String(f.k))).map(f=>f.id).join(',');   /* las decisiones de vigas (vg…) y de losas (ls…) no cambian los apoyos */
 const pdgApoOld=(p,dg)=>!!(dg&&dg.apo&&(dg.apo.fx||'')!==pdgFxSig(p));
 const pdgCan=(p,sp)=>!!p&&!!sp&&!!sp.dxf&&!!sp.cur&&!p.eto&&p.disc==='EST'&&!plPhone();
 function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof PLV!=='undefined'&&PLV&&PLV.id===id&&PLV.tv?PLV.tv.getView():null;const list=typeof PLV!=='undefined'&&PLV?PLV.list:null;const opt=typeof PLV!=='undefined'&&PLV?{dock:PLV.canDock,tab:PLV.tab,hq:PLV.hq,piso:PLV.piso0}:null;
   if(typeof PLV!=='undefined'&&PLV)plClose(true);pdgClose(true);
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
-  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vm:new Set(),vmm:false,vmod:false,vdes:false,back:{id,list,view,opt},base:p.base,sig:'',key:''});
+  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vm:new Set(),vmm:false,vmod:false,vdes:false,LS:null,LG:null,lgk:'',lsk:'',lmk:'',lcv:null,lsel:'',lm:new Set(),back:{id,list,view,opt},base:p.base,sig:'',key:''});
   PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;pdgVgHooks();
   box.addEventListener('click',pdgClick);box.addEventListener('change',e=>{if(e.target.closest('.pdgs'))palChange(e)});
   /* con qué teclas se hizo el toque (Ctrl+clic en Vigas elige varias): el visor no pasa el evento a `onTap` */
   box.addEventListener('pointerdown',e=>{PDG.vmod=!!(e.ctrlKey||e.metaKey||e.shiftKey)},true);
-  box.addEventListener('keydown',e=>{e.stopPropagation();if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
+  box.addEventListener('keydown',e=>{e.stopPropagation();if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(typeof pdgLsKey==='function'&&pdgLsKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
   box.focus();pdgRender()}
 /** salir: vuelve al visor en el mismo plano y encuadre (quiet: sin reabrirlo) */
-function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew();PLM.drag=-1;plmBarOff()}Object.assign(PAL,{sel:null,prev:null,trace:'',ctn:false,C:null});const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,mbox:null,G:null,R:null,A:null,LL:null,D:null,VG:null,back:null});
+function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew();PLM.drag=-1;plmBarOff()}Object.assign(PAL,{sel:null,prev:null,trace:'',ctn:false,C:null});const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,mbox:null,G:null,R:null,A:null,LL:null,D:null,VG:null,LS:null,LG:null,lcv:null,lgk:'',lsk:'',lmk:'',back:null});
   if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
 /** al salir de trazar (Medir): los toques vuelven a elegir */
 /** arrastrar los extremos de una viga (planos-vig.js): Medir se lleva estos ganchos mientras traza */
@@ -116,7 +116,7 @@ function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return
   if(palSig(p)+'|'+palCtx(p).key!==PDG.sig)pdgRender()}
 /** geometría, roles (con las correcciones de Alistar), apoyos y luces: se rehacen solo si cambió lo que los afecta */
 function pdgCalc(p,G){const fx=palFix(p);const key=[plGeoKey(plSpecOf(p)),JSON.stringify(p.dxf.lay||{}),p.dxf.mpp,fx.L.map(f=>f.id).join(',')].join('|');if(PDG.key===key&&PDG.G===G)return;
-  PDG.key=key;PDG.G=G;PDG.R=dxfRolesFix(G,p.dxf.lay||{},p.dxf.mpp,fx);PDG.A=dxfApoyos(PDG.R,p.dxf.mpp);PDG.LL=dxfLuzLibre(PDG.R.ej,PDG.A,p.dxf.mpp);PDG.D=dxfDatos(G);PDG.K=pdgGk(PDG.A);PDG.sel=-1;if(PDG.step!==4)PDG.grp='';
+  PDG.key=key;PDG.G=G;PDG.R=dxfRolesFix(G,p.dxf.lay||{},p.dxf.mpp,fx);PDG.A=dxfApoyos(PDG.R,p.dxf.mpp);PDG.LL=dxfLuzLibre(PDG.R.ej,PDG.A,p.dxf.mpp);PDG.D=dxfDatos(G);PDG.K=pdgGk(PDG.A);PDG.sel=-1;if(PDG.step<4)PDG.grp='';
   PDG.VG=typeof dxfVigas==='function'?dxfVigas(PDG.R,PDG.A,p.dxf.mpp,fx.L):null}
 async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSpecOf(p);const ed=plAlEd(p),ok=plUsable(p),dg=pdgDg(p);
   const hd=(extra)=>shx(box.querySelector('.pdgh'),`<button type="button" class="ib" data-pdg="x" title="Volver al visor del plano">‹ Plano</button><div class="pdgtt"><b class="mono">${esc(p.cod)}</b> <span>${esc(p.tit||'')}</span><small>Estructuras · Rev. ${p.rev||1} · Digitalizar la planta</small></div><span class="pdgsp"></span>${extra||''}<button type="button" class="ib" data-pdg="x" aria-label="Cerrar">✕</button>`);
@@ -125,18 +125,18 @@ async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSp
   /* la misma verificación de Alistar; queda en PAL.C para que sus acciones (elegir, mover un eje, marcar listo) trabajen desde aquí */
   const C0=palCheck(p,e.g);const C={...C0,it:C0.it.slice()};PAL.dif=null;if(palAmbOf(p))palAmbItem(p,C,ed);PAL.C=C;PAL.G=e.g;if(PAL.LG!==e.g){PAL.LG=e.g;PAL.Ls=dxfLayers(dxfGeoF(e.g))}if(PAL.sel&&PAL.sel.k==='raw'&&!e.g.L.includes(PAL.sel.o))PAL.sel=null;
   const S=palState(C.it,palAlc(p).chk);const st2=S.L.filter(x=>['escala','ejes','malla'].includes(x.id));const ok2=ok||st2.every(x=>x.ef==='ok'||x.ef==='conf');
-  const lock=!ok2;if(PDG.step>=3&&lock)PDG.step=2;if(PDG.step>4||(PDG.step===4&&!PDG.VG))PDG.step=3;const VT=PDG.VG?PDG.VG.T:[],vn=k=>VT.filter(t=>t.st===k).length;
-  const done={1:!!dg,2:ok,3:!!(dg&&dg.apo&&!pdgApoOld(p,dg)),4:!!(dg&&dg.vig&&PDG.VG&&!pdgVgOld(p,dg))};
-  const sub={1:dg?`${esc(dg.cod||p.cod)} · ${esc(plLvName(plLvOf(p))||'sin nivel')}`:'por confirmar',2:ok?`${PDG.R.ej.length} ejes · plano listo`:ok2?`${PDG.R.ej.length} ejes · falta marcarlo listo`:'por verificar',3:lock?'primero verifica ejes y escala':`${n('col')} columnas · ${n('pla')} placas${n('mur')?` · ${n('mur')} muros`:''}`,4:lock?'primero verifica ejes y escala':!PDG.VG?'próximamente':`${vn('ok')} listas${vn('rev')?` · ${vn('rev')} por revisar`:''}`,5:'próximamente',6:'próximamente'};
-  shx(box.querySelector('.pdgr'),`<h4>Digitalizar la planta</h4>${PDG_STEPS.map(([i,t])=>{const off=i>4||(i>=3&&lock)||(i===4&&!PDG.VG);return`<button type="button" class="pdgst${PDG.step===i?' on':''}${done[i]?' ok':''}${off?' off':''}" data-pdg="st:${i}"${off?' disabled':''}${PDG.step===i?' aria-current="step"':''}><span class="pdgn" aria-hidden="true">${done[i]?'✓':i}</span><span><b>${t}</b><small>${sub[i]}</small></span></button>`}).join('')}
-    <p class="note pdgnote">Losas, huecos y metrado llegan en las etapas siguientes.</p>`);
-  const nxt=PDG.step===1?(dg?'Siguiente: Ejes y escala ›':''):PDG.step===2?(ok2?'Siguiente: Apoyos ›':''):PDG.step===3&&PDG.VG?'Siguiente: Vigas ›':'';hd(nxt?`<button type="button" class="ib pri" data-pdg="st:${PDG.step+1}">${nxt}</button>`:'');
-  shx(box.querySelector('.pdgt'),PDG.step===4?pdgVgBar(ed):PDG.step===3?`<span class="pdgleg"><i class="c"></i>Columna</span><span class="pdgleg"><i class="p"></i>Placa</span><span class="pdgleg"><i class="m"></i>Muro</span><span class="pdgleg"><i class="t"></i>Tercio central de la luz libre</span><span class="pdgsp"></span><button type="button" class="plchip${PDG.ter?' on':''}" data-pdg="ter" aria-pressed="${PDG.ter}">Tercios</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`:`<span class="mu">${PDG.step===1?'Compara lo que dice la ficha con lo que el plano trae escrito.':ed?'Toca un eje o cualquier trazo del plano para corregirlo aquí mismo.':'Ejes y escala del plano.'}</span><span class="pdgsp"></span><button type="button" class="ib" data-pdg="fit">Ver todo</button>`);
-  shx(box.querySelector('.pdgs'),PDG.step===1?pdgS1(p,ed,dg):PDG.step===2?pdgS2(p,ed,ok,S,ok2):PDG.step===4?pdgS4(p,ed,dg):pdgS3(p,ed,dg));
+  const lock=!ok2;if(PDG.step>=3&&lock)PDG.step=2;const hasLs=typeof pdgS5==='function';if(PDG.step>5||(PDG.step>=4&&!PDG.VG)||(PDG.step===5&&!hasLs))PDG.step=3;if(PDG.step===5)pdgLsCalc(p);const VT=PDG.VG?PDG.VG.T:[],vn=k=>VT.filter(t=>t.st===k).length;
+  const done={1:!!dg,2:ok,3:!!(dg&&dg.apo&&!pdgApoOld(p,dg)),4:!!(dg&&dg.vig&&PDG.VG&&!pdgVgOld(p,dg)),5:!!(hasLs&&dg&&dg.los&&!pdgLsOld(p,dg))};
+  const sub={1:dg?`${esc(dg.cod||p.cod)} · ${esc(plLvName(plLvOf(p))||'sin nivel')}`:'por confirmar',2:ok?`${PDG.R.ej.length} ejes · plano listo`:ok2?`${PDG.R.ej.length} ejes · falta marcarlo listo`:'por verificar',3:lock?'primero verifica ejes y escala':`${n('col')} columnas · ${n('pla')} placas${n('mur')?` · ${n('mur')} muros`:''}`,4:lock?'primero verifica ejes y escala':!PDG.VG?'próximamente':`${vn('ok')} listas${vn('rev')?` · ${vn('rev')} por revisar`:''}`,5:lock?'primero verifica ejes y escala':!PDG.VG||!hasLs?'próximamente':dg&&dg.los?`${dg.los.a} m² de losa`:PDG.LS?`${PDG.LS.Z.filter(z=>z.tp==='los').length} paño(s)${PDG.LS.Z.some(z=>z.st==='rev')?` · ${PDG.LS.Z.filter(z=>z.st==='rev').length} por revisar`:''}`:'paños entre vigas y apoyos',6:'próximamente'};
+  shx(box.querySelector('.pdgr'),`<h4>Digitalizar la planta</h4>${PDG_STEPS.map(([i,t])=>{const off=i>5||(i>=3&&lock)||(i>=4&&!PDG.VG)||(i===5&&!hasLs);return`<button type="button" class="pdgst${PDG.step===i?' on':''}${done[i]?' ok':''}${off?' off':''}" data-pdg="st:${i}"${off?' disabled':''}${PDG.step===i?' aria-current="step"':''}><span class="pdgn" aria-hidden="true">${done[i]?'✓':i}</span><span><b>${t}</b><small>${sub[i]}</small></span></button>`}).join('')}
+    <p class="note pdgnote">El resumen y el metrado por sector llegan en la etapa siguiente.</p>`);
+  const nxt=PDG.step===1?(dg?'Siguiente: Ejes y escala ›':''):PDG.step===2?(ok2?'Siguiente: Apoyos ›':''):PDG.step===3&&PDG.VG?'Siguiente: Vigas ›':PDG.step===4&&hasLs?'Siguiente: Losas y huecos ›':'';hd(nxt?`<button type="button" class="ib pri" data-pdg="st:${PDG.step+1}">${nxt}</button>`:'');
+  shx(box.querySelector('.pdgt'),PDG.step===5?pdgLsBar(ed):PDG.step===4?pdgVgBar(ed):PDG.step===3?`<span class="pdgleg"><i class="c"></i>Columna</span><span class="pdgleg"><i class="p"></i>Placa</span><span class="pdgleg"><i class="m"></i>Muro</span><span class="pdgleg"><i class="t"></i>Tercio central de la luz libre</span><span class="pdgsp"></span><button type="button" class="plchip${PDG.ter?' on':''}" data-pdg="ter" aria-pressed="${PDG.ter}">Tercios</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`:`<span class="mu">${PDG.step===1?'Compara lo que dice la ficha con lo que el plano trae escrito.':ed?'Toca un eje o cualquier trazo del plano para corregirlo aquí mismo.':'Ejes y escala del plano.'}</span><span class="pdgsp"></span><button type="button" class="ib" data-pdg="fit">Ver todo</button>`);
+  shx(box.querySelector('.pdgs'),PDG.step===1?pdgS1(p,ed,dg):PDG.step===2?pdgS2(p,ed,ok,S,ok2):PDG.step===5?pdgS5(p,ed,dg):PDG.step===4?pdgS4(p,ed,dg):pdgS3(p,ed,dg));
   {const fxd=box.querySelector('.pdgs .palfx');if(fxd)fxd.addEventListener('toggle',()=>{PAL.fxo=fxd.open})}
   PDG.sig=palSig(p)+'|'+palCtx(p).key;if(PDG.tv)PDG.tv.tick();
   /* paso 4: el teclado (Enter, Supr, →) llega a la pantalla aunque el botón tocado se haya redibujado */
-  if(PDG.step===4&&!box.contains(document.activeElement)&&!document.querySelector('#lqm .lqc,.uask'))box.focus()}
+  if(PDG.step>=4&&!box.contains(document.activeElement)&&!document.querySelector('#lqm .lqc,.uask'))box.focus()}
 /* paso 1 */
 function pdgRows(p){const D=PDG.D||{};const lv=plLvName(plLvOf(p));const esc1=p.dxf&&p.dxf.esc?'1/'+p.dxf.esc:'';const eq=(a,b)=>!a||!b||pdgNorm(a)===pdgNorm(b)||pdgNorm(b).includes(pdgNorm(a))||pdgNorm(a).includes(pdgNorm(b));
   return[['Código',p.cod,D.cod,eq(p.cod,D.cod)],['Nombre',p.tit,D.tit,eq(p.tit,D.tit)],['Especialidad','Estructuras',D.disc,!D.disc||/^ESTRUCT/i.test(D.disc)],['Nivel',lv||'',D.titp,true,!lv],['Tipo',p.tipo||'','',true,!p.tipo],['Revisión','Rev. '+(p.rev||1),'',true],
@@ -182,14 +182,15 @@ async function pdgClick(e){if(e.target.closest('[data-pal]')){await palClick(e);
   if(k==='x'){pdgClose();return}
   if(k==='fit'){PDG.tv&&PDG.tv.fitView(true);return}
   if(k==='ter'){PDG.ter=!PDG.ter;pdgRender();return}
-  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=4){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PDG.vs='';if(PDG.vm)PDG.vm.clear();PAL.sel=null;PAL.prev=null;pdgRender()}return}
+  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=5){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PDG.vs='';PDG.lsel='';PDG.vdes=false;if(PDG.vm)PDG.vm.clear();if(PDG.lm)PDG.lm.clear();PAL.sel=null;PAL.prev=null;pdgRender()}return}
   if(k.startsWith('grp:')){const g=k.slice(4);PDG.grp=PDG.grp===g?'':g;PDG.sel=-1;PAL.sel=null;pdgRender();return}
   if(k==='recal'){if(!plAlEd(p)||!plEdOf(p))return;if(!await uiAsk({title:'¿Recalcular el calce con el PDF?',text:'Se vuelve a calzar el dibujo del DXF sobre el PDF y se mueven con él las correcciones y el contorno. Tarda unos segundos.',ok:'Recalcular'}))return;await plDxfRecalceRun(p);return}
   if(k==='edit'){plEdit(p,b);return}
   if(k.startsWith('vg:')||k==='ok4'){await pdgVgClick(k,p,b);return}
+  if(k.startsWith('ls:')||k==='ok5'){await pdgLsClick(k,p,b);return}
   if(!plAlEd(p))return;
   if(k==='ok1'){const D=PDG.D||{};const who={by:me.email,byN:me.name||me.email,t:NOW()};const old=pdgDg(p);
-    const o={dg:{rev:p.rev||1,cod:D.cod||'',tit:D.tit||'',disc:D.disc||'',esc:D.esc||'',fecha:D.fecha||'',arch:D.arch||'',titp:D.titp||'',nfp:D.nfp||[],losa:D.losa||[],sc:D.sc||'',...who,...(old&&old.apo?{apo:old.apo}:{})}};
+    const o={dg:{rev:p.rev||1,cod:D.cod||'',tit:D.tit||'',disc:D.disc||'',esc:D.esc||'',fecha:D.fecha||'',arch:D.arch||'',titp:D.titp||'',nfp:D.nfp||[],losa:D.losa||[],sc:D.sc||'',...who,...(old&&old.apo?{apo:old.apo}:{}),...(old&&old.vig?{vig:old.vig}:{}),...(old&&old.los?{los:old.los}:{})}};
     if(!plUsable(p)){const A=palAlc(p);o.alc={rev:p.rev||1,chk:{...A.chk,datos:{n:(A.chk.datos&&A.chk.datos.n)||'',t:who.t,by:who.by}}}}
     await palSet(p,o,'Datos generales confirmados.');return}
   if(k==='ok3'){const dg=pdgDg(p);if(!dg){toast('Primero confirma los datos generales (paso 1).');return}const A=PDG.A;const n={};for(const a of A)n[a.cls]=(n[a.cls]||0)+1;
@@ -199,6 +200,7 @@ async function pdgClick(e){if(e.target.closest('[data-pal]')){await palClick(e);
 function pdgTap(cx,cy){if(!PDG.on||PLM.on)return;const v=PDG.tv;const w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const zz=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;
   if(PDG.step===2){if(!PAL.C)return;PAL.sel=palPick(PAL.C,w,14/zz);PAL.prev=null;pdgRender();return}
   if(PDG.step===4){pdgVgTap(w,6/zz);return}
+  if(PDG.step===5){pdgLsTap(w);return}
   if(PDG.step!==3||!PDG.A)return;const tol=12/zz;let best=-1,ba=Infinity;
   PDG.A.forEach((a,i)=>{if(a.cls==='mur')return;if(w.x<a.bb[0]-tol||w.x>a.bb[2]+tol||w.y<a.bb[1]-tol||w.y>a.bb[3]+tol)return;const ar=(a.bb[2]-a.bb[0])*(a.bb[3]-a.bb[1]);if(ar<ba){ba=ar;best=i}});
   if(best<0){let bd=tol;PDG.A.forEach((a,i)=>{if(a.cls!=='mur')return;const P=a.p,n=P.length/2;for(let j=0;j<n;j++){const q=(j+1)%n;const x1=P[2*j],y1=P[2*j+1],dx=P[2*q]-x1,dy=P[2*q+1]-y1,l2=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((w.x-x1)*dx+(w.y-y1)*dy)/l2));const d=Math.hypot(w.x-x1-t*dx,w.y-y1-t*dy);if(d<bd){bd=d;best=i}}})}
@@ -215,6 +217,7 @@ function pdgDraw(g,V){const p=pdgP();if(!p||!p.dxf||!PDG.R)return;const s=V.toSc
   if(PDG.step>=2){g.setLineDash([14,4,3,4]);g.lineWidth=1.4;g.strokeStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.45)';g.font='600 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
     for(const e of PDG.R.ej){lt(e.p,false);g.stroke();const q=s(e.p[0],e.p[1]);g.setLineDash([]);g.fillStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.7)';g.beginPath();g.arc(q.x,q.y,10,0,2*Math.PI);g.fill();g.fillStyle='#fff';g.fillText(e.n,q.x,q.y);g.setLineDash([14,4,3,4])}g.setLineDash([])}
   if(PDG.step===4){pdgVgDraw(g,s,z);return}
+  if(PDG.step===5){pdgLsDraw(g,s,z);return}
   if(PDG.step!==3)return;
   if(PDG.ter){g.lineCap='butt';g.strokeStyle='rgba(31,157,99,.5)';g.lineWidth=Math.max(5,Math.min(26,0.5/mpp*z));for(const v of PDG.LL){const t=dxfTercio(v);const a=s(t[0],t[1]),b=s(t[2],t[3]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}}
   const col={col:['rgba(51,65,85,.82)','#1E293B'],pla:['rgba(112,72,232,.6)','#5B34C9'],mur:['rgba(112,72,232,0)','#5B34C9']};
