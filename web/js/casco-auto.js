@@ -61,7 +61,7 @@ function csaAuto(M,P,o){const vert=o.dir!=='h';const pr=csaProf(M,P,vert);let to
 const csaHasDg=l=>{const p=l&&l.plb&&typeof PLB!=='undefined'&&PLB.get(l.plb.id);return!!(p&&p.dxf&&typeof pdgDg==='function'&&pdgDg(p))};
 function csaCtx(){const f=csSzFr();const C=csFrC(f,'E');const API=window.__plano;let ref=(C&&C.ref)||'',lam=null;
   if(ref)lam=(C.vista&&API&&API.LAM&&API.LAM.get(C.vista))||csLamOf(ref,'E');
-  else{const W=(f?csFrLv(f):niveles()).map(p=>({p,l:csLamOf(p.id,'E')})).filter(x=>x.l);const d=W.find(x=>csaHasDg(x.l))||W[0];if(d){ref=d.p.id;lam=d.l}}
+  else{const LV=f?csFrLv(f):niveles();const W=LV.map(p=>({p,l:csLamOf(p.id,'E')})).filter(x=>x.l);const mine=W.find(x=>x.p.id===U.piso);const d=(mine&&csaHasDg(mine.l)&&mine)||W.find(x=>csaHasDg(x.l))||mine||W[0];if(d){ref=d.p.id;lam=d.l}else ref=(LV.find(p=>p.id===U.piso)||LV[0]||{}).id||''}
   return{f,C,ref,lam,D:lam&&typeof csDig==='function'?csDig(lam):null}}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);
 function csaOpt(v,f,C){const a=(v&&v.auto)||{};const bb=C&&C.pts?csgBB(csUnflat(C.pts)):{w:1,h:0};
@@ -90,11 +90,14 @@ async function csaSplit(a,b){const X=csaCtx(),f=X.f,C=X.C;if(!f||!C||!C.pts||!cs
 function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaCtx(),f=X.f,C=X.C,lam=X.lam,D=X.D;const host=document.getElementById('csszmap'),hint=document.getElementById('csszhint');const API=window.__plano;
   const old='<button type="button" class="lnkb" data-cszv="fr">Sectorizar dibujando a mano</button>';const empty=h=>{csSet('csszh','');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
   if(!API||!API.ambMap){empty('Cargando el plano…');return}
-  if(!lam){empty('Ningún nivel tiene todavía su planta de encofrado. Vincúlala en Configuración › Casco › Niveles.');return}
+  /* plantas de estructuras ya digitalizadas en Planos que este nivel todavía no usa: se ofrecen para vincularlas aquí mismo */
+  const lv=S.pis.get(X.ref);const DGs=typeof PLB!=='undefined'&&typeof pdgDg==='function'?[...PLB.values()].filter(x=>!x.arch&&!x.eto&&x.dxf&&x.disc==='EST'&&pdgDg(x)&&(typeof plUsable!=='function'||plUsable(x))).sort((a,b)=>String(a.cod).localeCompare(b.cod,'es',{numeric:true})):[];
+  const use=ed&&lv&&DGs.length?`<p><b>Plantas ya digitalizadas en Planos:</b> ${DGs.map(x=>`<button type="button" class="ib pri" data-csa="use:${esc(x.id)}:${esc(lv.id)}"${CSA.busy?' disabled':''}>Usar ${esc(x.cod)} en ${esc(lv.name)}</button>`).join(' ')}</p><p class="mu">La planta queda como lámina de encofrado de ese nivel (elige otro nivel en el selector de arriba si no es ese).</p>`:'';
+  if(!lam){empty(use||'Ningún nivel tiene todavía su planta de encofrado. Vincúlala en Configuración › Casco › Niveles.');return}
   const p=lam.plb&&typeof PLB!=='undefined'?PLB.get(lam.plb.id):null;
   if(!D){const why=!p||!p.dxf?'La planta de este nivel no es un plano DXF.':!csaHasDg(lam)?`La planta ${esc(p.cod)} todavía no está digitalizada.`:(lam.plb.rev||p.rev||1)!==(p.rev||1)?`La lámina del nivel quedó en una revisión anterior de ${esc(p.cod)}: vincula la vigente en Configuración › Casco › Niveles.`:'Cargando la planta digitalizada…';
     const go=p&&p.dxf&&typeof pdgCan==='function'&&pdgCan(p,plSpecOf(p))?` <button type="button" class="ib pri" data-csz="digopen" data-plb="${esc(p.id)}">Abrir Digitalizar</button>`:'';
-    empty(`<p><b>${why}</b></p><p>Con la planta digitalizada en Planos (apoyos, vigas y losas) la app propone los sectores y calcula su concreto y encofrado.${go}</p><p>${old}</p>`);return}
+    empty(`<p><b>${why}</b></p>${use}<p>Con la planta digitalizada en Planos (apoyos, vigas y losas) la app propone los sectores y calcula su concreto y encofrado.${go}</p><p>${old}</p>`);return}
   const v=f&&C&&C.pts?csSzCur(f):null;const E=v?csSzEval(v,f):null;const o=csaOpt(v,f,C);const J=v&&v.mode!=='f'?(v.jun||[]):[];const n2=x=>(+x||0).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1});
   /* cabecera */
   csSet('csszh',`<div class="csszr">${csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('')}
@@ -149,6 +152,8 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
 
 function csaClick(e){const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return false;const t=e.target;const jr=t.closest('[data-csaj]');const b=t.closest('[data-csa]');
   if(!b){if(jr&&!t.closest('button')){CSZ.sel={k:'j',i:+jr.dataset.csaj};csaDraw();return true}return false}if(b.tagName==='INPUT')return false;const[k,a,c]=b.dataset.csa.split(':');
+  if(k==='use'){const API=window.__plano;if(!API||!API.lamFromPlb||CSA.busy||!csEd())return true;CSA.busy=true;csaDraw();toast('Vinculando la planta…');
+    API.lamFromPlb(c,a,{quiet:true}).then(()=>toast('Planta vinculada al nivel')).catch(err=>toast('No se pudo vincular: '+(err&&err.message||err))).finally(()=>{CSA.busy=false;csSzDraw()});return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'||k==='by'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
   else if(k==='split'){CSA.split=!CSA.split;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
   else if(k==='alb'){U.csSzV='sec';CSZ.fg='A';CSZ.v=null;CSZ.vid='';saveUI();render()}

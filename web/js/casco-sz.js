@@ -21,7 +21,7 @@ function csFrLv(f){const L=niveles();if(!f)return[];const i0=Math.max(0,L.findIn
 
 /* ---------- escala: la calibración vigente del módulo Planos ---------- */
 /** lámina base del nivel para el grupo (estructura: el plano EST; albañilería: el ARQ) */
-function csLamOf(pid,grp){const API=window.__plano;if(!pid||!API||!API.basesOf)return null;const B=API.basesOf(pid);const d=grp==='A'?'ARQ':'EST';return B.find(b=>b.plb&&b.plb.disc===d)||B.find(b=>b.plb)||B[0]||null}
+function csLamOf(pid,grp){const API=window.__plano;if(!pid||!API||!API.basesOf)return null;const B=API.basesOf(pid);const d=grp==='A'?'ARQ':'EST';const L=B.filter(b=>b.plb&&b.plb.disc===d);/* con varias plantas EST en el nivel, manda la digitalizada */return(d==='EST'&&typeof csaHasDg==='function'&&L.find(csaHasDg))||L[0]||B.find(b=>b.plb)||B[0]||null}
 /** metros por píxel de una lámina: la calibración de Planos de esa revisión (se lee siempre del plano, no la copia al vincular);
     sin calibrar, la escala nominal 1/100 del formato (st 'nom', áreas aproximadas); sin plano del módulo Planos, nada */
 function csScale(l){if(!l)return{mpp:null,st:'none'};const r=l.plb;
