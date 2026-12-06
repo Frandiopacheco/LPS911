@@ -2,7 +2,8 @@
 # (scripts/candado.sh → scripts/probado.sh) y que no trae nada de Casco. La protección de la rama produccion exige este check
 # («Candado») y «Revisar» en verde para unir. Detalle y excepciones: CLAUDE.md «Flujo de trabajo con GitHub».
 # - pull_request_target: GitHub toma ESTE archivo y los scripts de la rama por defecto (main), nunca del pull request: un pull request
-#   no puede aflojar su propio candado. Por eso vive solo en main (en produccion no hace falta) y nunca se ejecuta código del pull request.
+#   no puede cambiar lo que este guion revisa. (Límite: la protección reconoce los checks por nombre; un pull request que agregue
+#   otro trabajo llamado «Candado» o cambie «Revisar» en ci.yml no es un descuido, es hacer trampa a propósito.) Por eso vive solo en main (en produccion no hace falta) y nunca se ejecuta código del pull request.
 # - Cambios a este archivo, a scripts/candado.sh o a scripts/probado.sh: pull request SIN «auto-unir», con visto bueno del dueño.
 # - No le pongas «if:» al trabajo: un check exigido que se salta cuenta como verde.
 name: Candado de la obra
@@ -10,7 +11,7 @@ name: Candado de la obra
 on:
   pull_request_target:
     branches: [produccion]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 concurrency:
   group: candado-${{ github.event.pull_request.number }}
@@ -28,13 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, sparse-checkout: scripts, persist-credentials: false }
-      - name: La excepción vale solo para lo que el dueño vio
-        # al abrir el pull request o subirle commits se quita la etiqueta «excepcion-obra»: hay que volver a ponerla después de ver el rojo
-        if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+      - name: La excepción vale solo si se puso después de ver el rojo de este mismo commit
+        # si el pull request tiene «excepcion-obra» pero el Candado todavía no salió en rojo para la punta actual (se abrió con la
+        # etiqueta, o se subieron commits después de ponerla), se quita: el dueño la vuelve a poner después de ver qué no está probado
+        env: { H: '${{ github.event.pull_request.head.sha }}' }
         run: |
-          if gh api "repos/$R/issues/$N/labels" --jq '.[].name' | grep -qx excepcion-obra; then
-            gh api -X DELETE "repos/$R/issues/$N/labels/excepcion-obra" > /dev/null
-            echo "::warning::Se quitó la etiqueta «excepcion-obra»: el pull request cambió después de ponerla."
-          fi
+          L=$(gh api "repos/$R/issues/$N/labels" --jq '.[].name')
+          grep -qx excepcion-obra <<<"$L" || exit 0
+          ROJO=$(gh api "repos/$R/commits/$H/check-runs?check_name=Candado&filter=all&per_page=100" --jq '[.check_runs[]|select(.conclusion=="failure")]|length')
+          [[ "$ROJO" =~ ^[1-9] ]] && exit 0
+          gh api -X DELETE "repos/$R/issues/$N/labels/excepcion-obra" > /dev/null
+          echo "::warning::Se quitó «excepcion-obra»: se puso antes de que el Candado saliera en rojo para este commit."
       - name: ¿Todo lo que va a la obra está probado en main?
         run: scripts/candado.sh "$N"

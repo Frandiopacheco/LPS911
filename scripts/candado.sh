@@ -15,21 +15,15 @@ N=${1:-}
 [[ "$N" =~ ^[0-9]+$ ]] || { echo "Uso: scripts/candado.sh <n.º del pull request>"; exit 1; }
 DIR=$(cd "$(dirname "$0")" && pwd)
 falla(){ echo "✗ $1"; exit 1; }
-INFO=$(gh api "repos/$R/pulls/$N" --jq '[.base.ref,(.commits|tostring)]|@tsv') || falla "No pude consultar el pull request #$N"
-IFS=$'\t' read -r BASE NC <<<"$INFO"
-[[ "$NC" =~ ^[0-9]+$ ]] || falla "Respuesta inesperada de GitHub"
+INFO=$(gh api "repos/$R/pulls/$N" --jq '[.base.ref,(.commits|tostring),(.changed_files|tostring)]|@tsv') || falla "No pude consultar el pull request #$N"
+IFS=$'\t' read -r BASE NC NF <<<"$INFO"
+[[ "$NC" =~ ^[0-9]+$ && "$NF" =~ ^[0-9]+$ ]] || falla "Respuesta inesperada de GitHub"
 [ "$BASE" = "produccion" ] || echo "(aviso: el pull request #$N va hacia «$BASE», no hacia produccion)"
 
 # 1. Casco no va a la obra (regla 6): ningún archivo de Casco, con o sin etiqueta
-CASCO=""; p=1
-while :; do
-  F=$(gh api "repos/$R/pulls/$N/files?per_page=100&page=$p" --jq '.[]|select(.status!="removed")|.filename') || falla "No pude consultar los archivos del pull request #$N"
-  [ -z "$F" ] && break
-  CASCO+=$(grep -E '(^|/)casco[^/]*\.(js|md)$|^scripts/reglas-casco\.mjs$' <<<"$F")$'\n'
-  [ "$(wc -l <<<"$F")" -lt 100 ] && break
-  p=$((p+1)); [ $p -gt 30 ] && break
-done
-CASCO=$(sed '/^$/d' <<<"$CASCO")
+[ "$NF" -lt 3000 ] || falla "El pull request cambia $NF archivos o más: GitHub no los lista todos y no puedo revisar que no venga Casco"
+F=$(gh api --paginate "repos/$R/pulls/$N/files?per_page=100" --jq '.[]|select(.status!="removed")|.filename') || falla "No pude consultar los archivos del pull request #$N"
+CASCO=$(grep -E '(^|/)casco[^/]*\.(js|md)$|^scripts/reglas-casco\.mjs$' <<<"$F")
 
 # 2. cada commit: (#N) al final del título, unido a main y probado
 MAL=()
@@ -38,6 +32,7 @@ if [ "$NC" -gt "$MAXC" ]; then
 else
   CS=$(gh api "repos/$R/pulls/$N/commits?per_page=100" --jq '.[]|[.sha,(.parents|length|tostring),(.commit.message|split("\n")[0])]|@tsv') || falla "No pude consultar los commits del pull request #$N"
   [ -n "$CS" ] || falla "El pull request #$N no tiene commits"
+  [ "$(wc -l <<<"$CS")" -eq "$NC" ] || falla "GitHub devolvió menos commits de los que tiene el pull request #$N"
   while IFS=$'\t' read -r SHA NP TIT; do
     [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || falla "Respuesta inesperada de GitHub"
     C="${SHA::7} «$TIT»"
