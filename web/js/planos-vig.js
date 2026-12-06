@@ -107,7 +107,10 @@ const PVG_G=[['ok','Listas','dos apoyos y ancho igual al rótulo','vok'],['ext',
 const PVG_AP={col:'columna',pla:'placa',mur:'muro',vig:'otra viga','':'sin apoyo'};
 const PVG_MOT={ext:'un extremo sin apoyo',ancho:'ancho distinto del rótulo',rot:'sin rótulo de sección'};
 const pdgVgSel=()=>PDG.VG&&PDG.vs?PDG.VG.T.find(t=>t.k===PDG.vs)||null:null;
-const pdgVgVis=t=>(t.st!=='desc'&&t.st!=='no')||PDG.vdes||PDG.grp===t.g||t.k===PDG.vs;
+const pdgVgVis=t=>(t.st!=='desc'&&t.st!=='no')||PDG.vdes||PDG.grp===t.g||t.k===PDG.vs||(PDG.vm&&PDG.vm.has(t.k));
+/** varias vigas elegidas a la vez (Ctrl+clic o «Elegir varias», 06-12-2026, pedido del dueño: descartar de un golpe los ductos que la app
+    tomó por vigas): `PDG.vm` = claves elegidas; aquí, los tramos que siguen existiendo */
+const pdgVgMulti=()=>PDG.VG&&PDG.vm&&PDG.vm.size?PDG.VG.T.filter(t=>PDG.vm.has(t.k)):[];
 const pdgVgSecTxt=s=>s?`${pal2(s.b)} × ${s.h?pal2(s.h):'var.'}`:'';
 /** firma de todas las correcciones: si cambia después de «Vigas revisadas», la revisión ya no vale */
 const pdgFxAll=p=>palFix(p).L.map(f=>f.id).join(',');
@@ -117,11 +120,13 @@ function pdgVgTot(T){let m=0,sin=0,vol=0,enc=0;for(const t of T){if(t.st!=='ok'&
 function pdgS4(p,ed,dg){const VG=PDG.VG;if(!VG)return'<h4>4 · Vigas</h4><p class="mu">Sin geometría.</p>';const T=VG.T;const n=g=>T.filter(t=>t.g===g).length;
   const nOk=T.filter(t=>t.st==='ok').length,nRev=T.filter(t=>t.st==='rev').length,nDes=T.filter(t=>t.st==='desc'||t.st==='no').length;const s=pdgVgSel();const vg=dg&&dg.vig;const old=pdgVgOld(p,dg);const tot=pdgVgTot(T);
   const stT={ok:'lista',rev:'por revisar',desc:'descartada sola',no:'descartada por ti'};
-  const card=s?`<div class="pdgcard"><h5>Viga${s.nom?' '+esc(s.nom):''}${s.eje?' · eje '+esc(s.eje):''}</h5><dl><dt>Estado</dt><dd><b>${stT[s.st]}</b>${s.man==='si'?' (aceptada por ti)':s.man==='add'?' (trazada por ti)':''}${s.st==='rev'||s.st==='desc'?`<br><span class="mu">${esc(s.mot.map(m=>PVG_MOT[m]).join(' · '))}</span>`:''}</dd>
+  const MS=pdgVgMulti();const mcard=MS.length?`<div class="pdgcard pdgmulti"><h5>${MS.length} viga${MS.length>1?'s':''} elegida${MS.length>1?'s':''}</h5><p class="mu pdghint">${pal2(MS.reduce((a,t)=>a+t.L,0))} m en total. Sigue con <kbd>Ctrl</kbd>+clic para sumar o quitar; un clic sin Ctrl vuelve a elegir de a una.</p>
+     ${ed?`<div class="palac"><button type="button" class="ib pri" data-pdg="vg:mno" title="Supr">✕ No son vigas</button><button type="button" class="ib" data-pdg="vg:msi" title="Enter">✓ Son vigas</button><button type="button" class="ib" data-pdg="vg:mx" title="Esc">Quitar selección</button></div>`:'<div class="palac"><button type="button" class="ib" data-pdg="vg:mx">Quitar selección</button></div>'}</div>`:'';
+  const card=MS.length?mcard:s?`<div class="pdgcard"><h5>Viga${s.nom?' '+esc(s.nom):''}${s.eje?' · eje '+esc(s.eje):''}</h5><dl><dt>Estado</dt><dd><b>${stT[s.st]}</b>${s.man==='si'?' (aceptada por ti)':s.man==='add'?' (trazada por ti)':''}${s.st==='rev'||s.st==='desc'?`<br><span class="mu">${esc(s.mot.map(m=>PVG_MOT[m]).join(' · '))}</span>`:''}</dd>
      <dt>Ancho en el dibujo</dt><dd>${pal2(s.an)} m</dd><dt>Sección</dt><dd>${s.sec?esc(pdgVgSecTxt(s.sec))+' m'+(s.sec.man?' <span class="mu">(a mano)</span>':s.cal?'':' <span class="pdgfal">no calza con el dibujo</span>'):'<span class="pdgfal">sin rótulo</span>'}</dd>
      <dt>Luz libre</dt><dd>${pal2(s.L)} m</dd><dt>Apoyos</dt><dd>${PVG_AP[s.ap[0]]} → ${PVG_AP[s.ap[1]]}</dd></dl>
      ${ed?`<div class="palac">${s.st!=='ok'?'<button type="button" class="ib pri" data-pdg="vg:si" title="Enter">✓ Es viga</button>':''}${s.st!=='no'?`<button type="button" class="ib" data-pdg="vg:no" title="Supr">✕ No es viga</button>`:''}<button type="button" class="ib" data-pdg="vg:sec">Sección…</button>${s.man&&s.man!=='add'?'<button type="button" class="ib" data-pdg="vg:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}${s.ext?'<button type="button" class="ib" data-pdg="vg:xrst" title="Vuelve al largo que la app leyó">↶ Largo original</button>':''}</div>${pdgVgCanExt(s)?`<p class="mu pdghint">${s.ext?'Largo ajustado por ti. ':''}Arrastra los círculos de los extremos para alargarla o acortarla: se pegan a la cara del apoyo, a otra viga y al dibujo (con <kbd>Alt</kbd>, libre).</p>`:''}`:''}</div>`
-    :`<p class="mu pdghint">Toca una viga en el plano para ver sus datos. ${ed?'Con «Siguiente dudosa» recorres las que hay que revisar: <kbd>Enter</kbd> la acepta, <kbd>Supr</kbd> la descarta, <kbd>→</kbd> pasa a la siguiente.':''}</p>`;
+    :`<p class="mu pdghint">Toca una viga en el plano para ver sus datos. ${ed?'Con «Siguiente dudosa» recorres las que hay que revisar: <kbd>Enter</kbd> la acepta, <kbd>Supr</kbd> la descarta, <kbd>→</kbd> pasa a la siguiente. Con <kbd>Ctrl</kbd>+clic eliges varias y las descartas de una vez.':''}</p>`;
   const g=PVG_G.find(x=>x[0]===PDG.grp);const gn=g?n(g[0]):0;
   const bulk=ed&&g&&gn&&g[0]!=='ok'?`<div class="palac">${g[0]!=='man'?`<button type="button" class="ib" data-pdg="vg:gsi">Aceptar las ${gn}</button>`:''}${g[0]!=='no'&&g[0]!=='desc'?`<button type="button" class="ib" data-pdg="vg:gno">Descartar las ${gn}</button>`:''}</div>`:'';
   return`<h4>4 · Vigas</h4><div class="pdgst1 ${old?'warn':vg?'ok':nRev?'warn':'info'}">${old?`<b>Las vigas cambiaron desde la revisión</b> (hubo correcciones). Revísalas de nuevo. Antes: ${esc(vg.byN||vg.by||'')} · ${esc(fmtD(ldt(vg.t)))}`:vg?`<b>✓ Revisado</b> · ${esc(vg.byN||vg.by||'')} · ${esc(fmtD(ldt(vg.t)))}`:`<b>${nOk+nRev} tramos de viga</b>: ${nOk} listos${nRev?` y <b>${nRev} por revisar</b>`:''}${nDes?`; ${nDes} descartados`:''}.`}</div>
@@ -133,13 +138,14 @@ function pdgS4(p,ed,dg){const VG=PDG.VG;if(!VG)return'<h4>4 · Vigas</h4><p clas
    ${ed?`<div class="lqbtns"><button type="button" class="ib" data-pdg="vg:add">+ Viga por 4 puntos</button><button type="button" class="ib pri" data-pdg="ok4"${nRev?` disabled title="Quedan ${nRev} por revisar"`:''}>${vg&&!old?'Marcar revisado de nuevo':'Vigas revisadas'}</button></div>`:'<p class="note">Las revisan el administrador y Oficina Técnica.</p>'}`}
 /** barra de arriba del plano en el paso 4 */
 function pdgVgBar(ed){const nRev=PDG.VG?PDG.VG.T.filter(t=>t.st==='rev').length:0;
-  return`<span class="pdgleg"><i class="vo"></i>Lista</span><span class="pdgleg"><i class="vr"></i>Por revisar</span><span class="pdgleg"><i class="vx"></i>Extremo sin apoyo</span><span class="pdgsp"></span>${nRev?`<button type="button" class="ib pri" data-pdg="vg:next" title="→">Siguiente dudosa (${nRev}) ›</button>`:''}<button type="button" class="plchip${PDG.vdes?' on':''}" data-pdg="vg:des" aria-pressed="${!!PDG.vdes}">Descartadas</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`}
+  return`<span class="pdgleg"><i class="vo"></i>Lista</span><span class="pdgleg"><i class="vr"></i>Por revisar</span><span class="pdgleg"><i class="vx"></i>Extremo sin apoyo</span><span class="pdgsp"></span>${nRev?`<button type="button" class="ib pri" data-pdg="vg:next" title="→">Siguiente dudosa (${nRev}) ›</button>`:''}${ed?`<button type="button" class="plchip${PDG.vmm?' on':''}" data-pdg="vg:mm" aria-pressed="${!!PDG.vmm}" title="Cada toque suma o quita una viga de la selección (igual que Ctrl+clic)">Elegir varias</button>`:''}<button type="button" class="plchip${PDG.vdes?' on':''}" data-pdg="vg:des" aria-pressed="${!!PDG.vdes}">Descartadas</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`}
 function pdgVgDraw(g,s,z){const VG=PDG.VG;if(!VG)return;const poly=P=>{g.beginPath();for(let i=0;i+1<P.length;i+=2){const q=s(P[i],P[i+1]);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}g.closePath()};
   g.fillStyle='rgba(51,65,85,.5)';for(const a of PDG.A){if(a.cls==='mur')continue;poly(a.p);g.fill()}
   const C={ok:['rgba(31,157,99,.42)','#15803D'],rev:['rgba(217,119,6,.5)','#B45309'],desc:['rgba(100,116,139,.16)','#64748B'],no:['rgba(100,116,139,.16)','#64748B']};
   for(const t of VG.T){if(!pdgVgVis(t))continue;const dim=PDG.grp&&PDG.grp!==t.g&&t.k!==PDG.vs;const off=t.st==='desc'||t.st==='no';g.globalAlpha=dim?.22:1;poly(t.P);g.fillStyle=C[t.st][0];g.fill();g.setLineDash(off?[5,4]:[]);g.lineWidth=1.2;g.strokeStyle=C[t.st][1];g.stroke();g.setLineDash([]);
     if(!off&&!dim)[t.a,t.b].forEach((q,i)=>{if(t.ap[i])return;const c=s(q[0],q[1]);g.fillStyle='#DC2626';g.beginPath();g.arc(c.x,c.y,Math.max(4,Math.min(9,t.w*z*.5)),0,2*Math.PI);g.fill()})}
-  g.globalAlpha=1;const t=pdgVgSel();if(!t)return;poly(t.P);g.lineWidth=4;g.strokeStyle='#EAB308';g.stroke();
+  g.globalAlpha=1;for(const m of pdgVgMulti()){poly(m.P);g.fillStyle='rgba(234,179,8,.3)';g.fill();g.lineWidth=3.5;g.strokeStyle='#EAB308';g.stroke()}
+  const t=pdgVgSel();if(!t)return;poly(t.P);g.lineWidth=4;g.strokeStyle='#EAB308';g.stroke();
   /* controles para alargar o acortar: un círculo en cada extremo; mientras se arrastra, el tramo como quedaría con su largo */
   const p=pdgP();if(!pdgVgCanExt(t)||!p||!plAlEd(p)||PLM.on)return;const D=PDG.vdrag&&PDG.vdrag.k===t.k?PDG.vdrag:null;const a=D?D.a:t.a,b=D?D.b:t.b;
   if(D&&D.mv){const h=t.d==='h',w2=t.w/2;poly(h?[a[0],a[1]-w2,b[0],a[1]-w2,b[0],a[1]+w2,a[0],a[1]+w2]:[a[0]-w2,a[1],a[0]+w2,a[1],a[0]+w2,b[1],a[0]-w2,b[1]]);g.fillStyle='rgba(234,88,12,.28)';g.fill();g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#EA580C';g.stroke();g.setLineDash([]);
@@ -170,8 +176,10 @@ async function pdgVgExtPut(p,t,P){const F=palFix(p);const L=F.L.filter(f=>!(f.k=
   await palSet(p,{fix:{rev:p.rev||1,L}},P?`Largo de la viga ajustado: ${pal2(Math.hypot(P[2]-P[0],P[3]-P[1])*p.dxf.mpp)} m.`:'La viga vuelve al largo que la app leyó.')}
 /** toque en el plano: la viga visible más chica que contiene el punto */
 function pdgVgTap(w,tol){if(!PDG.VG)return;let b=null,ba=Infinity;for(const t of PDG.VG.T){if(!pdgVgVis(t)||!dxfVgIn(t,w.x,w.y,tol))continue;const a=t.w*Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);if(a<ba){ba=a;b=t}}
-  PDG.vs=b?b.k:'';if(b&&PDG.grp&&PDG.grp!==b.g)PDG.grp='';pdgRender()}
-function pdgVgGo(t){PDG.vs=t?t.k:'';const v=PDG.tv;if(t&&v){const k=v.getView().k;v.setView({nx:t.x/v.W,ny:t.y/v.H,k:k>=3?k:5})}}
+  /* Ctrl/Cmd/Mayús + clic, o el modo «Elegir varias»: suma o quita de la selección (la que estaba elegida sola entra primero) */
+  if(PDG.vmod||PDG.vmm){if(!PDG.vm)PDG.vm=new Set();if(PDG.vs){PDG.vm.add(PDG.vs);PDG.vs=''}if(b){if(PDG.vm.has(b.k))PDG.vm.delete(b.k);else PDG.vm.add(b.k)}pdgRender();return}
+  if(PDG.vm)PDG.vm.clear();PDG.vs=b?b.k:'';if(b&&PDG.grp&&PDG.grp!==b.g)PDG.grp='';pdgRender()}
+function pdgVgGo(t){if(PDG.vm)PDG.vm.clear();PDG.vs=t?t.k:'';const v=PDG.tv;if(t&&v){const k=v.getView().k;v.setView({nx:t.x/v.W,ny:t.y/v.H,k:k>=3?k:5})}}
 /** la dudosa que sigue a la elegida (en orden de lectura; da la vuelta); `skip`: sin contar esos tramos */
 function pdgVgAfter(skip){const T=PDG.VG?PDG.VG.T:[];const i=T.findIndex(t=>t.k===PDG.vs);for(let j=1;j<=T.length;j++){const t=T[(Math.max(i,-1)+j)%T.length];if(t.st==='rev'&&!(skip&&skip.includes(t)))return t}return null}
 /** guarda decisiones sobre tramos: k = 'vgSi' | 'vgNo' | 'vgSec' | '' (deshacer). Reemplaza la decisión anterior del mismo tramo. No toca `ok`. */
@@ -184,6 +192,10 @@ async function pdgVgPut(p,ts,k,extra,msg){const T=PDG.VG.T;const F=palFix(p);con
 async function pdgVgClick(k,p,b){const ed=plAlEd(p);const VG=PDG.VG;if(!VG)return;const s=pdgVgSel();
   if(b&&PDG.box)PDG.box.focus();   /* tras tocar un botón, Enter y Supr vuelven a ser de la viga elegida (no del botón) */
   if(k==='vg:des'){PDG.vdes=!PDG.vdes;pdgRender();return}
+  if(k==='vg:mm'){PDG.vmm=!PDG.vmm;if(!PDG.vmm&&PDG.vm)PDG.vm.clear();pdgRender();return}
+  if(k==='vg:mx'){if(PDG.vm)PDG.vm.clear();pdgRender();return}
+  if(k==='vg:mno'||k==='vg:msi'){if(!ed)return;const ts=pdgVgMulti();if(!ts.length)return;const si=k==='vg:msi';PDG.vm.clear();
+    await pdgVgPut(p,ts,si?'vgSi':'vgNo',null,si?`${ts.length} aceptada(s) como viga.`:`${ts.length} descartada(s): no son vigas.`);pdgRender();return}
   if(k==='vg:next'){const t=pdgVgAfter();if(t)pdgVgGo(t);else toast('No quedan vigas por revisar.');pdgRender();return}
   if(!ed)return;
   if(k==='vg:si'||k==='vg:no'){if(!s)return;const nx=s.st==='rev'?pdgVgAfter([s]):null;await pdgVgPut(p,[s],k==='vg:si'?'vgSi':'vgNo',null,k==='vg:si'?'Aceptada como viga.':'Descartada: no es viga.');if(nx)pdgVgGo(nx);else if(k==='vg:no'&&!PDG.vdes)PDG.vs='';pdgRender();return}
@@ -199,8 +211,9 @@ async function pdgVgClick(k,p,b){const ed=plAlEd(p);const VG=PDG.VG;if(!VG)retur
   if(k==='ok4'){const dg=pdgDg(p);if(!dg){toast('Primero confirma los datos generales (paso 1).');return}if(VG.T.some(t=>t.st==='rev')){toast('Todavía quedan vigas por revisar.');return}
     const n={};for(const t of VG.T)n[t.g]=(n[t.g]||0)+1;const tot=pdgVgTot(VG.T);await palSet(p,{'dg.vig':{by:me.email,byN:me.name||me.email,t:NOW(),n,m:Math.round(tot.m*100)/100,fx:pdgFxAll(p)}},'Vigas revisadas.')}}
 /** teclado en el paso 4: Enter acepta, Supr descarta, → siguiente dudosa. Devuelve true si atendió la tecla */
-function pdgVgKey(e){if(PDG.step!==4||PLM.on||e.ctrlKey||e.metaKey||e.altKey)return false;if(e.target.closest&&e.target.closest('input,textarea,select,button,[contenteditable]'))return false;if(document.querySelector('#lqm .lqc,.uask'))return false;
+function pdgVgKey(e){if(PDG.step!==4||PLM.on||e.ctrlKey||e.metaKey||e.altKey)return false;if(e.key==='Escape'&&pdgVgMulti().length&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();PDG.vm.clear();pdgRender();return true}if(e.target.closest&&e.target.closest('input,textarea,select,button,[contenteditable]'))return false;if(document.querySelector('#lqm .lqc,.uask'))return false;
   const k=e.key==='Enter'?'vg:si':e.key==='Delete'?'vg:no':e.key==='ArrowRight'||e.key==='n'||e.key==='N'?'vg:next':'';if(!k)return false;const p=pdgP();if(!p)return false;
+  if(pdgVgMulti().length&&k!=='vg:next'){e.preventDefault();pdgVgClick(k==='vg:si'?'vg:msi':'vg:mno',p,null);return true}
   const s=pdgVgSel();if(k==='vg:si'&&(!s||s.st==='ok'))return false;if(k==='vg:no'&&(!s||s.st==='no'))return false;e.preventDefault();pdgVgClick(k,p,null);return true}
 /** viga por 4 puntos (trazada con Medir): las cuatro esquinas, en orden; el eje va por el lado más largo */
 async function pdgVgAdd(p,P){const n=P.length/2;if(n<3){toast('Toca las cuatro esquinas de la viga.');return}const mpp=p.dxf.mpp;

@@ -94,9 +94,11 @@ function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof 
   if(typeof PLV!=='undefined'&&PLV)plClose(true);pdgClose(true);
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
-  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vdes:false,back:{id,list,view,opt},base:p.base,sig:'',key:''});
+  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vm:new Set(),vmm:false,vmod:false,vdes:false,back:{id,list,view,opt},base:p.base,sig:'',key:''});
   PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;pdgVgHooks();
   box.addEventListener('click',pdgClick);box.addEventListener('change',e=>{if(e.target.closest('.pdgs'))palChange(e)});
+  /* con qué teclas se hizo el toque (Ctrl+clic en Vigas elige varias): el visor no pasa el evento a `onTap` */
+  box.addEventListener('pointerdown',e=>{PDG.vmod=!!(e.ctrlKey||e.metaKey||e.shiftKey)},true);
   box.addEventListener('keydown',e=>{e.stopPropagation();if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
   box.focus();pdgRender()}
 /** salir: vuelve al visor en el mismo plano y encuadre (quiet: sin reabrirlo) */
@@ -180,7 +182,7 @@ async function pdgClick(e){if(e.target.closest('[data-pal]')){await palClick(e);
   if(k==='x'){pdgClose();return}
   if(k==='fit'){PDG.tv&&PDG.tv.fitView(true);return}
   if(k==='ter'){PDG.ter=!PDG.ter;pdgRender();return}
-  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=4){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PDG.vs='';PAL.sel=null;PAL.prev=null;pdgRender()}return}
+  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=4){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PDG.vs='';if(PDG.vm)PDG.vm.clear();PAL.sel=null;PAL.prev=null;pdgRender()}return}
   if(k.startsWith('grp:')){const g=k.slice(4);PDG.grp=PDG.grp===g?'':g;PDG.sel=-1;PAL.sel=null;pdgRender();return}
   if(k==='recal'){if(!plAlEd(p)||!plEdOf(p))return;if(!await uiAsk({title:'¿Recalcular el calce con el PDF?',text:'Se vuelve a calzar el dibujo del DXF sobre el PDF y se mueven con él las correcciones y el contorno. Tarda unos segundos.',ok:'Recalcular'}))return;await plDxfRecalceRun(p);return}
   if(k==='edit'){plEdit(p,b);return}
