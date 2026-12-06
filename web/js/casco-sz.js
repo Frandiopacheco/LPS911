@@ -16,6 +16,11 @@ function csKfrEnsure(){if(kfrSub||!db||!CS())return;kfrSub=fcol('kfr').onSnapsho
 const csFrs=()=>[...KFR.values()].sort((a,b)=>(a.order??0)-(b.order??0)||String(a.code||'').localeCompare(String(b.code||'')));
 const CS_FRCOL=['#1D9E75','#378ADD','#D85A30','#7F77DD','#BA7517','#D4537E'];
 const csFrC=(f,g)=>f?(g==='A'?f.cA:f.cE)||null:null;
+/* Sectores por nivel (06-12-2026, casco-auto.js): el contorno de estructura del frente en el nivel pid. El primero que se definió sigue en `cE`
+   (con su `ref`); los de los demás niveles van en `cL {<nivel>:{vista,pts}}`. Las alternativas de esos niveles llevan `lv`. */
+const csFrCL=(f,pid)=>{if(!f)return null;const c=f.cE||null;if(!pid||(c&&c.ref===pid))return c;const x=f.cL&&f.cL[pid];return x&&x.pts?{ref:pid,vista:x.vista,pts:x.pts}:null};
+const csSzLvK=f=>{const c=f&&f.cE;return CSZ.lv&&c&&c.ref&&c.ref!==CSZ.lv?CSZ.lv:''};
+const csSzC=(v,f)=>v&&v.grp!=='A'&&v.lv?csFrCL(f,v.lv):csFrC(f,v&&v.grp);
 /** niveles que abarca el frente (en orden) */
 function csFrLv(f){const L=niveles();if(!f)return[];const i0=Math.max(0,L.findIndex(p=>p.id===f.from)),i1=L.findIndex(p=>p.id===f.to);return L.slice(i0,(i1<0?L.length-1:i1)+1)}
 
@@ -78,14 +83,14 @@ function csSzPerm(v,n){return csSzOrd(v,n)||(v.rev?Array.from({length:n},(_,i)=>
 const csSzUnp=L=>(L||[]).map(e=>Array.isArray(e)?e:e&&e.p).filter(x=>Array.isArray(x)&&x.length>=4);
 function csSzNorm(v){if(!v)return v;const o=clone(v);o.jun=csSzUnp(o.jun);o.shp=csSzUnp(o.shp);return o}
 /** sectores de la alternativa: [{P (puntos), n (nombre)}], en el orden del tren */
-function csSzSectors(v,f){const C=csFrC(f,v.grp);let L=[];
+function csSzSectors(v,f){const C=csSzC(v,f);let L=[];
   if(v.mode==='f')L=csSzUnp(v.shp).map(g=>csUnflat(g)).filter(P=>P.length>=3);
   else if(C&&C.pts&&C.pts.length>=6){const J=csSzUnp(v.jun);L=csgPieces(csUnflat(C.pts),J);const vert=J.reduce((s,j)=>s+(Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1])?1:-1),0)>=0;
     const cs=new Map(L.map(P=>[P,csgCen(P)]));L.sort((p,q)=>{const a=cs.get(p),b=cs.get(q);return vert?(a.x-b.x)||(a.y-b.y):(a.y-b.y)||(a.x-b.x)});}
   const ord=csSzOrd(v,L.length);if(ord)L=ord.map(i=>L[i]);else if(v.rev)L.reverse();
   const pre=(f&&f.code)||(v.grp==='A'?'a':'S');const pf=v.grp==='A'?pre.toLowerCase():pre;
   return L.map((P,i)=>({P,n:pf+(i+1)}))}
-function csSzLam(v,f){const C=csFrC(f,v.grp);const API=window.__plano;return C&&C.vista&&API&&API.LAM?API.LAM.get(C.vista)||null:null}
+function csSzLam(v,f){const C=csSzC(v,f);const API=window.__plano;return C&&C.vista&&API&&API.LAM?API.LAM.get(C.vista)||null:null}
 const CSZ_ST={good:'Bien',warn:'Revisar',bad:'Mal',na:'Sin datos'};
 /** todos los indicadores de una alternativa (sección 3 del documento) */
 /* ov (Niveles, casco-niv.js): {sec, lam} = los sectores y la lámina de un nivel en vez de los de la alternativa (sin contorno: no evalúa cobertura) */
@@ -111,7 +116,7 @@ function csSzEval(v,f,ov){const sec=ov&&ov.sec||csSzSectors(v,f),n=sec.length,sc
   if(typeof ensureHitos==='function')ensureHitos();
   const hito=typeof HIT!=='undefined'?[...HIT.values()].filter(h=>h&&h.tipo==='fin'&&!h.arch&&h.d).sort((a,b)=>a.d.localeCompare(b.d))[0]||null:null;
   /* cobertura y secuencia */
-  const C=csFrC(f,v.grp),CP=!ov&&C&&C.pts&&C.pts.length>=6?csUnflat(C.pts):null;let cov=null,ovl=0;
+  const C=csSzC(v,f),CP=!ov&&C&&C.pts&&C.pts.length>=6?csUnflat(C.pts):null;let cov=null,ovl=0;
   if(CP){if(v.mode!=='f')cov=n?1:0;else{const bb=csgBB(CP);let inn=0,one=0,two=0;for(let i=0;i<50;i++)for(let j=0;j<50;j++){const q={x:bb.x+bb.w*(i+.5)/50,y:bb.y+bb.h*(j+.5)/50};if(!csgPip(CP,q))continue;inn++;const k=sec.filter(s=>csgPip(s.P,q)).length;if(k===1)one++;else if(k>1)two++}cov=inn?(one+two)/inn:0;ovl=inn?two/inn:0}}
   const tol=CP?Math.max(csgBB(CP).w,csgBB(CP).h)*0.015:8;const jumps=[];for(let i=0;i+1<n;i++)if(!csgTouch(sec[i].P,sec[i+1].P,tol))jumps.push(sec[i].n+'→'+sec[i+1].n);
   /* recomendación: el mínimo de sectores que sostiene el ritmo con las cuadrillas del frente (y la capacidad de vaciado) */
@@ -148,15 +153,15 @@ const csSzV=()=>['fr','sec','niv','lam'].includes(U.csSzV)?U.csSzV:'pl';/* «Sec
 function csSzNav(){const v=csSzV();/* solo «Sectorizar»: sin pestañas. Si se llegó a una pantalla antigua (enlace de Metrados, vista recordada), se muestra solo para poder volver */return`<div class="csszn" id="csszn"${v==='pl'?' hidden':''}><span class="seg" role="tablist" aria-label="Sectorización">${[['pl','← Sectorizar'],...(v==='pl'?[]:[[v,{fr:'Frentes',sec:'Sectores',niv:'Niveles (pantalla anterior)',lam:'Láminas'}[v]]])].map(([k,t])=>`<button type="button" role="tab" data-cszv="${k}" class="${v===k?'on':''}" aria-selected="${v===k}">${t}</button>`).join('')}</span></div>`}
 function csSzFr(){const L=csFrs();if(!L.some(f=>f.id===CSZ.fr))CSZ.fr=(L[0]||{}).id||'';return KFR.get(CSZ.fr)||null}
 /** alternativas del frente y grupo, la elegida y su copia de trabajo */
-function csSzAlts(f,g){return[...KSEC.values()].filter(v=>v.fr===(f&&f.id)&&(v.grp||'E')===g).sort((a,b)=>(a.t0||a.t||0)-(b.t0||b.t||0))}
+function csSzAlts(f,g){const k=g==='A'?'':csSzLvK(f);return[...KSEC.values()].filter(v=>v.fr===(f&&f.id)&&(v.grp||'E')===g&&(v.lv||'')===k).sort((a,b)=>(a.t0||a.t||0)-(b.t0||b.t||0))}
 function csSzCur(f){const L=csSzAlts(f,CSZ.fg);
-  if(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.grp||'E')===CSZ.fg){if(!CSZ.dirty&&KSEC.has(CSZ.vid))CSZ.v=csSzNorm(KSEC.get(CSZ.vid));return CSZ.v}
+  if(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.grp||'E')===CSZ.fg&&(CSZ.v.lv||'')===(CSZ.fg==='A'?'':csSzLvK(f))){if(!CSZ.dirty&&KSEC.has(CSZ.vid))CSZ.v=csSzNorm(KSEC.get(CSZ.vid));return CSZ.v}
   const v=L.find(x=>x.ap)||L[L.length-1]||null;CSZ.vid=v?v.id:'';CSZ.v=v?csSzNorm(v):null;CSZ.hist=[];CSZ.sel=null;CSZ.tool='';CSZ.dirty=false;return CSZ.v}
 function csSzNew(f,from){const v=from?csSzNorm(from):{mode:'j',jun:[],shp:[],met:{},ritmo:1};delete v.id;delete v.ap;
-  const n=csSzAlts(f,CSZ.fg).length+1;Object.assign(v,{n:'Alternativa '+n,fr:f.id,grp:CSZ.fg,t0:NOW(),by:me.email});CSZ.vid=uid('ks');CSZ.v=v;CSZ.dirty=true;CSZ.hist=[];CSZ.sel=null;csSzSave(true);return v}
+  const n=csSzAlts(f,CSZ.fg).length+1;Object.assign(v,{n:'Alternativa '+n,fr:f.id,grp:CSZ.fg,t0:NOW(),by:me.email});const lk=CSZ.fg==='A'?'':csSzLvK(f);if(lk)v.lv=lk;else delete v.lv;CSZ.vid=uid('ks');CSZ.v=v;CSZ.dirty=true;CSZ.hist=[];CSZ.sel=null;csSzSave(true);return v}
 /** guarda la alternativa (sola, 600 ms después del último cambio) */
 function csSzSave(now){clearTimeout(CSZ.svT);const go=()=>{if(!CSZ.v||!CSZ.vid||!csEd())return;const d={...CSZ.v,t:NOW(),by:me.email,jun:(CSZ.v.jun||[]).map(p=>({p})),shp:(CSZ.v.shp||[]).map(p=>({p}))};delete d.id;
-    const gen=CSZ.gen=(CSZ.gen||0)+1;fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen)CSZ.dirty=false;const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
+    const gen=CSZ.gen=(CSZ.gen||0)+1;KSEC.set(CSZ.vid,{...d,id:CSZ.vid});   /* también en memoria: al cambiar de nivel o de frente se lee de aquí sin esperar a la base */fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen)CSZ.dirty=false;const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
   const el=document.getElementById('csszsv');if(el)el.textContent='Guardando…';if(now)go();else CSZ.svT=setTimeout(go,600)}
 function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
 function csSzUndo(){const h=CSZ.hist.pop();if(!h||!CSZ.v)return false;Object.assign(CSZ.v,JSON.parse(h));CSZ.sel=null;CSZ.dirty=true;csSzSave();csSzDraw();return true}
@@ -168,7 +173,7 @@ function csSzRender(main){if(typeof ensureMcat==='function')ensureMcat();csKsecE
     main.innerHTML=`<div class="cssz" id="cssz" data-v="${view}">${csSzNav()}<div class="csszh" id="csszh"></div><div class="csszb${CSZ.side?'':' noside'}" id="csszb"><div class="csfmap"><div class="cssmap" id="csszmap"></div><div class="csfhint" id="csszhint" hidden></div><div class="csszsc" id="csszsc"></div></div><div class="csgrip" id="csszgrip" role="separator" aria-orientation="vertical" aria-label="Ancho del panel de datos" tabindex="0" title="Arrastra para cambiar el ancho del panel (doble clic: ancho normal)"></div><aside class="csfside" id="csszside"></aside></div><div class="csszf" id="csszf"></div></div>`;
     root=$('#cssz',main);root.addEventListener('click',csSzClick);root.addEventListener('change',csSzChange);csGripWire(root);}
   csSzDraw()}
-function csSzDraw(){const root=document.getElementById('cssz');if(!root)return;csGripApply(root);if(root.dataset.v==='pl'&&typeof csaDraw==='function')csaDraw();else if(root.dataset.v==='fr')csFrDraw();else if(root.dataset.v==='niv'&&typeof csNivDraw==='function')csNivDraw();else csSecDraw()}
+function csSzDraw(){const root=document.getElementById('cssz');if(!root)return;csGripApply(root);if(root.dataset.v!=='pl')CSZ.lv='';if(root.dataset.v==='pl'&&typeof csaDraw==='function')csaDraw();else if(root.dataset.v==='fr')csFrDraw();else if(root.dataset.v==='niv'&&typeof csNivDraw==='function')csNivDraw();else csSecDraw()}
 /* panel de datos de la derecha: ancho con el tirador (se recuerda en este equipo) */
 const CS_SIDEW_K='lps.cssidew';
 function csGripApply(root){let w=0;try{w=+localStorage.getItem(CS_SIDEW_K)||0}catch(e){}const b=root.querySelector('#csszb');if(b){if(w>=280)b.style.setProperty('--csside',w+'px');else b.style.removeProperty('--csside')}}
@@ -297,7 +302,7 @@ async function csSzCompare(){const f=csSzFr();const L=csSzAlts(f,CSZ.fg);if(L.le
     ${R[0].E.I.map((x,k)=>`<tr><td>${x.id} ${esc(x.t)}</td>${R.map(r=>`<td>${dot(r.E.I[k].s)} ${esc(r.E.I[k].v)}</td>`).join('')}</tr>`).join('')}
     <tr><td>Recomendación</td>${R.map(r=>`<td>${r.E.nmin?r.E.nmin+' sectores':'—'}</td>`).join('')}</tr></tbody></table></div>`;
   await uiAsk({title:`Alternativas de ${f.name}`,html,ok:'Cerrar',cancel:false})}
-async function csSzApply(){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;const E=csSzEval(v,f);if(!E.n)return;const LV=csFrLv(f);if(!LV.length){toast('El frente no tiene niveles: revísalo en Frentes.');return}
+async function csSzApply(only){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;const E=csSzEval(v,f);if(!E.n)return;const LV=only?csFrLv(f).filter(p=>p.id===only):csFrLv(f);   /* only: Sectorizar aplica solo al nivel que se está viendo */if(!LV.length){toast('El frente no tiene niveles: revísalo en Frentes.');return}
   const bad=E.I.filter(x=>x.s==='bad');
   const ok=await uiAsk({title:`Aplicar «${v.n}» a ${LV.length} nivel(es) de ${f.name}`,tone:bad.length?'warn':'info',
     text:`De ${LV[0].name} a ${LV[LV.length-1].name}: ${E.n} sector(es) de ${CSG[v.grp].toLowerCase()} (${E.sec.map(s=>s.n).join(', ')}).${bad.length?`\nOjo: en rojo ${bad.map(x=>x.t.toLowerCase()).join(', ')}.`:''}`,
@@ -306,7 +311,7 @@ async function csSzApply(){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;co
   /* niveles ajustados a mano en Niveles (casco-niv.js): reemplazarlos o saltarlos */
   const hand=LV.filter(p=>{const s=[...S.sec.values()].find(x=>x.pisoId===p.id&&x.grp===v.grp&&ctFrOfSec(x)===f.id);return s&&s.hand});
   let skip=[];if(hand.length){const rep=await uiAsk({title:`${hand.length} nivel(es) ajustados a mano`,text:`${hand.map(p=>p.name).join(', ')} tiene${hand.length>1?'n':''} sectores ajustados a mano en Niveles.`,list:['Reemplazarlos: quedan como la alternativa (se pierden los ajustes de esos niveles).','Saltarlos: se aplica a los demás niveles y esos quedan como están.'],ok:'Reemplazarlos',cancel:'Saltarlos',tone:'warn'});if(!rep)skip=hand.map(p=>p.id)}
-  const C=csFrC(f,v.grp);const met={};for(const c of E.cats)met[c.id]=E.met[c.id];const geo={};E.sec.forEach((s,i)=>{geo[i]=csgFlat(s.P)});
+  const C=csSzC(v,f);const met={};for(const c of E.cats)met[c.id]=E.met[c.id];const geo={};E.sec.forEach((s,i)=>{geo[i]=csgFlat(s.P)});
   if(CSZ.dirty)csSzSave(true);
   await csSecApply({id:CSZ.vid,n:v.n,grp:v.grp,from:LV[0].id,to:LV[LV.length-1].id,k:E.n,names:E.sec.map(s=>s.n),met,geo,vista:C.vista,fr:f.id,frc:f.code||'',frn:f.name,skip});
   /* vigente: esta alternativa (las otras del frente y grupo dejan de serlo) */
@@ -368,5 +373,5 @@ document.addEventListener('keydown',e=>{if(U.tab!=='planos'||!CS()||!document.ge
   if(e.key==='Enter'&&CSZ.tmp.length>=3){e.preventDefault();const host=document.getElementById('csszmap');if(host&&host._o&&host._o.onPolyClose)host._o.onPolyClose();return}
   if(typing||fr)return;
   if((e.key==='Delete'||e.key==='Backspace')&&CSZ.sel){e.preventDefault();csSzDel();return}
-  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&CSZ.hist.length&&['sec','pl'].includes(document.getElementById('cssz').dataset.v)){e.preventDefault();e.stopPropagation();csSzUndo()}},true);
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&['sec','pl'].includes(document.getElementById('cssz').dataset.v)){const pl=document.getElementById('cssz').dataset.v==='pl'&&typeof csaUndo==='function';if(!pl&&!CSZ.hist.length)return;e.preventDefault();e.stopPropagation();if(pl)csaUndo();else csSzUndo()}},true);
 

@@ -150,7 +150,29 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await page.evaluate(() => { const host = document.getElementById('csszmap'); const C = csFrC(csSzFr(), 'E'); const P = C.pts.slice(); const mx = Math.max(...P.filter((_, i) => i % 2 === 0)); host._o.onEdit(P.map((v, i) => i % 2 === 0 && v === mx ? v - 20 : v)); });
   const h2 = await page.evaluate(() => ({ pts: csFrC(csSzFr(), 'E').pts, n: csSzEval(CSZ.v, csSzFr()).n }));
   expect(Math.max(...h2.pts.filter((_, i) => i % 2 === 0))).toBe(Math.max(...h.pts.filter((_, i) => i % 2 === 0)) - 20); expect(h2.n).toBeGreaterThanOrEqual(2);
+  /* Ctrl+Z devuelve el contorno (y la propuesta que se rehízo con él) */
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.join())).toBe(h.pts.join());
+  /* arrastrar de verdad la barra de una cara: se traslada sin torcer la forma (los bordes rectos siguen rectos) */
+  const orto = () => page.evaluate(() => { const P = csFrC(csSzFr(), 'E').pts; let n = 0; for (let i = 0; i < P.length; i += 2) { const j = (i + 2) % P.length; if (Math.abs(P[i] - P[j]) < 0.2 || Math.abs(P[i + 1] - P[j + 1]) < 0.2) n++; } return n + '/' + P.length / 2; });
+  const o0 = await orto(); const hb = await page.locator('#csszmap .pvh').first().boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 + 43, hb.y + hb.height / 2 + 43, { steps: 5 }); await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => csFrC(csSzFr(), 'E').pts.join())).not.toBe(h.pts.join());
+  expect(await orto()).toBe(o0);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.join())).toBe(h.pts.join());
+  await expect(page.locator('[data-csa="snap"]')).toBeChecked();
   await page.keyboard.press('Escape');
+  /* sectores por nivel: en otro nivel del frente no hay nada hasta copiarlo; la copia es propia de ese nivel */
+  const lv = await page.evaluate(async () => { const f = csSzFr(); const src = csaCtx().ref; const dst = (csFrLv(f).find(p => p.id !== src && csLamOf(p.id, 'E')) || {}).id; const nj = CSZ.v.jun.length; const srcPts = csFrCL(f, src).pts.join();
+    U.piso = dst; render(); await new Promise(r => setTimeout(r, 50)); const X = csaCtx(); const before = { ref: X.ref, c: !!X.C, v: !!csSzCur(csSzFr()) };
+    await csaCopy(src); const f2 = csSzFr(); const a = { c: !!csFrCL(f2, dst), lv: CSZ.v && CSZ.v.lv, nj: CSZ.v ? CSZ.v.jun.length : -1 };
+    csSzEdit(x => { x.jun = x.jun.slice(0, 1); }); if (CSZ.dirty) csSzSave(true);
+    U.piso = src; render(); await new Promise(r => setTimeout(r, 50)); csaCtx(); const v = csSzCur(csSzFr());
+    return { dst, src, before, a, nj, back: { lv: v.lv || '', nj: v.jun.length, same: csFrCL(csSzFr(), src).pts.join() === srcPts } }; });
+  expect(lv.before).toEqual({ ref: lv.dst, c: false, v: false });
+  expect(lv.a).toEqual({ c: true, lv: lv.dst, nj: lv.nj });
+  expect(lv.back).toEqual({ lv: '', nj: lv.nj, same: true });
   /* frente nuevo con un rectángulo */
   await page.locator('[data-csa="neu"]').click();
   await page.evaluate(() => document.getElementById('csszmap')._o.onDrawn([10, 10, 60, 10, 60, 40, 10, 40]));
