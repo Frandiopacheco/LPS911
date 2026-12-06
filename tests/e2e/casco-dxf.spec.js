@@ -162,6 +162,14 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.join())).toBe(h.pts.join());
   await expect(page.locator('[data-csa="snap"]')).toBeChecked();
+  /* pegado: al soltar la cara cerca de la esquina de una columna o viga, queda exactamente en su coordenada */
+  const sn = await page.evaluate(() => { const host = document.getElementById('csszmap'); const SP = host._o.snapPts; const hl = host._hL[0]; const r = host.querySelector('.pvh').getBoundingClientRect(); const ver = /fv/.test(hl.cls); const z = host._v.z;
+    const cur = ver ? hl.x : hl.y; const c = [...new Set(SP.map(p => Math.round((ver ? p.x : p.y) * 10) / 10))].filter(v => Math.abs(v - cur) > 20 / z && Math.abs(v - cur) < 700 / z).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur))[0];
+    return { n: SP.length, ver, x: r.x + r.width / 2, y: r.y + r.height / 2, d: (c - cur) * z, c }; });
+  expect(sn.n).toBeGreaterThan(4); expect(sn.c).toBeDefined();
+  await page.mouse.move(sn.x, sn.y); await page.mouse.down(); await page.mouse.move(sn.x + (sn.ver ? sn.d + 5 : 0), sn.y + (sn.ver ? 0 : sn.d + 5), { steps: 5 }); await page.mouse.up();
+  await expect.poll(() => page.evaluate(ver => { const host = document.getElementById('csszmap'); const S = new Set(host._o.snapPts.map(p => Math.round((ver ? p.x : p.y) * 10) / 10)); const hl = host._hL[0]; const v = Math.round((ver ? hl.x : hl.y) * 10) / 10; return v !== 0 && S.has(v); }, sn.ver)).toBe(true);
+  await page.keyboard.press('Control+z');
   await page.keyboard.press('Escape');
   /* sectores por nivel: en otro nivel del frente no hay nada hasta copiarlo; la copia es propia de ese nivel */
   const lv = await page.evaluate(async () => { const f = csSzFr(); const src = csaCtx().ref; const dst = (csFrLv(f).find(p => p.id !== src && csLamOf(p.id, 'E')) || {}).id; const nj = CSZ.v.jun.length; const srcPts = csFrCL(f, src).pts.join();
@@ -174,9 +182,16 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(lv.a).toEqual({ c: true, lv: lv.dst, nj: lv.nj });
   expect(lv.back).toEqual({ lv: '', nj: lv.nj, same: true });
   /* frente nuevo con un rectángulo */
-  await page.locator('[data-csa="neu"]').click();
+  await page.locator('[data-csa="neu"]').click(); await page.locator('#pop [data-do="r"]').click();
+  await expect(page.locator('#csszmap')).toHaveClass(/csadraw/);
   await page.evaluate(() => document.getElementById('csszmap')._o.onDrawn([10, 10, 60, 10, 60, 40, 10, 40]));
   await expect.poll(() => page.evaluate(() => csFrs().length)).toBe(2);
   expect(await page.evaluate(() => { const f = csSzFr(); return f.code + '|' + csFrC(f, 'E').pts.length; })).toBe('B|8');
+  /* redibujar el contorno punto a punto (para dejar fuera una esquina) y deshacer */
+  await page.locator('[data-csa="redo"]').click();
+  await page.evaluate(() => { const o = () => document.getElementById('csszmap')._o; for (const p of [[10, 10], [60, 10], [60, 25], [40, 25], [40, 40], [10, 40]]) o().onPoly({ x: p[0], y: p[1] }); o().onPolyClose(); });
+  expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.length)).toBe(12);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.length)).toBe(8);
   expect(errors).toEqual([]);
 });
