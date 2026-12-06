@@ -150,6 +150,19 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).toBe('Torre 1');
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).not.toBe('Torre 1');
+  /* mover una junta arrastrando su barra: una sola manija, queda donde se suelta (sin «Acomodar») y el balance de la alternativa está a la vista */
+  await expect(page.locator('#csabal')).toContainText('techo');
+  await page.locator('[data-csaj="0"] td').nth(1).click();
+  await expect(page.locator('#csszmap .pvh')).toHaveCount(1);
+  await page.locator('[data-csa="snap"]').uncheck();
+  const j0 = await page.evaluate(() => CSZ.v.jun[0].join()); const jb = await page.locator('#csszmap .pvh').boundingBox();
+  const jv = await page.evaluate(() => csaVert(CSZ.v.jun[0]));
+  await page.mouse.move(jb.x + jb.width / 2, jb.y + jb.height / 2); await page.mouse.down(); await page.mouse.move(jb.x + jb.width / 2 + (jv ? 30 : 0), jb.y + jb.height / 2 + (jv ? 0 : 30), { steps: 5 }); await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => CSZ.v.jun[0].join())).not.toBe(j0);
+  expect(await page.evaluate(() => { const j = CSZ.v.jun[0]; return csaVert(j) ? j[0] === j[2] : j[1] === j[3]; })).toBe(true);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => CSZ.v.jun[0].join())).toBe(j0);
+  await page.evaluate(() => { CSA.snap = true; CSZ.sel = null; csaDraw(); });
   /* ajustar el frente: solo las caras (sin esquinas); al mover una, se guarda el contorno y se vuelve a proponer */
   await page.locator('[data-csa="adj"]').click();
   const h = await page.evaluate(() => { const host = document.getElementById('csszmap'); return { n: host._hL.length, faces: host._hL.every(x => x.face), pts: csFrC(csSzFr(), 'E').pts.slice() }; });

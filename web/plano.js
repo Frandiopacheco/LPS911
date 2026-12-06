@@ -1313,6 +1313,7 @@ function hDisp(H,M){if(M===I||!M)return H;const r=Math.atan2(M.b,M.a)*180/Math.P
 function geoFaces(P){const n=P.length;if(n<3)return[];const col=i=>{const a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];const L=Math.hypot(c.x-a.x,c.y-a.y)||1;return Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))/L<Math.max(.6,L*.004)};
   let s0=0;while(s0<n&&col(s0))s0++;if(s0===n)return[];const F=[];let cur=[s0];for(let k=1;k<=n;k++){const i=(s0+k)%n;cur.push(i);if(!col(i)||k===n){F.push(cur);cur=[i]}}return F}
 function ambHandles(P,noMid,faces){const H=faces?[]:P.map(p=>({x:p.x,y:p.y}));if(noMid)return H;   /* faces: solo las caras (o.edit.faces), sin esquinas */
+  if(faces&&P.length===2){const a=P[0],b=P[1];const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;const ver=Math.abs(Math.cos(ang*Math.PI/180))<.5;H.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,face:[0,1],rot:Math.round(ang),cls:'mid face '+(ver?'fv':'fh'),tip:'Arrastra para mover la junta'});return H}   /* una línea (junta de Casco › Sectorizar): una sola barra que la traslada */
   geoFaces(P).forEach(F=>{const a=P[F[0]],b=P[F[F.length-1]];const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;const ver=Math.abs(Math.cos(ang*Math.PI/180))<.5;
     H.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,face:F,rot:Math.round(ang),cls:'mid face '+(ver?'fv':'fh'),tip:'Arrastra para mover toda la cara · doble clic en un borde agrega una esquina'})});return H}
 const lineX=(p,u,q,v)=>{const den=u.x*v.y-u.y*v.x;if(Math.abs(den)<1e-6)return null;const t=((q.x-p.x)*v.y-(q.y-p.y)*v.x)/den;return{x:p.x+u.x*t,y:p.y+u.y*t}};
