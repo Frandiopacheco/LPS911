@@ -66,9 +66,43 @@ test('digitalizar: pantalla por pasos sobre una planta EST en DXF; confirma dato
   expect(d.dg).toMatchObject({ rev: 1 }); expect(d.dg.by).toBeTruthy(); expect(d.alc.chk.datos).toBeTruthy();
   await expect(box.locator('.pdgst[data-pdg="st:1"]')).toHaveClass(/ok/);
   await box.locator('.pdgst[data-pdg="st:2"]').click();
-  await expect(box.locator('.pdgs')).toContainText('aún no está alistado');
-  /* plano listo (el flujo de Alistar tiene sus pruebas): se abre el paso 3 */
-  await page.evaluate(async () => { await fcol('plb').doc('EST_E03').update({ ok: { rev: 1, t: NOW(), by: me.email, byN: 'Admin', chk: {}, sum: {} } }); });
+  /* paso 2: todo se corrige aquí, sin salir a Alistar (06-12-2026). Tocar un eje lo elige y renombrarlo guarda la corrección */
+  await expect(box.locator('.pdgs [data-pdg="alis"]')).toHaveCount(0);
+  await expect(box.locator('.pdgs .plall .palit').first()).toBeVisible();
+  await page.evaluate(() => { const e = PDG.R.ej[0]; const v = PDG.tv, r = v.cv.getBoundingClientRect(), q = v.toScreen((e.p[0] + e.p[2]) / 2, (e.p[1] + e.p[3]) / 2); pdgTap(r.left + q.x, r.top + q.y); });
+  await expect(box.locator('.palsel')).toContainText('Eje');
+  const ej0 = await page.evaluate(() => PAL.sel.n);
+  page.once('dialog', dl => dl.accept('ZZ'));
+  await box.locator('.palsel [data-pal="sel:ren"]').click();
+  await expect.poll(() => page.evaluate(() => ((PLB.get('EST_E03').fix || {}).L || []).length)).toBe(1);
+  d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
+  expect(d.fix.L[0]).toMatchObject({ k: 'ejRen', n: ej0, a: 'ZZ' });
+  await expect.poll(() => page.evaluate(() => PDG.R.ej.some(e => e.n === 'ZZ'))).toBe(true);
+  /* deshacerla desde «Correcciones» */
+  await box.locator('.palfx summary').click();
+  await box.locator('.palfx [data-pal^="fxdel:"]').click();
+  await expect.poll(() => page.evaluate(() => PLB.get('EST_E03').fix.L.length)).toBe(0);
+  /* «+ Agregar eje» traza con Medir sobre este mismo visor y Esc lo cierra sin salir de la pantalla */
+  await box.locator('.pdgs [data-pal="ejAdd"]').first().click();
+  await expect(box.locator('.plmbar [data-pm="ctnok"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(box.locator('.plmbar')).toHaveCount(0);
+  await expect(page.locator('#pdg')).toBeVisible();
+  expect(await page.evaluate(() => PDG.tv.onTap === pdgTap)).toBe(true);
+  /* el contorno se traza aquí mismo, con Medir sobre el visor de Digitalizar */
+  await box.locator('.pdgs [data-pal="ctn"]').click();
+  await page.evaluate(() => { const v = PDG.tv; PLM.L.area = [[.2, .2], [.8, .2], [.8, .8], [.2, .8]].map(([a, b]) => ({ x: v.W * a, y: v.H * b })); plmBar(); });
+  await box.locator('.plmbar [data-pm="ctnok"]').click();
+  await expect.poll(() => page.evaluate(() => !!PLB.get('EST_E03').ctn)).toBe(true);
+  /* «Revisado» de un punto: la casilla guarda en `alc.chk` (como en Alistar) */
+  await box.locator('.pdgs [data-palc="ejes"]').check();
+  await expect.poll(() => page.evaluate(() => !!((PLB.get('EST_E03').alc || {}).chk || {}).ejes)).toBe(true);
+  /* confirmar lo pendiente y marcar listo, todo desde Digitalizar */
+  await page.evaluate(async () => { const p = PLB.get('EST_E03'); const S = palState(PAL.C.it, palAlc(p).chk); const chk = { ...palAlc(p).chk }; for (const x of S.L) if (x.ef === 'warn') chk[x.id] = { n: '', t: NOW(), by: me.email }; await fcol('plb').doc('EST_E03').update({ alc: { rev: 1, chk } }); });
+  await expect(box.locator('.pdgs [data-pal="ok"]')).toBeEnabled();
+  await box.locator('.pdgs [data-pal="ok"]').click();
+  await expect.poll(() => page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
+  await expect(box.locator('.pdgs')).toContainText('Plano listo');
   await expect(box.locator('.pdgst[data-pdg="st:3"]')).toBeEnabled();
   await box.locator('.pdgst[data-pdg="st:3"]').click();
   await expect(box.locator('.pdggr')).toHaveCount(2);   /* 4 columnas de 0.40 y la de 0.50 (otra sección) */
