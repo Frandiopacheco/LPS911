@@ -582,7 +582,7 @@ async function plJoinOwn(D,rv){const r=(D.revs||[]).find(x=>x.rev===rv&&!x.dxf);
   const cur={rev:rc,base:D.base,W:D.W,H:D.H,Z:D.Z,mm:D.mm||null,crop:D.crop||null,fname:D.fname||'',ts:D.ts||0,byN:D.byN||'',dxf:D.dxf,...(D.ok&&D.ok.rev===rc?{ok:D.ok}:{})};
   const B=db.batch();const hid=plHistPut(B,D,'join');if(hid){cur.h=hid;if(cur.ok)cur.ok=plHistOk(cur.ok,hid)}
   const X=firebase.firestore.FieldValue.delete();const nw={rev:rc+1,base:r.base,W:r.W,H:r.H,Z:r.Z,T:PL_T,mm:r.mm||null,crop:r.crop||null,fname:r.fname||'',ts:NOW(),by:me.email,byN:me.name||me.email,revs:[...(D.revs||[]),cur]};
-  B.update(plCol(D).doc(D.id),plMallaKeep(D,{...nw,dxf:X,cal:X,ok:X,fix:X,alc:X,ctn:X,amb:X,amd:X,tx:X}));await B.commit();
+  B.update(plCol(D).doc(D.id),plMallaKeep(D,{...nw,dxf:X,cal:X,ok:X,fix:X,alc:X,ctn:X,amb:X,amd:X,dg:X,tx:X}));await B.commit();
   await plDxfJoin(D,dsp,{...D,...nw,dxf:null,id:D.id},false,M);return rc+1}
 /** aviso de la biblioteca: un botón por plano con el PDF y el DXF por separado */
 function plJoinCallout(){const J=plJoinPend().filter(x=>plEdOf(x.D));if(!J.length)return'';

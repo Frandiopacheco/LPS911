@@ -11,7 +11,7 @@
                                  Es una vista derivada: `dxfRoles` y `R.col` no cambian (Alistar y Casco siguen igual);
        dxfLuzLibre(ej, A, mpp)   vanos entre caras de apoyos consecutivos sobre cada eje, con su luz libre: de ahí sale el tercio
                                  central que Sectorización de Casco muestra como sugerencia (casco-niv.js `csThirdsLL`).
-   - Se guarda en `plb.dg {rev, cod, tit, disc, esc, fecha, arch, titp, nfp, losa, by, byN, t, apo?:{by, byN, t, n}}`: la confirmación
+   - Se guarda en `plb.dg {rev, cod, tit, disc, esc, fecha, arch, titp, nfp, losa, sc, by, byN, t, apo?:{by, byN, t, n, v, fx}}`: la confirmación
      del paso 1 (con lo leído ese día) y la del paso 3. Sin coordenadas; vale solo para su revisión; pasa al historial (`PLH_K`).
      Confirmar el paso 1 marca también el «Datos del plano» de Alistar (`alc.chk.datos`) si el plano aún no está listo.
    - Digitalizan los mismos que alistan (`plAlEd`: administrador y Oficina Técnica); los demás solo miran. No en el celular. */
@@ -79,29 +79,36 @@ const PDG_STEPS=[[1,'Datos generales'],[2,'Ejes y escala'],[3,'Apoyos'],[4,'Viga
 const pdgP=()=>PDG.on?PLB.get(PDG.id):null;
 const pdgDg=p=>p&&p.dg&&p.dg.rev===(p.rev||1)?p.dg:null;
 /** ¿se ofrece Digitalizar en este plano? (planta de estructuras en DXF, revisión vigente, no en el celular) */
+/** firma de las correcciones de Alistar: si cambia después de «Apoyos revisados», la revisión ya no vale */
+const pdgFxSig=p=>palFix(p).L.map(f=>f.id).join(',');
+const pdgApoOld=(p,dg)=>!!(dg&&dg.apo&&(dg.apo.fx||'')!==pdgFxSig(p));
 const pdgCan=(p,sp)=>!!p&&!!sp&&!!sp.dxf&&!!sp.cur&&!p.eto&&p.disc==='EST'&&!plPhone();
-function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof PLV!=='undefined'&&PLV&&PLV.id===id&&PLV.tv?PLV.tv.getView():null;const list=typeof PLV!=='undefined'&&PLV?PLV.list:null;
+function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof PLV!=='undefined'&&PLV&&PLV.id===id&&PLV.tv?PLV.tv.getView():null;const list=typeof PLV!=='undefined'&&PLV?PLV.list:null;const opt=typeof PLV!=='undefined'&&PLV?{dock:PLV.canDock,tab:PLV.tab,hq:PLV.hq,piso:PLV.piso0}:null;
   if(typeof PLV!=='undefined'&&PLV)plClose(true);pdgClose(true);
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
-  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,G:null,R:null,A:null,LL:null,D:null,sel:-1,grp:'',back:{id,list,view},sig:'',key:''});
+  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,G:null,R:null,A:null,LL:null,D:null,sel:-1,grp:'',back:{id,list,view,opt},base:p.base,sig:'',key:''});
   PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;
-  box.addEventListener('click',pdgClick);box.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();pdgClose()}});
+  box.addEventListener('click',pdgClick);box.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}pdgClose()}});
   box.focus();pdgRender()}
 /** salir: vuelve al visor en el mismo plano y encuadre (quiet: sin reabrirlo) */
 function pdgClose(quiet){if(!PDG.on)return;const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,G:null,R:null,A:null,LL:null,D:null,back:null});
-  if(!quiet&&b&&PLB.has(b.id)){plOpen(b.id,b.list||undefined);if(PLV&&PLV.tv&&v)PLV.tv.setView(v)}}
+  if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
 /** al llegar cambios de la base: solo el panel, sin tocar el visor */
-function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return}if(palSig(p)+'|'+palCtx(p).key!==PDG.sig)pdgRender()}
+function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return}
+  /* el plano dejó de servir (archivado, revisión sin DXF…) o cambió de base (otra revisión, «Unir…»): no se dibuja la geometría nueva sobre los mosaicos viejos */
+  if(p.arch||!pdgCan(p,plSpecOf(p))){pdgClose();toast('El plano cambió: se cerró Digitalizar.');return}
+  if(p.base!==PDG.base){const id=PDG.id,b=PDG.back;pdgClose(true);pdgOpen(id);if(PDG.on)PDG.back=b;return}
+  if(palSig(p)+'|'+palCtx(p).key!==PDG.sig)pdgRender()}
 /** geometría, roles (con las correcciones de Alistar), apoyos y luces: se rehacen solo si cambió lo que los afecta */
 function pdgCalc(p,G){const fx=palFix(p);const key=[plGeoKey(plSpecOf(p)),JSON.stringify(p.dxf.lay||{}),p.dxf.mpp,fx.L.map(f=>f.id).join(',')].join('|');if(PDG.key===key&&PDG.G===G)return;
   PDG.key=key;PDG.G=G;PDG.R=dxfRolesFix(G,p.dxf.lay||{},p.dxf.mpp,fx);PDG.A=dxfApoyos(PDG.R,p.dxf.mpp);PDG.LL=dxfLuzLibre(PDG.R.ej,PDG.A,p.dxf.mpp);PDG.D=dxfDatos(G);PDG.K=pdgGk(PDG.A);PDG.sel=-1;PDG.grp=''}
 async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSpecOf(p);const ed=plAlEd(p),ok=plUsable(p),dg=pdgDg(p);
   const hd=(extra)=>shx(box.querySelector('.pdgh'),`<button type="button" class="ib" data-pdg="x" title="Volver al visor del plano">‹ Plano</button><div class="pdgtt"><b class="mono">${esc(p.cod)}</b> <span>${esc(p.tit||'')}</span><small>Estructuras · Rev. ${p.rev||1} · Digitalizar la planta</small></div><span class="pdgsp"></span>${extra||''}<button type="button" class="ib" data-pdg="x" aria-label="Cerrar">✕</button>`);
-  let e=GEO.get(plGeoKey(sp));if(!e||!e.g){hd('');shx(box.querySelector('.pdgs'),'<p class="mu">Cargando la geometría del DXF…</p>');try{await plGeoGet(sp)}catch(err){shx(box.querySelector('.pdgs'),`<p class="note">No se pudo leer la geometría: ${esc(err.message||err)}</p>`);return}if(!PDG.on||PDG.id!==p.id)return;e=GEO.get(plGeoKey(sp));if(!e||!e.g)return}
+  let e=GEO.get(plGeoKey(sp));if(!e||!e.g){hd('');shx(box.querySelector('.pdgs'),'<p class="mu">Cargando la geometría del DXF…</p>');try{await plGeoGet(sp)}catch(err){shx(box.querySelector('.pdgs'),`<p class="note">No se pudo leer la geometría: ${esc(err.message||err)}</p>`);return}if(!PDG.on||PDG.box!==box||PDG.id!==p.id)return;e=GEO.get(plGeoKey(sp));if(!e||!e.g)return}
   pdgCalc(p,e.g);const A=PDG.A,n=k=>A.filter(a=>a.cls===k).length;const lock=!ok;if(PDG.step>=3&&lock)PDG.step=2;if(PDG.step>3)PDG.step=3;
   const C=palCheck(p,e.g);const S=palState(C.it,palAlc(p).chk);const st2=S.L.filter(x=>['escala','ejes','malla'].includes(x.id));const ok2=ok||st2.every(x=>x.ef==='ok'||x.ef==='conf');
-  const done={1:!!dg,2:ok,3:!!(dg&&dg.apo)};
+  const done={1:!!dg,2:ok,3:!!(dg&&dg.apo&&!pdgApoOld(p,dg))};
   const sub={1:dg?`${esc(dg.cod||p.cod)} · ${esc(plLvName(plLvOf(p))||'sin nivel')}`:'por confirmar',2:ok?`${PDG.R.ej.length} ejes · plano listo`:'falta alistar el plano',3:lock?'primero alista el plano':`${n('col')} columnas · ${n('pla')} placas${n('mur')?` · ${n('mur')} muros`:''}`,4:'próximamente',5:'próximamente',6:'próximamente'};
   shx(box.querySelector('.pdgr'),`<h4>Digitalizar la planta</h4>${PDG_STEPS.map(([i,t])=>{const off=i>3||(i===3&&lock);return`<button type="button" class="pdgst${PDG.step===i?' on':''}${done[i]?' ok':''}${off?' off':''}" data-pdg="st:${i}"${off?' disabled':''}${PDG.step===i?' aria-current="step"':''}><span class="pdgn" aria-hidden="true">${done[i]?'✓':i}</span><span><b>${t}</b><small>${sub[i]}</small></span></button>`}).join('')}
     <p class="note pdgnote">Vigas, losas y metrado llegan en las etapas siguientes.</p>`);
@@ -130,9 +137,9 @@ function pdgGk(A){const c=new Map();for(const a of A)if(a.cls==='col')c.set(pdgS
 function pdgGroups(A,K){const G=new Map();A.forEach((a,i)=>{const k=K[i];let g=G.get(k);if(!g)G.set(k,g={k,cls:a.cls,sec:k.split('|')[1],n:0,sin:0,ss:new Set()});g.n++;g.ss.add(pdgSec(a));if(a.cls==='col'&&!a.eje)g.sin++});
   const ord={col:0,pla:1,mur:2};return[...G.values()].sort((a,b)=>ord[a.cls]-ord[b.cls]||(a.sec==='otras')-(b.sec==='otras')||b.n-a.n)}
 function pdgS3(p,ed,dg){const A=PDG.A,LL=PDG.LL;const Gs=pdgGroups(A,PDG.K);const cnt=k=>A.filter(a=>a.cls===k).length;const s=PDG.sel>=0?A[PDG.sel]:null;const sin=A.filter(a=>a.cls==='col'&&!a.eje).length;
-  const luz=LL.map(v=>v.L).sort((a,b)=>a-b);const ap=dg&&dg.apo;
+  const luz=LL.map(v=>v.L).sort((a,b)=>a-b);const ap=dg&&dg.apo;const old=pdgApoOld(p,dg);
   const card=s?`<div class="pdgcard"><h5>${PDG_CLS[s.cls][1][0].toUpperCase()+PDG_CLS[s.cls][1].slice(1)}${s.eje?' '+esc(s.eje):''}</h5><dl><dt>Sección</dt><dd>${s.cls==='mur'?'muro de '+pal2(s.h)+' m de largo':esc(pdgSec(s))+' m'}</dd><dt>Área</dt><dd>${pal2(s.a)} m²</dd><dt>Cruce de ejes</dt><dd>${s.eje?esc(s.eje):'fuera de un cruce'}</dd><dt>Clase</dt><dd>${PDG_CLS[s.cls][1]} <span class="mu">(${s.cls==='mur'?'pasa de '+DXF_MURO+' m o forma un anillo':s.cls==='pla'?'lado mayor ≥ '+pal2(DXF_PLACA)+' m o ≥ '+DXF_PLACA_K+' veces el menor':'por su tamaño'})</span></dd></dl></div>`:'<p class="mu pdghint">Toca un apoyo en el plano para ver sus datos, o un grupo para resaltarlo.</p>';
-  return`<h4>3 · Apoyos</h4><div class="pdgst1 ${ap?'ok':'info'}">${ap?`<b>✓ Revisado</b> · ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:`<b>${A.length} apoyos reconocidos</b>: ${cnt('col')} columnas, ${cnt('pla')} placas${cnt('mur')?` y ${cnt('mur')} muros`:''}.`}</div>
+  return`<h4>3 · Apoyos</h4><div class="pdgst1 ${old?'warn':ap?'ok':'info'}">${old?`<b>Los apoyos cambiaron desde la revisión</b> (se corrigieron en Alistar). Revísalos de nuevo. Antes: ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:ap?`<b>✓ Revisado</b> · ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:`<b>${A.length} apoyos reconocidos</b>: ${cnt('col')} columnas, ${cnt('pla')} placas${cnt('mur')?` y ${cnt('mur')} muros`:''}.`}</div>
    ${card}
    <div class="pdgg" role="list">${Gs.map(g=>`<button type="button" role="listitem" class="pdggr ${g.cls}${PDG.grp===g.k?' on':''}" data-pdg="grp:${esc(g.k)}" aria-pressed="${PDG.grp===g.k}"><span class="pdgcn">${g.n}</span><span><b>${PDG_CLS[g.cls][0]}${g.sec==='otras'?' de otras secciones':g.sec?' de '+esc(g.sec):''}</b>${g.cls==='pla'||g.sec==='otras'?`<small class="mu">${esc([...g.ss].filter(Boolean).slice(0,6).join(' · '))}${g.ss.size>6?' …':''}</small>`:''}${g.sin?`<small>${g.sin} fuera de un cruce de ejes</small>`:''}</span></button>`).join('')}</div>
    <h4>Luces libres</h4><p class="pdgp">${LL.length?`<b>${LL.length} vanos</b> entre caras de apoyos sobre los ejes${luz.length?` (de ${pal2(luz[0])} a ${pal2(luz[luz.length-1])} m)`:''}. La franja verde es el <b>tercio central</b> de cada uno: Sectorización de Casco la muestra como sugerencia para ubicar las juntas.`:'No se encontraron vanos entre apoyos sobre los ejes.'}</p>
@@ -152,14 +159,14 @@ async function pdgClick(e){const b=e.target.closest('[data-pdg]');if(!b||b.disab
     if(!plUsable(p)){const A=palAlc(p);o.alc={rev:p.rev||1,chk:{...A.chk,datos:{n:(A.chk.datos&&A.chk.datos.n)||'',t:who.t,by:who.by}}}}
     await palSet(p,o,'Datos generales confirmados.');return}
   if(k==='ok3'){const dg=pdgDg(p);if(!dg){toast('Primero confirma los datos generales (paso 1).');return}const A=PDG.A;const n={};for(const a of A)n[a.cls]=(n[a.cls]||0)+1;
-    await palSet(p,{'dg.apo':{by:me.email,byN:me.name||me.email,t:NOW(),n,v:PDG.LL.length}},'Apoyos revisados.');return}}
+    await palSet(p,{'dg.apo':{by:me.email,byN:me.name||me.email,t:NOW(),n,v:PDG.LL.length,fx:pdgFxSig(p)}},'Apoyos revisados.');return}}
 /** toque en el plano (paso 3): elige el apoyo más chico que contiene el punto, o el más cercano a 12 px */
 function pdgTap(cx,cy){if(!PDG.on||PDG.step!==3||!PDG.A)return;const v=PDG.tv;const w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const tol=12/(Math.hypot(a1.x-a0.x,a1.y-a0.y)||1);let best=-1,ba=Infinity;
   PDG.A.forEach((a,i)=>{if(a.cls==='mur')return;if(w.x<a.bb[0]-tol||w.x>a.bb[2]+tol||w.y<a.bb[1]-tol||w.y>a.bb[3]+tol)return;const ar=(a.bb[2]-a.bb[0])*(a.bb[3]-a.bb[1]);if(ar<ba){ba=ar;best=i}});
   if(best<0){let bd=tol;PDG.A.forEach((a,i)=>{if(a.cls!=='mur')return;const P=a.p,n=P.length/2;for(let j=0;j<n;j++){const q=(j+1)%n;const x1=P[2*j],y1=P[2*j+1],dx=P[2*q]-x1,dy=P[2*q+1]-y1,l2=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((w.x-x1)*dx+(w.y-y1)*dy)/l2));const d=Math.hypot(w.x-x1-t*dx,w.y-y1-t*dy);if(d<bd){bd=d;best=i}}})}
   PDG.sel=best;PDG.grp='';pdgRender()}
 /** dibujo encima del plano: solo lo del paso */
-function pdgDraw(g,V){const p=pdgP();if(!p||!PDG.R)return;const s=V.toScreen.bind(V);const lt=(P,cl)=>{g.beginPath();for(let i=0;i+1<P.length;i+=2){const q=s(P[i],P[i+1]);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}if(cl)g.closePath()};
+function pdgDraw(g,V){const p=pdgP();if(!p||!p.dxf||!PDG.R)return;const s=V.toScreen.bind(V);const lt=(P,cl)=>{g.beginPath();for(let i=0;i+1<P.length;i+=2){const q=s(P[i],P[i+1]);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}if(cl)g.closePath()};
   const a0=s(0,0),a1=s(1,0);const z=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;const mpp=p.dxf.mpp;
   if(PDG.step>=2){g.setLineDash([14,4,3,4]);g.lineWidth=1.4;g.strokeStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.45)';g.font='600 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
     for(const e of PDG.R.ej){lt(e.p,false);g.stroke();const q=s(e.p[0],e.p[1]);g.setLineDash([]);g.fillStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.7)';g.beginPath();g.arc(q.x,q.y,10,0,2*Math.PI);g.fill();g.fillStyle='#fff';g.fillText(e.n,q.x,q.y);g.setLineDash([14,4,3,4])}g.setLineDash([])}

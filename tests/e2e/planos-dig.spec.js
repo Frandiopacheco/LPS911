@@ -83,11 +83,12 @@ test('digitalizar: pantalla por pasos sobre una planta EST en DXF; confirma dato
   await expect.poll(() => page.evaluate(() => !!(PLB.get('EST_E03').dg || {}).apo)).toBe(true);
   d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
   expect(d.dg.apo.n).toEqual({ col: 5 }); expect(d.dg.apo.v).toBe(4); expect(d.ok).toBeTruthy(); expect(d.dg.cod !== undefined).toBe(true);
-  /* salir vuelve al visor del mismo plano */
+  /* salir vuelve al visor del mismo plano y en el mismo encuadre */
+  const v0 = await page.evaluate(() => { const v = PDG.tv.getView(); PDG.tv.setView({ ...v, k: v.k * 2 }); return PDG.tv.getView(); });
   await box.locator('.pdgh [data-pdg="x"]').first().click();
   await expect(page.locator('#pdg')).toHaveCount(0);
   await expect(page.locator('#plv')).toBeVisible();
   expect(await page.evaluate(() => PLV.id)).toBe('EST_E03');
-  /* un editor (no alista) ve la pantalla pero no confirma */
+  await expect.poll(() => page.evaluate(() => PLV.tv.getView().k)).toBeCloseTo(v0.k, 2);
   expect(errors).toEqual([]);
 });
