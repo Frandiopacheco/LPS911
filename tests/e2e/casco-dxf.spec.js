@@ -187,6 +187,9 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await expect(page.locator('#csabal')).toContainText('techo');
   await page.locator('[data-csaj="0"] td').nth(1).click();
   await expect(page.locator('#csszmap .pvh')).toHaveCount(1);
+  /* con la junta elegida: guías verdes del tercio central de las vigas que cruza y puntos donde se pega (1/3, 1/2 y 2/3 de cada luz) */
+  const tg = await page.evaluate(() => { const o = document.getElementById('csszmap')._o; return { g: (o.guides || []).length, s: (o.snapPts || []).length }; });
+  expect(tg.g).toBeGreaterThan(0); expect(tg.s).toBe(tg.g * 3);
   await page.locator('[data-csa="snap"]').uncheck();
   const j0 = await page.evaluate(() => CSZ.v.jun[0].join()); const jb = await page.locator('#csszmap .pvh').boundingBox();
   const jv = await page.evaluate(() => csaVert(CSZ.v.jun[0]));
