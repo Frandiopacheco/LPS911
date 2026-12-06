@@ -286,9 +286,12 @@ const plGeoName=d=>`geo${d&&d.gv?'.'+d.gv:''}.json${d&&d.gz===0?'':'.gz'}`;
 const GEO=new Map();
 const plGeoKey=sp=>sp.base+'/'+plGeoName(sp.dxf);
 function plGeoGet(sp){if(!sp||!sp.dxf)return Promise.resolve(null);const k=plGeoKey(sp);let e=GEO.get(k);if(e)return e.pr;
-  e={g:null};e.pr=(async()=>{const b=await plGet(sp.base+'/'+plGeoName(sp.dxf));const G=JSON.parse(sp.dxf.gz===0?await b.text():await dxfUnGz(b));e.g=G;return G})();e.pr.catch(()=>{});GEO.set(k,e);return e.pr}
+  e={g:null};e.pr=(async()=>{const b=await plGet(sp.base+'/'+plGeoName(sp.dxf));const G=JSON.parse(sp.dxf.gz===0?await b.text():await dxfUnGz(b));e.g=G;return G})();e.pr.catch(x=>{e.err=String((x&&x.message)||x||'error')});GEO.set(k,e);return e.pr}
+/** si la geometría no se pudo bajar: el motivo (y `plGeoRetry` la vuelve a pedir) */
+const plGeoErr=sp=>{const e=sp&&sp.dxf?GEO.get(plGeoKey(sp)):null;return e&&e.err||''};
+function plGeoRetry(sp){if(sp&&sp.dxf){const k=plGeoKey(sp),e=GEO.get(k);if(e&&e.err)GEO.delete(k)}}
 /** ya cargada (o null; si no, la pide y redibuja al llegar) */
-function plGeoNow(sp){if(!sp||!sp.dxf)return null;const e=GEO.get(plGeoKey(sp));if(e&&e.g)return e.g;if(!e)plGeoGet(sp).then(()=>requestRender()).catch(()=>{});return null}
+function plGeoNow(sp){if(!sp||!sp.dxf)return null;const e=GEO.get(plGeoKey(sp));if(e&&e.g)return e.g;if(!e)plGeoGet(sp).then(()=>requestRender()).catch(()=>requestRender());return null}
 /** geometría → entidades planas (para buscar capas y ejes con las mismas funciones) */
 function dxfGeoF(G){const F=[];for(const o of G.L){const l=o.n;for(let i=0;i+3<o.l.length;i+=4)F.push({k:'l',l,p:o.l.slice(i,i+4)});for(const p of o.p)F.push({k:'p',l,c:!!p[0],P:p.slice(1)});
   for(let i=0;i+2<o.c.length;i+=3)F.push({k:'c',l,x:o.c[i],y:o.c[i+1],r:o.c[i+2]});for(const t of o.t)F.push({k:'t',l,t:t[0],x:t[1],y:t[2],h:t[3],r:t[4]})}return F}
