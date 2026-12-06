@@ -100,3 +100,27 @@ test('casco › frentes: con la planta digitalizada el frente toma el contorno d
   await expect(page.locator('#csszside')).toContainText('cubre toda la planta');
   expect(errors).toEqual([]);
 });
+
+test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, propone los sectores y calcula su metrado', async ({ page }) => {
+  const errors = await preparar(page);
+  await page.evaluate(() => { const p = PLB.get('EST_E03'); return fcol('plb').doc('EST_E03').update({ dg: { rev: 1, t: 1, hp: 3, losa: [{ h: 0.2 }] }, ctn: { rev: 1, P: [0, 0, p.W, 0, p.W, p.H, 0, p.H], H: [], a: 1 } }); });
+  await page.evaluate(() => { U.csSzV = ''; render(); });
+  await expect(page.locator('#csszn [data-cszv="pl"]')).toHaveClass(/on/);
+  await page.locator('[data-csa="start"]').click({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => csFrs().length)).toBe(1);
+  await page.locator('[data-csa="n"]').fill('3'); await page.locator('[data-csa="n"]').blur();
+  await expect.poll(() => page.evaluate(() => CSZ.v && (CSZ.v.jun || []).length)).toBe(2);
+  const r = await page.evaluate(() => { const f = csSzFr(); const E = csSzEval(CSZ.v, f); const D = csDig(csSzLam(CSZ.v, f)); const all = csDigMet(D, null);
+    return { n: E.n, hor: E.dig.map(m => m.hor), tot: all.hor, auto: CSZ.v.auto, vert: CSZ.v.jun.every(j => j[0] === j[2]) }; });
+  expect(r.n).toBe(3); expect(r.auto).toMatchObject({ crit: 'n', n: 3 });
+  expect(r.hor[0] + r.hor[1] + r.hor[2]).toBeCloseTo(r.tot, 0);
+  await expect(page.locator('#csszside')).toContainText('Juntas'); await expect(page.locator('#csszside')).toContainText('del plano');
+  /* por vaciado: la capacidad manda el número de sectores */
+  await page.locator('[data-csa="crit:cap"]').click();
+  const cap = Math.max(0.5, Math.round(r.tot / 2 * 10) / 10 + 0.3);
+  await page.locator('[data-csa="vac"]').fill(String(cap)); await page.locator('[data-csa="vac"]').blur();
+  await expect.poll(() => page.evaluate(() => CSZ.v.auto && CSZ.v.auto.crit)).toBe('cap');
+  const c = await page.evaluate(() => { const f = csSzFr(); const E = csSzEval(CSZ.v, f); return { n: E.n, mx: Math.max(...E.dig.map(m => m.hor)), vac: f.vac }; });
+  expect(c.n).toBeGreaterThanOrEqual(2); expect(c.mx).toBeLessThanOrEqual(c.vac * 1.05);
+  expect(errors).toEqual([]);
+});

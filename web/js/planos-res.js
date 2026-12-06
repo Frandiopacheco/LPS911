@@ -82,10 +82,10 @@ function dxfCellsIn(geo,P){const cnt=new Map();if(!geo||!geo.W)return cnt;const{
     if(!P)run(0,W-1);else for(let q=0;q+1<X.length;q+=2){const a=Math.max(0,Math.ceil((X[q]-x0)/c-.5)),b=Math.min(W-1,Math.floor((X[q+1]-x0)/c-.5));if(b>=a)run(a,b)}}
   return cnt}
 function dxfMetIn(M,P){const mpp=M.mpp,hp=M.hp,e0=M.e0;const r2=v=>Math.round(v*100)/100;const inP=(x,y)=>!P||dxfPip(P,x,y);
-  const o={ver:{n:0,conc:0,enc:0,mur:0},vig:{n:0,L:0,conc:0,enc:0,sin:0},los:{n:0,a:0,conc:0,enc:0,sin:0},hue:{esc:0,duc:0,vac:0},rev:0};
+  const o={ver:{n:0,conc:0,enc:0,mur:0},vig:{n:0,L:0,conc:0,enc:0,sin:0,fon:0,cos:0},los:{n:0,a:0,conc:0,enc:0,sin:0},hue:{esc:0,duc:0,vac:0},rev:0};
   for(const a of M.A||[]){const n=a.p.length/2;let x=0,y=0;for(let i=0;i<n;i++){x+=a.p[2*i];y+=a.p[2*i+1]}if(!inP(x/n,y/n))continue;if(a.cls==='mur'){o.ver.mur++;continue}o.ver.n++;const ar=dxfAreaP(a.p)*mpp*mpp;o.ver.conc+=ar*hp;o.ver.enc+=dxfPerim(a.p,mpp)*hp}
   const N=40;for(const t of M.T||[]){if(t.st!=='ok'&&t.st!=='rev')continue;let k=0;if(!P)k=N;else for(let i=0;i<N;i++){const s=(i+.5)/N;if(dxfPip(P,t.a[0]+(t.b[0]-t.a[0])*s,t.a[1]+(t.b[1]-t.a[1])*s))k++}if(!k)continue;
-    if(t.st==='rev'){if(k*2>=N)o.rev++;continue}const L=t.L*k/N;if(k*2>=N)o.vig.n++;o.vig.L+=L;if(!t.sec||!t.sec.h){o.vig.sin+=L;continue}o.vig.conc+=t.sec.b*t.sec.h*L;o.vig.enc+=(t.sec.b+2*Math.max(0,t.sec.h-e0))*L}
+    if(t.st==='rev'){if(k*2>=N)o.rev++;continue}const L=t.L*k/N;if(k*2>=N)o.vig.n++;o.vig.L+=L;if(!t.sec||!t.sec.h){o.vig.sin+=L;continue}o.vig.conc+=t.sec.b*t.sec.h*L;o.vig.enc+=(t.sec.b+2*Math.max(0,t.sec.h-e0))*L;o.vig.fon+=t.sec.b*L;o.vig.cos+=Math.max(0,t.sec.h-e0)*L}
   if(!M.zn)M.zn=dxfCellsIn(M.geo,null);const cin=P?dxfCellsIn(M.geo,P):M.zn;
   for(const z of M.Z||[]){const k=cin.get(z.i)||0,tot=M.zn.get(z.i)||0;const fr=tot?k/tot:(inP(z.x,z.y)?1:0);if(!fr)continue;if(z.st==='rev'){if(fr>=.5)o.rev++;continue}const a=z.a*fr;
     if(z.tp==='los'){if(fr>=.5)o.los.n++;o.los.a+=a;o.los.enc+=a;if(z.h)o.los.conc+=a*z.h;else o.los.sin+=a}else if(o.hue[z.tp]!=null)o.hue[z.tp]+=a}
