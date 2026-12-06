@@ -99,3 +99,9 @@ Pendiente: Matriz con todos los pisos tarda ~0,5 s por dibujo (solo se agrupan l
 - `lhprop/{sc}` acumula claves `id:null` de cada decisión; vigilar el límite de 1 MB en obras largas.
 - Dos usuarios SC de la misma partida comparten `lhprop/{sc}`: «Enviar» de uno envía también los borradores del otro (¿por diseño?).
 - Duda del informe externo: confirmar que al entrar a la revisión se limpie la selección en bloque (`SELA`, mover.js).
+
+## Pruebas suspendidas (06-12-2026, pedido del dueño)
+
+Frenaban la publicación de la copia de prueba fallando al azar:
+- **`modelo3d.spec.js`** (entera): el modelo 3D es un prototipo que no se usa y el dueño piensa retirarlo. No corre en la batería (`testIgnore` en `playwright.config.js`); a pedido: `M3D=1 npx playwright test modelo3d`. Fallaba en «medir pegándose a una esquina» (`.p3snap.v` no aparecía). Si se toca el visor 3D, correrla a mano.
+- **`rendimiento.spec.js` › «cambios ajenos en Liberaciones y Matriz se agrupan…»** (`test.fixme`): no es del 3D; cuida la auditoría REN-02 (los cambios de otros usuarios no redibujan de más una vista pesada). Inestable también en `main`: en local falla ~1 de cada 4 (la Matriz cuenta 2 redibujos en vez de 1). Esperar 500 ms tras abrir la Matriz no lo arregló. **Pendiente:** encontrar la causa y reactivarla. Las otras pruebas de rendimiento siguen activas.

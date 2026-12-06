@@ -11,10 +11,20 @@ on:
     branches: [main, produccion]
   pull_request:
   workflow_dispatch:
+    inputs:
+      arbol:
+        description: (lo pone «Unir solo») árbol de archivos del pull request recién unido; sus pruebas de la interfaz corren allá y aquí no se repiten
+        required: false
+        default: ''
 
+# Dic 2026 (decidido con el dueño): la copia de prueba se publica SIN esperar las pruebas de la interfaz. Con la etiqueta «auto-unir»
+# el pull request se une apenas pasa «Revisar» (~1 min) y main instala y publica; las pruebas de la interfaz siguen corriendo en la
+# corrida del pull request y, si fallan con el cambio ya unido, el trabajo «aviso» abre un issue «pruebas-rojas».
+# A la obra (produccion) solo pasa lo que tiene «Marcar código probado» en verde: scripts/probado.sh <commit de main>.
 concurrency:
   group: lps911-${{ github.ref }}
-  cancel-in-progress: false
+  # en un pull request, un push nuevo corta la corrida anterior (ya no sirve); en main y produccion nunca se corta una instalación
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   revisar:
@@ -59,11 +69,13 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
       - id: t
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', ARBOL: '${{ github.event.inputs.arbol }}' }
         run: |
           T=$(git rev-parse HEAD^{tree})
           echo "tree=$T" >> "$GITHUB_OUTPUT"
           OK=0
+          # lanzado por «Unir solo»: si main quedó idéntico al pull request, sus pruebas ya corren allá
+          if [ -n "$ARBOL" ] && [ "$ARBOL" = "$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; echo "::notice::Las pruebas de la interfaz de este código corren en su pull request: aquí no se repiten."; exit 0; fi
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             OK=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=e2e-ok-$T" --jq '[.artifacts[]|select(.expired==false)]|length' 2>/dev/null || echo 0)
           fi
@@ -171,8 +183,9 @@ jobs:
 
   instalar:
     name: Instalar en Firebase
-    needs: [revisar, previo, interfaz, ciclo]
-    if: always() && needs.revisar.result == 'success' && ((needs.interfaz.result == 'success' && (needs.ciclo.result == 'success' || (needs.ciclo.result == 'skipped' && needs.previo.outputs.ciclo == 'false'))) || (needs.interfaz.result == 'skipped' && needs.ciclo.result == 'skipped' && (github.ref_name == 'produccion' || needs.previo.outputs.ok == 'true'))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'produccion')
+    # no espera las pruebas de la interfaz (dic 2026): las de reglas y tareas del servidor están en «Revisar»
+    needs: [revisar, previo]
+    if: always() && needs.revisar.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'produccion')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -250,7 +263,7 @@ jobs:
     name: Publicar la página en Firebase Hosting
     # oct 2026: la página pasó de Netlify (cobra créditos por cada publicación) a Firebase Hosting del mismo proyecto.
     # Va después de sus reglas y tareas del servidor: si la instalación en Firebase falla, no se publica.
-    needs: [revisar, previo, interfaz, ciclo, instalar]
+    needs: [instalar]
     if: always() && needs.instalar.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'produccion')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -298,10 +311,11 @@ jobs:
 
   unir:
     name: Unir solo a main (etiqueta auto-unir)
-    # si el pull request a main tiene la etiqueta «auto-unir» y pasó todo, se une (squash) sin esperar a nadie.
+    # si el pull request a main tiene la etiqueta «auto-unir» y pasó «Revisar», se une (squash) sin esperar las pruebas de la interfaz,
+    # que siguen corriendo en esta misma corrida (si fallan, «aviso» abre un issue). La etiqueta debe estar puesta antes de que termine «Revisar».
     # Lo que une GitHub con su token no dispara «push»: por eso después se lanza este mismo flujo en main (instala y publica).
-    needs: [revisar, previo, interfaz, ciclo, aprobado]
-    if: always() && github.event_name == 'pull_request' && github.base_ref == 'main' && needs.revisar.result == 'success' && needs.aprobado.result == 'success'
+    needs: [revisar, previo]
+    if: always() && github.event_name == 'pull_request' && github.base_ref == 'main' && needs.revisar.result == 'success' && needs.previo.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: { contents: write, pull-requests: write, actions: write }
@@ -313,6 +327,27 @@ jobs:
           T=$(gh api "repos/$R/pulls/$N" --jq .title)
           # solo si la punta del PR sigue siendo la que se probó
           gh api -X PUT "repos/$R/pulls/$N/merge" -f merge_method=squash -f sha="${{ github.event.pull_request.head.sha }}" -f commit_title="$T (#$N)"
-          gh workflow run ci.yml --ref main -R "$R"
-          echo "::notice::Unido a main; la copia de prueba se publica en el flujo lanzado en main."
+          gh workflow run ci.yml --ref main -R "$R" -f arbol="${{ needs.previo.outputs.tree }}"
+          echo "::notice::Unido a main; la copia de prueba se publica en el flujo lanzado en main. Las pruebas de la interfaz siguen en esta corrida."
+
+  aviso:
+    name: Avisar si las pruebas fallan con el cambio ya publicado
+    # las pruebas de la interfaz ya no frenan la copia de prueba: si fallan en main, o en un pull request que ya se unió, queda un issue «pruebas-rojas»
+    # espera también a «unir» (si las pruebas fallan en segundos, que no mire antes de que el pull request se una); un tiempo agotado cuenta como fallo
+    needs: [interfaz, ciclo, unir]
+    if: always() && contains(fromJSON('["failure","cancelled"]'), needs.interfaz.result) || always() && contains(fromJSON('["failure","cancelled"]'), needs.ciclo.result)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { issues: write, pull-requests: read }
+    env: { GH_TOKEN: '${{ github.token }}', N: '${{ github.event.pull_request.number }}', R: '${{ github.repository }}' }
+    steps:
+      - run: |
+          if [ "${{ github.ref_name }}" != "main" ] && [ "${{ github.base_ref }}" != "main" ]; then echo "No es main ni un pull request a main."; exit 0; fi
+          Q="main (${GITHUB_SHA::7})"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            [ "$(gh api "repos/$R/pulls/$N" --jq .merged)" = "true" ] || { echo "El pull request no se unió: el rojo se ve en el propio pull request."; exit 0; }
+            Q="el pull request #$N (ya unido a main)"
+          fi
+          gh api "repos/$R/labels" -f name=pruebas-rojas -f color=B60205 -f description="Las pruebas de la interfaz fallaron con el cambio ya publicado en la copia de prueba" >/dev/null 2>&1 || true
+          gh api "repos/$R/issues" -f title="Pruebas de la interfaz en rojo: $Q" -f 'labels[]=pruebas-rojas' -f body="Fallaron las pruebas de la interfaz de $Q, que ya está publicado en la copia de prueba. Corrida: ${{ github.server_url }}/$R/actions/runs/${{ github.run_id }}. Mientras este issue siga abierto, ese cambio no pasa a la obra (scripts/probado.sh)." --jq .html_url
 

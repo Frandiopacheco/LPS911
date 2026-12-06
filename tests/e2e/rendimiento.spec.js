@@ -154,7 +154,9 @@ test('Plan diario con una obra grande: abrir, recibir cambios de otros y desplaz
 
 /* auditoría REN-02: los cambios de otros usuarios en Liberaciones, Matriz, propuestas… se agrupan en las vistas pesadas como los de acts;
    lo escrito en este equipo (hasPendingWrites) se sigue dibujando al momento */
-test('cambios ajenos en Liberaciones y Matriz se agrupan en una vista pesada; lo propio se dibuja al momento', async ({ page }) => {
+/* SUSPENDIDA (06-12-2026, pedido del dueño): inestable también en main (en local falla ~1 de cada 4: cuenta 2 redibujos en vez de 1 en la Matriz).
+   Falta encontrar la causa: docs/ia/pendientes.md «Pruebas suspendidas» */
+test.fixme('cambios ajenos en Liberaciones y Matriz se agrupan en una vista pesada; lo propio se dibuja al momento', async ({ page }) => {
   const errors = await openApp(page, { tab: 'lib', extra: [['mamb', 'a1', { x: -1 }]] }); // mamb ya tiene el documento: los cambios son «modified» (la primera foto se dibuja al momento)
   /* la vista «cuesta» 300 ms (como la Matriz o el Plan semanal con datos reales) */
   await page.evaluate(() => { window.__nr = 0; const r = window.render; window.render = (...a) => { window.__nr++; const o = r(...a); RCOST[U.tab] = 300; return o; }; RCOST[U.tab] = 300; RLAST = performance.now(); });
