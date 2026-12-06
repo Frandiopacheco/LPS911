@@ -144,6 +144,17 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
     const L0 = dxfLosas(JSON.parse(JSON.stringify({ ...geo, zc: [] })) && { ...geo, Z: [{ ...geo.Z[0] }] }, { arm0: 'maciza', fixL: [] }).Z[0].arm; const L1 = dxfLosas({ ...geo, Z: [{ ...geo.Z[0] }] }, { arm0: 'aligerada', fixL: [{ k: 'lsArm', x: 300, y: 150, a: 'av', id: 'f1' }] }).Z[0].arm; const L2 = dxfLosas({ ...geo, Z: [{ ...geo.Z[0] }] }, { fixL: [] }).Z[0].arm;
     return { mc: f(mk('mac'), true, 300), mb: f(mk('mac'), true, 60), ahc: f(mk('ah'), true, 60), ahp: f(mk('ah'), false, 30), avp: f(mk('av'), true, 60), sd: f(mk(''), true, 60), pla: f(mk('mac', { A: [pla] }), true, 300), vol: f(mk('mac', { T: [vol] }), true, 300), L0, L1, L2 }; });
   expect(q2).toEqual({ mc: '1,0,0,0,0,0,0', mb: '0,1,0,0,0,1,1', ahc: '0,1,0,0,0,1,1', ahp: '0,0,0,0,0,0,0', avp: '0,0,0,0,0,0,0', sd: '0,0,1,0,0,0,0', pla: '1,0,0,1,0,1,1', vol: '1,0,0,0,1,1,1', L0: 'mac', L1: 'av', L2: '' });
+  /* elegir una junta que incumple pinta en rojo lo que falla, sin romper el plano (las formas rojas llevan su rótulo) */
+  expect(await page.evaluate(() => { const X = csaCtx(); const P = X.C.pts.map(v => v / X.D.f); const J = CSZ.v.jun, J0 = J; let i = J.findIndex(j => { const vt = csaVert(j); return csaQ(X.D.M, P, vt, (vt ? j[0] : j[1]) / X.D.f, csaRg(j, X.D.f)).viol > 0; });
+    if (i < 0) { const A = X.D.M.A.find(a => a.cls === 'col'); CSZ.v.jun = csaMove(J, 0, (csaVert(J[0]) ? A.p[0] + 1 : A.p[1] + 1) * X.D.f); i = 0; }
+    CSZ.sel = { k: 'j', i }; csaDraw(); const n = document.getElementById('csszmap')._o.shapes.filter(s => /^x\d/.test(s.id)).length; CSZ.sel = null; CSZ.v.jun = J0; csaDraw(); return n > 0; })).toBe(true);
+  /* partir solo un sector: al elegirlo aparece el botón, queda un sector más y Ctrl+Z lo devuelve */
+  const nS = await page.evaluate(() => { CSZ.sel = { k: 's', i: 0 }; csaDraw(); return csSzSectors(CSZ.v, csSzFr()).length; });
+  await page.locator('[data-csa="cut:0"]').click();
+  await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).length)).toBe(nS + 1);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).length)).toBe(nS);
+  await page.evaluate(() => { CSZ.sel = null; csaDraw(); });
   /* huecos por sector: una zona marcada como escalera dentro del sector se cuenta aparte y no entra en el m² */
   expect(await page.evaluate(() => { const zc = new Int32Array(60 * 30).fill(1); for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) zc[j * 60 + i] = 2; const M = { mpp: 0.01, geo: { x0: 0, y0: 0, c: 10, W: 60, H: 30, zc }, Z: [{ i: 0, st: 'ok', tp: 'los' }, { i: 1, st: 'ok', tp: 'esc' }] }; return [Math.round(csaVoid({ M, f: 1 }, [0, 0, 600, 0, 600, 300, 0, 300]) * 100) / 100, csaVoid({ M, f: 1 }, [300, 0, 600, 0, 600, 300, 300, 300])]; })).toEqual([1, 0]);
   await expect(page.locator('[data-csaj="0"] .csaver')).toHaveText(/Cumple 6\.4\.4 y 6\.4\.5|Consultar al proyectista/);
