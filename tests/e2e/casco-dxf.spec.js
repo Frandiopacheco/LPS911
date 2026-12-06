@@ -195,6 +195,13 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).toBe('Torre 1');
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).not.toBe('Torre 1');
+  /* escribir el nombre de otro sector: los dos intercambian nombre en un solo paso */
+  const nn = await page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).slice(0, 2).map(x => x.n));
+  page.once('dialog', d => d.accept(nn[1]));
+  await page.locator('[data-csa="ren:0"]').click();
+  await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).slice(0, 2).map(x => x.n).join())).toBe(nn[1] + ',' + nn[0]);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).slice(0, 2).map(x => x.n).join())).toBe(nn.join());
   /* mover una junta arrastrando su barra: una sola manija, queda donde se suelta (sin «Acomodar») y el balance de la alternativa está a la vista */
   await expect(page.locator('#csabal')).toContainText('techo');
   await page.locator('[data-csaj="0"] td').nth(1).click();
