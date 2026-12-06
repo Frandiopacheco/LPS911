@@ -95,7 +95,7 @@ function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof 
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
   document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vdes:false,back:{id,list,view,opt},base:p.base,sig:'',key:''});
-  PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;
+  PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;pdgVgHooks();
   box.addEventListener('click',pdgClick);box.addEventListener('change',e=>{if(e.target.closest('.pdgs'))palChange(e)});
   box.addEventListener('keydown',e=>{e.stopPropagation();if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
   box.focus();pdgRender()}
@@ -103,7 +103,9 @@ function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof 
 function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew();PLM.drag=-1;plmBarOff()}Object.assign(PAL,{sel:null,prev:null,trace:'',ctn:false,C:null});const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,mbox:null,G:null,R:null,A:null,LL:null,D:null,VG:null,back:null});
   if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
 /** al salir de trazar (Medir): los toques vuelven a elegir */
-function pdgHook(){if(!PDG.on||!PDG.tv||PLM.on)return;PDG.tv.onTap=pdgTap;PAL.trace='';PAL.ctn=false;pdgRender()}
+/** arrastrar los extremos de una viga (planos-vig.js): Medir se lleva estos ganchos mientras traza */
+function pdgVgHooks(){if(PDG.tv&&typeof pdgVgDown==='function'){PDG.tv.onDown=pdgVgDown;PDG.tv.onDrag=pdgVgMove;PDG.tv.onUp=pdgVgUp}}
+function pdgHook(){if(!PDG.on||!PDG.tv||PLM.on)return;PDG.tv.onTap=pdgTap;pdgVgHooks();PAL.trace='';PAL.ctn=false;pdgRender()}
 /** al llegar cambios de la base: solo el panel, sin tocar el visor */
 function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return}
   /* el plano dejó de servir (archivado, revisión sin DXF…) o cambió de base (otra revisión, «Unir…»): no se dibuja la geometría nueva sobre los mosaicos viejos */
