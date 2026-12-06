@@ -14,6 +14,9 @@ MALQ='(.name|test("^(Probar la interfaz|Ciclo diario)")) and (.conclusion=="fail
 rojos(){ gh api "repos/$R/issues?labels=pruebas-rojas&state=open" --jq '.[]|"  aviso abierto: #\(.number) \(.title)"'; }
 n=$(cuenta "$SHA" "$MALQ") || exit 1
 if [ "$n" != "0" ]; then echo "✗ ${SHA::7}: las pruebas de la interfaz FALLARON en main. No lo pases a la obra."; rojos; exit 1; fi
+# si main cambió entre medio, las pruebas se repiten en el commit de main: mientras corren, todavía no está probado
+n=$(cuenta "$SHA" '(.name|test("^(Probar la interfaz|Ciclo diario)")) and .status!="completed"') || exit 1
+if [ "$n" != "0" ]; then echo "✗ ${SHA::7}: las pruebas de la interfaz siguen corriendo en main. Espera a que terminen."; exit 1; fi
 n=$(cuenta "$SHA" "$OKQ") || exit 1
 if [ "$n" != "0" ]; then echo "✓ Probado: ${SHA::7} pasó las pruebas de la interfaz en main."; rojos; exit 0; fi
 PRS=$(gh api "repos/$R/commits/$SHA/pulls" --jq '.[]|select(.merged_at!=null)|.head.sha') || { echo "No pude consultar el pull request de ${SHA::7}"; exit 1; }
