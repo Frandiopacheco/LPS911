@@ -22,7 +22,7 @@ Todo cambio entra primero a `main`. A la obra solo llega cuando tú lo apruebas.
    - Pulsa **Commit changes**.
 7. Espera unos 3 minutos y revisa la pestaña **Actions**:
    - ✅ verde: ya está en la copia de prueba.
-   - ❌ rojo: no se publicó nada. Abre la ejecución y mira el aviso, o avísale a la IA.
+   - ❌ rojo: abre la ejecución y mira qué falló, o avísale a la IA. Si falló «Revisar» o «Instalar», no se publicó nada. Si solo fallaron las pruebas de la interfaz, el cambio **sí está en la copia de prueba** (desde dic 2026 no se las espera) pero **no debe pasar a la obra** hasta corregirlo.
 8. Abre la copia de prueba y pulsa **Actualizar** cuando aparezca "Hay una versión nueva".
 
 ## B. Pasar a la obra (*pull request* de main a produccion)
