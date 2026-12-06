@@ -133,6 +133,9 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(await page.evaluate(() => csgPieces(csUnflat([0, 0, 2000, 0, 2000, 1000, 0, 1000]), [[-2, 500, 2002, 500], [667, -2, 667, 500], [1400, -2, 1400, 500], [600, 500, 600, 1002], [1333, 500, 1333, 1002]]).length)).toBe(6);
   expect(b.mainV).toBe(true); expect(b.N).toBe(6); expect(b.bc.length).toBe(1); expect(Math.abs(b.bc[0] - 500)).toBeLessThanOrEqual(10);
   expect(b.cuts.map(c => c.length)).toEqual([2, 2]); expect(Math.abs(b.cuts[0][0] - 667)).toBeLessThanOrEqual(15); expect(b.clipY).toEqual([20, 60]);
+  /* E.060 6.4.5: una junta paralela a una viga, a menos de 2 anchos de su cara, se cuenta como «muy cerca» */
+  const q = await page.evaluate(() => { const M = { mpp: 0.01, A: [], T: [{ st: 'ok', a: [100, 0], b: [100, 500], sec: { b: 0.3, h: 0.6 } }] }; return [csaQ(M, null, true, 130).cer, csaQ(M, null, true, 200).cer, csaQ(M, null, false, 250).cer]; });
+  expect(q).toEqual([1, 0, 0]);
   /* por vaciado: la capacidad manda el número de sectores */
   await page.locator('[data-csa="crit:cap"]').click();
   const cap = Math.max(0.5, Math.round(r.tot / 2 * 10) / 10 + 0.3);
