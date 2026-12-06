@@ -405,7 +405,7 @@ test('casco: frente con contorno y cuadrillas, alternativa con juntas, semáforo
   await page.locator('[data-csfr="vac"]').fill('60'); await page.locator('[data-csfr="vac"]').dispatchEvent('change');
   await expect.poll(() => page.evaluate(() => { const f = Object.values(window.__dbAll('cs_kfr'))[0]; return f.cua['k-AV'] + '|' + f.vac; })).toBe('6|60');
   /* Sectores: primera alternativa, dividir en 4 con cortes verticales */
-  await page.locator('#csszn [data-cszv="sec"]').click();
+  await page.evaluate(() => { U.csSzV = 'sec'; render(); });
   await page.locator('[data-csz="altnew"]').first().click();
   await page.locator('[data-csz="div"]').click();
   await page.locator('#pop [data-do="d"][data-n="4"][data-dir="v"]').click();

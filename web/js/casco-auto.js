@@ -114,7 +114,7 @@ async function csaSplit(a,b){const X=csaCtx(),f=X.f,C=X.C;if(!f||!C||!C.pts||!cs
   csFrSet({cE:{...C,pts:csgFlat(L[0])}});toast(`${d.name} creado: propón los sectores de cada frente`)}
 
 function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaCtx(),f=X.f,C=X.C,lam=X.lam,D=X.D;const host=document.getElementById('csszmap'),hint=document.getElementById('csszhint');const API=window.__plano;
-  const old='<button type="button" class="lnkb" data-cszv="fr">Sectorizar dibujando a mano</button>';const chips=()=>csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('');const empty=h=>{csSet('csszh',csFrs().length?`<div class="csszr">${chips()}</div>`:'');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
+  const old='';   /* las pantallas antiguas (dibujar a mano, Niveles) ya no se ofrecen: 06-12-2026, pedido del dueño */const chips=()=>csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('');const empty=h=>{csSet('csszh',csFrs().length?`<div class="csszr">${chips()}</div>`:'');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
   if(!API||!API.ambMap){empty('Cargando el plano…');return}
   /* la lista de planos (PLB) solo se abría al pasar por Planos o Configuración: entrando directo a Sectorización, la planta digitalizada «no existía» */
   if(typeof plSub==='function')plSub();if(typeof canPla==='function'&&canPla()&&!plbReady){empty('Cargando los planos del proyecto…');return}
@@ -168,7 +168,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       ${cats.length?`<table class="t csfst"><thead><tr><th>Partida</th><th>Rend.</th><th title="Personas que este frente tiene para la partida">Personas</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.name)}</td><td class="mono mu">${c.rend} ${esc(c.und||'')}</td><td><input class="ci csn" type="number" min="0" step="1" data-csfc="${esc(c.id)}" value="${cua[c.id]??''}" aria-label="Personas de ${esc(c.name)}"${dis}></td></tr>`).join('')}</tbody></table>`:''}
       ${ed?'<button type="button" class="ib" data-csz="frdel">Eliminar el frente</button>':''}</details>`}
   csSet('csszside',side);
-  csSet('csszf',`<span class="note">${old} · <button type="button" class="lnkb" data-csa="alb">Albañilería</button></span><span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente (aplicada a los niveles)</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csz="apply">Aplicar a niveles…</button>':''}`);
+  csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente (aplicada a los niveles)</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csz="apply">Aplicar a niveles…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
   const shapes=[];for(const x of csFrs()){const c=csFrC(x,'E');if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
