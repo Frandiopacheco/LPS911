@@ -68,10 +68,10 @@ async function pdgResClick(k,p){const ed=plAlEd(p);const dg=pdgDg(p);
 const PLDIG=new Map();
 function plDig(p){if(!p||!p.dxf||typeof pdgDg!=='function'||typeof dxfVigas!=='function'||typeof dxfLosaGeo!=='function')return null;const dg=pdgDg(p);if(!dg)return null;const sp=plSpecOf(p);const G=plGeoNow(sp);if(!G)return null;
   const fx=palFix(p),mpp=p.dxf.mpp,ct=palCtn(p);const D=dxfDatos(G);const lo=(dg.losa&&dg.losa[0])||(D.losa&&D.losa[0])||null;const nf=(dg.nfp&&dg.nfp[0])||(D.nfp&&D.nfp[0])||'';
-  const key=[plGeoKey(sp),JSON.stringify(p.dxf.lay||{}),mpp,fx.L.map(f=>f.id).join(','),lo?lo.h:'',nf,dg.hp||0,ct?JSON.stringify([ct.P,ct.H||[]]):'',[dg.apo,dg.vig,dg.los,dg.res].map(x=>x?x.t||1:0).join('.')].join('|');
+  const key=[plGeoKey(sp),JSON.stringify(p.dxf.lay||{}),mpp,fx.L.map(f=>f.id).join(','),lo?lo.h+(lo.tipo||''):'',nf,dg.hp||0,ct?JSON.stringify([ct.P,ct.H||[]]):'',[dg.apo,dg.vig,dg.los,dg.res].map(x=>x?x.t||1:0).join('.')].join('|');
   const c=PLDIG.get(p.id);if(c&&c.key===key)return c.v;
   const R=dxfRolesFix(G,p.dxf.lay||{},mpp,fx);const A=dxfApoyos(R,mpp);const VG=dxfVigas(R,A,mpp,fx.L);const geo=dxfLosaGeo(R,A,VG.T,mpp,fx.L.filter(f=>f.k==='lsBox'||f.k==='lsAdd'));
-  const LS=dxfLosas(geo,{tx:dxfTexts(G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,fixL:fx.L});
+  const LS=dxfLosas(geo,{tx:dxfTexts(G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,arm0:lo?lo.tipo:'',fixL:fx.L});
   const v={p,mpp,A,T:VG.T,Z:LS.Z,geo,hp:+dg.hp||0,e0:lo?lo.h:0,ctn:ct,ok:{apo:!!(dg.apo&&!pdgApoOld(p,dg)),vig:!!(dg.vig&&!pdgVgOld(p,dg)),los:!!(dg.los&&!pdgLsOld(p,dg)),res:!!(dg.res&&!pdgResOld(p,dg))}};
   PLDIG.set(p.id,{key,v});return v}
 /** celdas de cada zona dentro del polígono P (plano px): barrido por filas → Map(zona → celdas) */

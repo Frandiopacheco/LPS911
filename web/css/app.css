@@ -4784,7 +4784,7 @@ html.csfs-on{overflow:hidden}
 .csgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;font-size:12.5px}
 .csgs ol{margin:4px 0 0;padding-left:18px}
 .csbal{display:inline-block;border-radius:5px;padding:0 5px;font:600 11px/17px var(--f-mono)}
-.csbal.ok{background:var(--ok-soft);color:var(--ok)}.csbal.warn{background:var(--warn-soft);color:var(--warn)}.csbal.bad{background:var(--bad-soft);color:var(--bad)}
+.csaver.si{color:var(--ok)}.csaver.no{color:var(--bad)}.csbal.ok{background:var(--ok-soft);color:var(--ok)}.csbal.warn{background:var(--warn-soft);color:var(--warn)}.csbal.bad{background:var(--bad-soft);color:var(--bad)}
 .csmet .csn{width:84px}
 @media (max-width:760px){.cstr .lab{width:150px;min-width:150px;max-width:150px}.trw{padding:6px}}
 /* Marcar sobre los planos (planos-marcar.js): marcas temporales para mandar una imagen */
