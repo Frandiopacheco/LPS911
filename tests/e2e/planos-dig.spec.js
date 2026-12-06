@@ -141,3 +141,97 @@ test('digitalizar: pantalla por pasos sobre una planta EST en DXF; confirma dato
   await expect.poll(() => page.evaluate(() => PLV.tv.getView().k)).toBeCloseTo(v0.k, 2);
   expect(errors).toEqual([]);
 });
+
+test('digitalizar (puras): tramos de viga de apoyo a apoyo, rótulos, motivos por revisar y decisiones del usuario', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  const r = await page.evaluate(() => {
+    /* 1 px = 1 cm. Eje 1 (y = 1000) con columnas de 0.40 en A, B y C. Viga de 0.30 sobre el eje 1 (A–B con su cara inferior cortada por una
+       viga secundaria de 0.25 que baja en x = 1400 y termina en el aire; B–C con un rótulo de otro ancho), tres peldaños de 1.20 y un trazo inclinado */
+    const rc = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1]; const mpp = 0.01;
+    const R = { ej: [{ n: '1', p: [500, 1000, 3000, 1000] }, { n: 'A', p: [1000, 500, 1000, 1500] }, { n: 'B', p: [1800, 500, 1800, 1500] }, { n: 'C', p: [2600, 500, 2600, 1500] }],
+      col: [{ p: rc(980, 980, 1020, 1020) }, { p: rc(1780, 980, 1820, 1020) }, { p: rc(2580, 980, 2620, 1020) }],
+      ln: [1020, 985, 1780, 985, 1020, 1015, 1387.5, 1015, 1412.5, 1015, 1780, 1015, 1820, 985, 2200, 985, 2200, 985, 2580, 985, 1820, 1015, 2580, 1015,
+        1387.5, 1015, 1387.5, 1500, 1412.5, 1015, 1412.5, 1500, 2000, 1700, 2120, 1700, 2000, 1725, 2120, 1725, 2000, 1750, 2120, 1750, 100, 100, 300, 250],
+      tx: [{ t: 'VA-01 (.30x.60)', x: 1400, y: 960, r: 0 }, { t: '(.25x.60)', x: 2200, y: 960, r: 0 }, { t: '(.25x.50)', x: 2900, y: 2900, r: 0 }] };
+    const A = dxfApoyos(R, mpp); const row = t => [t.d, t.L, t.an, t.ap.join('>'), t.sec ? t.sec.b + 'x' + t.sec.h : '', t.st, t.g, t.eje, t.nom];
+    const V = dxfVigas(R, A, mpp, []); const by = g => V.T.find(t => t.g === g);
+    const fx = [{ k: 'vgNo', d: 'v', x: by('ext').x, y: by('ext').y, id: 'a' }, { k: 'vgSi', d: 'h', x: by('desc').x, y: by('desc').y, id: 'b' }, { k: 'vgSec', d: 'h', x: by('ancho').x, y: by('ancho').y, b: 0.3, h: 0.6, id: 'c' },
+      { k: 'vgAdd', p: [1000, 1300, 1800, 1300], w: 0.25, b: 0.25, h: 0.5, id: 'd' }];
+    const V2 = dxfVigas(R, A, mpp, fx);
+    return { T: V.T.map(row), inc: V.inc, rot: V.rot, T2: V2.T.map(row), tot: pdgVgTot(V2.T) };
+  });
+  expect(r.T).toEqual([['h', 7.6, 0.3, 'col>col', '0.3x0.6', 'ok', 'ok', '1', 'VA-01'], ['h', 7.6, 0.3, 'col>col', '0.25x0.6', 'rev', 'ancho', '1', ''],
+    ['v', 4.85, 0.25, 'vig>', '', 'rev', 'ext', '', ''], ['h', 1.2, 0.25, '>', '', 'desc', 'desc', '', '']]);
+  expect(r.inc).toBe(1); expect(r.rot).toEqual({ n: 3, sin: 1 });   /* el tercer rótulo queda lejos de toda viga */
+  /* decisiones: la secundaria no es viga, el peldaño sí, la sección de B–C a mano y una viga trazada por 4 puntos */
+  expect(r.T2).toEqual([['h', 7.6, 0.3, 'col>col', '0.3x0.6', 'ok', 'ok', '1', 'VA-01'], ['h', 7.6, 0.3, 'col>col', '0.3x0.6', 'ok', 'ok', '1', ''],
+    ['v', 4.85, 0.25, 'vig>', '', 'no', 'no', '', ''], ['h', 8, 0.25, '>', '0.25x0.5', 'ok', 'man', '', ''], ['h', 1.2, 0.25, '>', '', 'ok', 'man', '', '']]);
+  expect(r.tot.m).toBeCloseTo(24.4, 2); expect(r.tot.sin).toBeCloseTo(1.2, 2); expect(r.tot.vol).toBeCloseTo(2 * 7.6 * 0.18 + 8 * 0.125, 3);
+  expect(errors).toEqual([]);
+});
+
+test('digitalizar › vigas: la app genera los tramos; Enter acepta, Supr descarta, sección a mano y viga por 4 puntos sin desalistar', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  await page.evaluate(memStorage);
+  await page.evaluate(() => goMod('pla'));
+  await page.click('#tabs [data-tab="pcar"]');
+  await page.setInputFiles('#plfile', { name: '2459243-PTSA-XXX-P03-P2D-EST-E05-E03_ENCOFRADO TERCER PISO.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxfDemo()) });
+  await page.click('#plqbar [data-q="go"]');
+  await expect(page.locator('#plst0')).toContainText('Listo', { timeout: 90_000 });
+  await page.evaluate(async () => { const pid = [...S.pis.values()][0].id; await fcol('plb').doc('EST_E03').update({ pisoId: pid }); });
+  await page.click('#tabs [data-tab="pbib"]');
+  await page.click('.plc[data-pl="EST_E03"]');
+  await page.click('#plv [data-pv="dig"]');
+  const box = page.locator('#pdg');
+  await box.locator('[data-pdg="ok1"]').click();
+  await expect.poll(() => page.evaluate(() => !!PLB.get('EST_E03').dg)).toBe(true);
+  await box.locator('.pdgst[data-pdg="st:2"]').click();
+  await expect(box.locator('.pdgst[data-pdg="st:4"]')).toBeDisabled();   /* sin ejes ni escala verificados no hay vigas */
+  await box.locator('.pdgs [data-pal="ctn"]').click();
+  await page.evaluate(() => { const v = PDG.tv; PLM.L.area = [[.2, .2], [.8, .2], [.8, .8], [.2, .8]].map(([a, b]) => ({ x: v.W * a, y: v.H * b })); plmBar(); });
+  await box.locator('.plmbar [data-pm="ctnok"]').click();
+  await expect.poll(() => page.evaluate(() => !!PLB.get('EST_E03').ctn)).toBe(true);
+  await page.evaluate(async () => { const p = PLB.get('EST_E03'); const S = palState(PAL.C.it, palAlc(p).chk); const chk = { ...palAlc(p).chk }; for (const x of S.L) if (x.ef === 'warn') chk[x.id] = { n: '', t: NOW(), by: me.email }; await fcol('plb').doc('EST_E03').update({ alc: { rev: 1, chk } }); });
+  await box.locator('.pdgs [data-pal="ok"]').click();
+  await expect.poll(() => page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
+  await box.locator('.pdgst[data-pdg="st:4"]').click();
+  /* la viga del eje 2 dibujada de corrido sale cortada en sus 4 tramos de columna a columna; solo el primero trae rótulo */
+  await expect(box.locator('.pdgs')).toContainText('4 tramos de viga');
+  expect(await page.evaluate(() => PDG.VG.T.map(t => [t.L, t.ap.join('>'), t.st, t.g, t.eje]))).toEqual([[3.35, 'col>col', 'ok', 'ok', '2'], [3.6, 'col>col', 'rev', 'rot', '2'], [3.6, 'col>col', 'rev', 'rot', '2'], [3.6, 'col>col', 'rev', 'rot', '2']]);
+  await expect(box.locator('[data-pdg="ok4"]')).toBeDisabled();
+  /* «Siguiente dudosa» elige la primera; Enter la acepta y pasa a la siguiente; Supr la descarta */
+  await box.locator('[data-pdg="vg:next"]').click();
+  await expect(box.locator('.pdgcard')).toContainText('por revisar');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => ((PLB.get('EST_E03').fix || {}).L || []).map(f => f.k).join())).toBe('vgSi');
+  await expect.poll(() => page.evaluate(() => PDG.VG.T.filter(t => t.st === 'rev').length)).toBe(2);
+  await expect(box.locator('.pdgcard')).toContainText('por revisar');
+  await page.keyboard.press('Delete');
+  await expect.poll(() => page.evaluate(() => ((PLB.get('EST_E03').fix || {}).L || []).map(f => f.k).join())).toBe('vgSi,vgNo');
+  await expect.poll(() => page.evaluate(() => PDG.VG.T.map(t => t.st).join())).toBe('ok,ok,no,rev');
+  /* la última: sección escrita a mano → queda lista */
+  page.once('dialog', dl => dl.accept('.30x.60'));
+  await box.locator('.pdgcard [data-pdg="vg:sec"]').click();
+  await expect.poll(() => page.evaluate(() => PDG.VG.T.map(t => t.g).join())).toBe('ok,man,no,ok');
+  let d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
+  expect(d.ok).toBeTruthy();   /* las decisiones de vigas no devuelven el plano a «Por alistar» */
+  expect(d.fix.L[2]).toMatchObject({ k: 'vgSec', d: 'h', b: 0.3, h: 0.6 });
+  /* «Vigas revisadas» */
+  await box.locator('[data-pdg="ok4"]').click();
+  await expect.poll(() => page.evaluate(() => !!(PLB.get('EST_E03').dg || {}).vig)).toBe(true);
+  await expect(box.locator('.pdgst[data-pdg="st:4"]')).toHaveClass(/ok/);
+  d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
+  expect(d.dg.vig.n).toEqual({ ok: 2, man: 1, no: 1 }); expect(d.dg.vig.m).toBeCloseTo(10.55, 2);
+  /* viga por 4 puntos: se traza con Medir aquí mismo; después la revisión pide repetirse */
+  await box.locator('[data-pdg="vg:add"]').click();
+  await expect(box.locator('.plmbar [data-pm="ctnok"]')).toBeVisible();
+  await page.evaluate(() => { const t = PDG.VG.T[0], h = 4 / PLB.get('EST_E03').dxf.mpp, w = t.w / 2; PLM.L.area = [[t.a[0], t.a[1] + h - w], [t.b[0], t.a[1] + h - w], [t.b[0], t.a[1] + h + w], [t.a[0], t.a[1] + h + w]].map(([x, y]) => ({ x, y })); plmBar(); });
+  page.once('dialog', dl => dl.accept(''));
+  await box.locator('.plmbar [data-pm="ctnok"]').click();
+  await expect.poll(() => page.evaluate(() => ((PLB.get('EST_E03').fix || {}).L || []).map(f => f.k).join())).toBe('vgSi,vgNo,vgSec,vgAdd');
+  await expect.poll(() => page.evaluate(() => PDG.VG.T.filter(t => t.man === 'add').map(t => [t.L, t.an, t.st]))).toEqual([[3.35, 0.3, 'ok']]);
+  await expect(box.locator('.pdgs')).toContainText('cambiaron desde la revisión');
+  expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
+  expect(errors).toEqual([]);
+});
