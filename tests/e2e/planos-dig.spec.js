@@ -117,13 +117,16 @@ test('digitalizar: pantalla por pasos sobre una planta EST en DXF; confirma dato
   await expect.poll(() => page.evaluate(() => !!(PLB.get('EST_E03').dg || {}).apo)).toBe(true);
   d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
   expect(d.dg.apo.n).toEqual({ col: 5 }); expect(d.dg.apo.v).toBe(4); expect(d.ok).toBeTruthy(); expect(d.dg.cod !== undefined).toBe(true);
-  /* «No es columna» desde la ficha: guarda la corrección, el plano vuelve a «por verificar» y el paso 3 sigue abierto (ejes y escala siguen bien) */
-  page.once('dialog', dl => dl.accept());
+  /* «No es columna» desde la ficha: guarda la corrección y el plano SIGUE listo (la verificación sigue pasando: `ok` se rehace en la misma escritura) */
   await box.locator('.pdgcard [data-pal="sel:cdel"]').click();
   await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).map(f => f.k).join())).toBe('colDel');
-  expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(false);
+  d = await page.evaluate(() => window.__dbGet('plb', 'EST_E03'));
+  expect(d.ok).toBeTruthy(); expect(d.ok.sum).toMatchObject({ fix: 1, col: 4 });
   await expect.poll(() => page.evaluate(() => PDG.A.length)).toBe(4);
   expect(await page.evaluate(() => PDG.step)).toBe(3);
+  /* si tras el cambio quedara algo por confirmar, `ok` no se rehace (el plano pasa a «por verificar») */
+  const r2 = await page.evaluate(async () => { const p = PLB.get('EST_E03'); const q = { ...p, alc: { rev: 1, chk: {} } }; delete q.ok; return !!palOkDoc(q, palCheckFull(q, PAL.G)); });
+  expect(r2).toBe(false);   /* sin los «Revisado», la misma verificación no deja rehacer `ok` */
   /* cerrar a mitad de un trazo no deja Medir prendido */
   await box.locator('.pdgs [data-pal="colAdd"]').click();
   await expect(box.locator('.plmbar')).toBeVisible();
