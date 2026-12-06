@@ -1250,7 +1250,9 @@ function capPlan(host,o){const bs=basesOf(o.pid);if(o.onEmpty)znLoad(o.pid);cons
 
 /* dibujar una zona rectangular sobre el visor de capPlan: cb(pts planos, vista) */
 function capDraw(host,cb){host._drawCb=cb||null;host.classList.toggle('drawing',!!cb);if(host._dw)return;host._dw=1;let st=null,rect=null;
-  const W=e=>host._v.toWorld(e.clientX,e.clientY);
+  /* con o.snapPts, cada esquina del rectángulo se pega por separado en X y en Y al punto más cercano (Alt: libre) */
+  const W=e=>{const p=host._v.toWorld(e.clientX,e.clientY);const oo=host._o;const SP=oo&&oo.snapPts;if(!SP||!SP.length||e.altKey)return p;const M=oo.M||null;const tol=12/(host._v.z||1);let bx=tol,by=tol,x=p.x,y=p.y;
+    for(const q of SP){const s=M?ap(M,q):q;const dx=Math.abs(s.x-p.x),dy=Math.abs(s.y-p.y);if(dx<bx){bx=dx;x=s.x}if(dy<by){by=dy;y=s.y}}return{x,y}};
   host.addEventListener('pointerdown',e=>{if(!host._drawCb||!host._v||e.button>0)return;e.stopPropagation();e.preventDefault();try{host.setPointerCapture(e.pointerId)}catch(er){}st=W(e);
     rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('fill','rgba(31,95,122,.25)');rect.setAttribute('stroke','#1F5F7A');rect.setAttribute('stroke-width','3');rect.setAttribute('vector-effect','non-scaling-stroke');host._v.svg.appendChild(rect)},true);
   host.addEventListener('pointermove',e=>{if(!st||!rect)return;e.stopPropagation();const p=W(e);rect.setAttribute('x',Math.min(st.x,p.x));rect.setAttribute('y',Math.min(st.y,p.y));rect.setAttribute('width',Math.abs(p.x-st.x));rect.setAttribute('height',Math.abs(p.y-st.y))},true);
@@ -1349,7 +1351,7 @@ function ambMapEvents(host){let dn=null,drag=null;const R=v=>Math.round(v*10)/10
     if(oo.draw==='poly')dn={x:e.clientX,y:e.clientY}},true);
   host.addEventListener('pointermove',e=>{if(!drag)return;e.stopPropagation();const w=W(e);
     if(drag.k==='f'&&host._o&&host._o.edit&&host._o.edit.faces){/* solo caras (Casco › Sectorizar): la cara se traslada en su perpendicular, sin deslizar por los bordes vecinos (con vecinos casi paralelos el cruce se iba lejos y torcía la forma); se pega a o.snapPts */
-      const D=drag;let d=(w.x-D.w0.x)*D.nn.x+(w.y-D.w0.y)*D.nn.y;const SP=host._o.snapPts;if(SP&&SP.length){const tol=10/zk();let bd=tol,bv=null;for(const q of SP){const dq=(q.x-D.A.x)*D.nn.x+(q.y-D.A.y)*D.nn.y;const g=Math.abs(dq-d);if(g<bd){bd=g;bv=dq}}if(bv!=null)d=bv}
+      const D=drag;let d=(w.x-D.w0.x)*D.nn.x+(w.y-D.w0.y)*D.nn.y;const SP=host._o.snapPts;if(SP&&SP.length){const tol=14/zk();let bd=tol,bv=null;if(!e.altKey)for(const q of SP){const dq=(q.x-D.A.x)*D.nn.x+(q.y-D.A.y)*D.nn.y;const g=Math.abs(dq-d);if(g<bd){bd=g;bv=dq}}if(bv!=null)d=bv}
       D.own.forEach(o=>{const q=D.P0[o.i];D.P[o.i]={x:R(q.x+D.nn.x*d),y:R(q.y+D.nn.y*d)}});paint(D.P,D.LP);return}
     if(drag.k==='f'){const D=drag;const d=(w.x-D.w0.x)*D.nn.x+(w.y-D.w0.y)*D.nn.y;const A1={x:D.A.x+D.nn.x*d,y:D.A.y+D.nn.y*d},B1={x:D.B.x+D.nn.x*d,y:D.B.y+D.nn.y*d};
       /* los extremos se deslizan por los bordes vecinos: la forma no se tuerce */
