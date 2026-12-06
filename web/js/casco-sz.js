@@ -89,7 +89,7 @@ function csSzSectors(v,f){const C=csSzC(v,f);let L=[];
     const cs=new Map(L.map(P=>[P,csgCen(P)]));L.sort((p,q)=>{const a=cs.get(p),b=cs.get(q);return vert?(a.x-b.x)||(a.y-b.y):(a.y-b.y)||(a.x-b.x)});}
   const ord=csSzOrd(v,L.length);if(ord)L=ord.map(i=>L[i]);else if(v.rev)L.reverse();
   const pre=(f&&f.code)||(v.grp==='A'?'a':'S');const pf=v.grp==='A'?pre.toLowerCase():pre;
-  return L.map((P,i)=>({P,n:pf+(i+1)}))}
+  const nm=v.nm||{};return L.map((P,i)=>({P,n:(typeof nm[i]==='string'&&nm[i].trim())||pf+(i+1)}))}   /* v.nm {posición en el tren: nombre}: nombres puestos a mano en Sectorizar */
 function csSzLam(v,f){const C=csSzC(v,f);const API=window.__plano;return C&&C.vista&&API&&API.LAM?API.LAM.get(C.vista)||null:null}
 const CSZ_ST={good:'Bien',warn:'Revisar',bad:'Mal',na:'Sin datos'};
 /** todos los indicadores de una alternativa (sección 3 del documento) */
@@ -163,7 +163,7 @@ function csSzNew(f,from){const v=from?csSzNorm(from):{mode:'j',jun:[],shp:[],met
 function csSzSave(now){clearTimeout(CSZ.svT);const go=()=>{if(!CSZ.v||!CSZ.vid||!csEd())return;const d={...CSZ.v,t:NOW(),by:me.email,jun:(CSZ.v.jun||[]).map(p=>({p})),shp:(CSZ.v.shp||[]).map(p=>({p}))};delete d.id;
     const gen=CSZ.gen=(CSZ.gen||0)+1;KSEC.set(CSZ.vid,{...d,id:CSZ.vid});   /* también en memoria: al cambiar de nivel o de frente se lee de aquí sin esperar a la base */fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen)CSZ.dirty=false;const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
   const el=document.getElementById('csszsv');if(el)el.textContent='Guardando…';if(now)go();else CSZ.svT=setTimeout(go,600)}
-function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
+function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev,nm:CSZ.v.nm||null}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
 function csSzUndo(){const h=CSZ.hist.pop();if(!h||!CSZ.v)return false;Object.assign(CSZ.v,JSON.parse(h));CSZ.sel=null;CSZ.dirty=true;csSzSave();csSzDraw();return true}
 
 function csSzRender(main){if(typeof ensureMcat==='function')ensureMcat();csKsecEnsure();csKfrEnsure();if(typeof ensurePlanos==='function')try{ensurePlanos()}catch(e){}
