@@ -119,7 +119,7 @@ const pdgVgVis=t=>(t.st!=='desc'&&t.st!=='no')||PDG.vdes||PDG.grp===t.g||t.k===P
 const pdgVgMulti=()=>PDG.VG&&PDG.vm&&PDG.vm.size?PDG.VG.T.filter(t=>PDG.vm.has(t.k)):[];
 const pdgVgSecTxt=s=>s?`${pal2(s.b)} × ${s.h?pal2(s.h):'var.'}`:'';
 /** firma de todas las correcciones: si cambia después de «Vigas revisadas», la revisión ya no vale */
-const pdgFxAll=p=>palFix(p).L.map(f=>f.id).join(',');
+const pdgFxAll=p=>palFix(p).L.filter(f=>!String(f.k).startsWith('ls')).map(f=>f.id).join(',');   /* las decisiones de losas (ls…) no cambian las vigas */
 const pdgVgOld=(p,dg)=>!!(dg&&dg.vig&&(dg.vig.fx||'')!==pdgFxAll(p));
 /** totales de las vigas vivas (listas + por revisar): metros, m sin sección, concreto bruto */
 function pdgVgTot(T){let m=0,sin=0,vol=0,enc=0;for(const t of T){if(t.st!=='ok'&&t.st!=='rev')continue;m+=t.L;if(t.sec&&t.sec.h){vol+=t.sec.b*t.sec.h*t.L;enc+=(t.sec.b+2*t.sec.h)*t.L}else sin+=t.L}return{m,sin,vol,enc}}
