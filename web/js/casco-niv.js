@@ -175,8 +175,36 @@ function csNivDraw(){const C=cnvCtx(),{f,g,fid,LV,p,sec,lam,ambs}=C;if(CNV.tool=
   else if(ed)t='Toca un sector para ajustarlo.';
   hint.innerHTML=(tl==='viga'&&!need?kvpBar():'')+(need&&!CNV.cp&&!CNV.al?`<span class="cnvwarn">⚠ Este nivel usa otra lámina y no está alineado con la referencia (${esc(cnvTag(S.pis.get(ref.pisoId),g))}).</span> ${ed?'<button type="button" class="ib pri" data-cnv="alnow">Alinear ahora</button><br>':''}`:'')+esc(t);hint.hidden=!t&&!need;cnvCpDraw();cnvAlDraw();if(g==='E'){kmEnsure();kvSyncSoon(p.id)}}
 /** semáforo como tabla (Indicador · Valor · estado), compartido con el asistente */
-function csSemTable(E){return`<div class="csfsec"><div class="csfsh"><b>Semáforo</b><span class="mu">${E.n} sector(es) · ${E.R===1?'1 sector/día':'1 cada 2 días'}</span></div>
-  <table class="t cstab cssem"><thead><tr><th>Indicador</th><th>Valor</th><th class="c" aria-label="Estado"></th></tr></thead><tbody>${E.I.map(x=>`<tr><td><b>${x.id}</b> ${esc(x.t)}</td><td>${esc(x.v)}</td><td class="c"><i class="csszd ${x.s}" title="${CSZ_ST[x.s]}"></i></td></tr>`).join('')}</tbody></table></div>`}
+/* Semáforo que explica (06-12-2026, pedido del dueño: «que al hacer clic den más información de cuál es la observación y cómo corregir»):
+   cada fila se abre con qué mide, qué pasa en esta sectorización (con los sectores por su nombre) y cómo corregirlo. `CSSEM` recuerda la fila abierta. */
+let CSSEM='';
+function csSemInfo(E,x){const pc=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v*100))+' %';const r1=v=>(Math.round(v*10)/10).toLocaleString('es-PE');const nm=i=>E.sec[i]?E.sec[i].n:'';
+  const ord=E.carga.map((c,i)=>i).sort((a,b)=>E.carga[b]-E.carga[a]);const hi=ord[0],lo=ord[ord.length-1];const ok=E.n>1&&E.carga.some(c=>c>0);
+  const fix=ok?[`Achica <b>${esc(nm(hi))}</b> (el más cargado): toca la junta que lo separa de su vecino y arrastra la barra hacia él.`,`O toca <b>${esc(nm(hi))}</b> y usa «✂ Partir en 2»; si quedan muchos sectores, une <b>${esc(nm(lo))}</b> (el más liviano) con un vecino: Ctrl+clic en los dos y «⊕ Unir».`,'O cambia el criterio o el número de sectores y vuelve a proponer.']:[];
+  const nota='La propuesta respeta primero la norma (juntas en el tercio central); por eso a veces no queda perfectamente pareja.';let q='',h='',c=[];
+  if(x.id==='I1'){q='Cuánto se aleja del promedio la carga de trabajo del sector más cargado o más liviano. La carga es el metrado de cada partida entre su rendimiento (personas·día). Verde hasta ±10 %, ámbar hasta ±20 %, rojo si pasa.';
+    if(ok){h=`Promedio ${r1(E.carga.reduce((a,b)=>a+b,0)/E.n)} pers·día por sector. `+ord.map(i=>`${esc(nm(i))} ${pc(E.dev[i])}`).join(' · ');c=x.s==='good'?[]:[...fix,nota]}else h=E.noMet?'No hay metrados para comparar.':'Hace falta más de un sector para comparar.'}
+  else if(x.id==='I2'){q='Las cuadrillas se arman para el sector más cargado; en los demás sectores esa gente queda con tiempo libre. 100 % es que todos los sectores piden lo mismo. Verde desde 90 %, ámbar desde 80 %.';
+    if(ok){h=`El más cargado es <b>${esc(nm(hi))}</b> con ${r1(E.carga[hi])} pers·día; el más liviano, <b>${esc(nm(lo))}</b> con ${r1(E.carga[lo])}. Se corrige igual que el balance (I1): al emparejar los sectores sube sola.`;c=x.s==='good'?[]:fix}else h='Sin carga que comparar.'}
+  else if(x.id==='I3'){q='Si la gente que tiene el frente alcanza para el sector más cargado, partida por partida, al ritmo elegido.';
+    h=E.crew.length?E.crew.map(k=>`${esc(k.c.name)}: necesita ${k.need}${k.have!=null?`, tienes ${k.have}`:''}`).join(' · '):'No hay partidas con rendimiento en el catálogo.';
+    c=!E.crew.some(k=>k.have!=null)?['Falta decir cuánta gente tiene el frente en cada partida. Por ahora esta pantalla no tiene dónde escribirlo.']:E.falt.length?[`Suma gente en ${E.falt.map(k=>`${esc(k.c.name)} (+${k.k})`).join(', ')}, o achica el sector más cargado${ok?` (<b>${esc(nm(hi))}</b>)`:''}, o usa más sectores.`]:[]}
+  else if(x.id==='I4'){q='El vaciado más grande de un sector frente a lo que el frente puede vaciar en un día. Verde hasta 90 % de la capacidad, ámbar hasta 100 %, rojo si la pasa.';
+    const cat=E.cats.find(k=>k.name===E.cName);const M=cat?E.met[cat.id]:null;const im=M?M.indexOf(Math.max(...M)):-1;
+    h=!E.cmx?'No hay concreto medido por sector.':`El mayor es <b>${esc(nm(im))}</b>: ${r1(E.cmx)} m³ de ${esc(E.cName)}`+(E.cap?` (${Math.round(E.cmx/E.cap*100)} % de ${E.cap} m³/día).`:'. Falta la capacidad de vaciado del frente: elige el criterio «Capacidad de vaciado» y escríbela.');
+    c=E.cap&&E.cmx/E.cap>.9?[`Parte <b>${esc(nm(im))}</b> en 2 o mueve su junta para achicarlo.`,'O sube la capacidad de vaciado del frente si en obra se puede vaciar más por día.']:[]}
+  else if(x.id==='I5'){q='Cuánto tarda el frente en dar la vuelta a un nivel (sectores × ritmo) y cuándo terminaría el casco, comparado con el hito de fin si existe.';
+    h=E.n?`${E.n} sector(es) × ${E.R} día(s) = ${E.ciclo} día(s) por nivel, en ${E.LV.length} nivel(es)${E.fin?`. Fin estimado: ${fmtD(E.fin)}`:''}${E.hito?`; hito de fin: ${fmtD(E.hito.d)}.`:'.'}`:'Aún no hay sectores.';
+    c=!E.hito?['No hay un hito de fin con el que comparar: créalo en Lookahead › Hitos y este indicador tomará color.']:x.s==='good'?[]:['Menos sectores por nivel acortan el ciclo, pero cada vaciado es más grande: mira I3 e I4 al probarlo.','O revisa la fecha del hito con el planner.']}
+  else{q='Que los sectores cubran todo el frente sin encimarse, y que cada sector toque al siguiente para que el frente avance sin saltos.';
+    h=E.jumps.length?`Saltos: ${E.jumps.map(esc).join(', ')} (ese sector no toca al que le sigue).`:'Cada sector toca al siguiente.';
+    c=E.jumps.length?['Cambia el orden: renombra los sectores (✎ en la tabla) para que vecinos lleven números seguidos; al escribir un nombre ya usado, los dos se intercambian.']:x.s==='good'||x.s==='na'?[]:['Revisa que las juntas crucen el frente de lado a lado.']}
+  return`<div class="cssemi"><p><b>Qué mide.</b> ${q}</p><p><b>Aquí.</b> ${h}</p>${c.length?`<p><b>Cómo corregir.</b></p><ul>${c.map(t=>`<li>${t}</li>`).join('')}</ul>`:x.s==='good'?'<p class="mu">Está bien: no hay nada que corregir.</p>':''}</div>`}
+function csSemTable(E){return`<div class="csfsec"><div class="csfsh"><b>Semáforo</b><span class="mu">${E.n} sector(es) · ${E.R===1?'1 sector/día':'1 cada 2 días'} · toca un indicador para ver el detalle</span></div>
+  <table class="t cstab cssem"><thead><tr><th>Indicador</th><th>Valor</th><th class="c" aria-label="Estado"></th></tr></thead><tbody>${E.I.map(x=>`<tr class="cssemr${CSSEM===x.id?' on':''}" data-sem="${x.id}" tabindex="0" role="button" aria-expanded="${CSSEM===x.id}"><td><b>${x.id}</b> ${esc(x.t)}</td><td>${esc(x.v)}</td><td class="c"><i class="csszd ${x.s}" title="${CSZ_ST[x.s]}"></i></td></tr><tr class="cssemx"${CSSEM===x.id?'':' hidden'}><td colspan="3">${csSemInfo(E,x)}</td></tr>`).join('')}</tbody></table></div>`}
+function csSemTog(tr){const id=tr.dataset.sem;CSSEM=CSSEM===id?'':id;const tb=tr.parentNode;for(const r of tb.querySelectorAll('tr.cssemr')){const on=r.dataset.sem===CSSEM;r.classList.toggle('on',on);r.setAttribute('aria-expanded',on);if(r.nextElementSibling)r.nextElementSibling.hidden=!on}}
+document.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('tr.cssemr');if(tr)csSemTog(tr)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr.cssemr')){e.preventDefault();csSemTog(e.target)}});
 
 /* ---------- guardar ---------- */
 function cnvGeoSave(C,sel,pts,ch){if(!sel||!csEd())return;const ops=[];const L=C.lam.id;

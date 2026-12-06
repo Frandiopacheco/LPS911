@@ -4900,6 +4900,8 @@ table.cstab{width:100%;border-collapse:collapse;font-size:13px;font-variant-nume
 .cstab tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0;background:var(--panel)}
 .cstab .csbal{white-space:nowrap}
 .cssem td:nth-child(2){color:var(--ink2)}
+.cssemr{cursor:pointer}.cssemr:hover,.cssemr.on{background:var(--panel2,var(--panel))}.cssemr:focus-visible{outline:2px solid var(--ring,var(--acc));outline-offset:-2px}
+.cssemx>td{padding:8px 12px 12px;background:var(--panel2,var(--panel))}.cssemi{font-size:13px;line-height:1.45}.cssemi p{margin:0 0 6px}.cssemi ul{margin:0 0 4px;padding-left:18px}.cssemi li{margin:2px 0}.cssem .cssemx>td:nth-child(1){color:var(--ink)}
 /* Casco › Sectorización › Niveles (casco-niv.js) */
 .cnvlvs{display:flex;flex-wrap:wrap;gap:6px}
 .cnvlv{border:1px solid var(--line);background:var(--panel);border-radius:var(--r-ctl,8px);padding:3px 10px;cursor:pointer;text-align:left;min-height:40px;color:var(--ink)}

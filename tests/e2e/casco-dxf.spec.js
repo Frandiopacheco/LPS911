@@ -175,6 +175,15 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(await page.evaluate(() => document.getElementById('csszmap')._o.shapes.find(s => s.id === 's0').label)).toMatch(/m²$/);
   expect(await page.evaluate(() => JSON.stringify(CSZ.v.jun))).toBe(jv0);
   await page.evaluate(() => { CSA.lbl = ''; csaDraw(); });
+  /* el semáforo explica: al tocar un indicador se abre qué mide, qué pasa aquí y cómo corregir; sigue abierto al redibujar */
+  await page.locator('tr.cssemr[data-sem="I1"]').click();
+  await expect(page.locator('tr.cssemr[data-sem="I1"] + tr.cssemx')).toContainText('Qué mide');
+  await expect(page.locator('tr.cssemr[data-sem="I1"] + tr.cssemx')).toContainText(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n));
+  await page.evaluate(() => csaDraw());
+  await expect(page.locator('tr.cssemr[data-sem="I1"] + tr.cssemx')).toBeVisible();
+  for (const id of ['I2', 'I3', 'I4', 'I5', 'I6']) { await page.locator(`tr.cssemr[data-sem="${id}"]`).click(); await expect(page.locator(`tr.cssemr[data-sem="${id}"] + tr.cssemx`)).toContainText('Aquí'); }
+  await expect(page.locator('tr.cssemr[data-sem="I1"] + tr.cssemx')).toBeHidden();
+  await page.locator('tr.cssemr[data-sem="I6"]').click();
   /* Exportar: el DXF sale en metros con sus capas, un polígono por sector y una línea por junta */
   await page.locator('[data-csa="exp"]').click();
   await expect(page.locator('#pop button')).toHaveCount(2);
