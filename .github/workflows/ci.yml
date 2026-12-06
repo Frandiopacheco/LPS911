@@ -29,6 +29,10 @@ concurrency:
 jobs:
   revisar:
     name: Revisar (sintaxis, tareas del servidor, reglas)
+    # en main no se repite cuando «Unir solo» acaba de unir un pull request que ya la pasó con este mismo código (previo.rev);
+    # en produccion y en los pull request corre siempre
+    needs: [previo]
+    if: ${{ !cancelled() && needs.previo.outputs.rev != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -63,6 +67,7 @@ jobs:
     outputs:
       tree: ${{ steps.t.outputs.tree }}
       ok: ${{ steps.t.outputs.ok }}
+      rev: ${{ steps.t.outputs.rev }}
       fb: ${{ steps.f.outputs.fb }}
       ciclo: ${{ steps.f.outputs.ciclo }}
     steps:
@@ -75,7 +80,11 @@ jobs:
           echo "tree=$T" >> "$GITHUB_OUTPUT"
           OK=0
           # lanzado por «Unir solo»: si main quedó idéntico al pull request, sus pruebas ya corren allá
-          if [ -n "$ARBOL" ] && [ "$ARBOL" = "$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; echo "::notice::Las pruebas de la interfaz de este código corren en su pull request: aquí no se repiten."; exit 0; fi
+          if [ -n "$ARBOL" ] && [ "$ARBOL" = "$T" ]; then
+            # «Unir solo» solo une si «Revisar» pasó con este árbol: en main tampoco se repite (nunca en produccion)
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref_name }}" = "main" ] && [ "${{ github.actor }}" = "github-actions[bot]" ]; then echo "rev=true" >> "$GITHUB_OUTPUT"; fi
+            echo "ok=true" >> "$GITHUB_OUTPUT"; echo "::notice::Las pruebas de la interfaz de este código corren en su pull request: aquí no se repiten."; exit 0
+          fi
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             OK=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=e2e-ok-$T" --jq '[.artifacts[]|select(.expired==false)]|length' 2>/dev/null || echo 0)
           fi
@@ -84,16 +93,29 @@ jobs:
         name: ¿Qué cambió? (Firebase y ciclo diario)
         # Firebase: en main, si el cambio solo toca la página, no se reinstala (~1,5 min menos); en produccion siempre se instala.
         # Ciclo de 16 usuarios: solo si el cambio toca el plan diario, propuestas, campo/en obra, la base del código, servidor, reglas o sus pruebas.
+        env: { GH_TOKEN: '${{ github.token }}', ARBOL: '${{ github.event.inputs.arbol }}' }
         run: |
           B="${{ github.event.before }}"; CH=""; OKD=0
-          if [ "${{ github.event_name }}" = "push" ] && [ -n "$B" ] && [ "$B" != "0000000000000000000000000000000000000000" ] && git fetch -q --depth=1 origin "$B"; then
+          # en main se compara con la última corrida que terminó bien (la última que instaló): si una corrida intermedia
+          # falló o quedó cortada en la cola, sus reglas y tareas no se pierden, se instalan ahora
+          L=""; LOK=0
+          if [ "${{ github.ref_name }}" = "main" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
+            L=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=30" --jq '[.workflow_runs[]|select(.event=="push" or .event=="workflow_dispatch")][0].head_sha' 2>/dev/null || true)   # no las de pull request con rama «main» (no instalan)
+            echo "$L" | grep -qE '^[0-9a-f]{40}$' || L=""
+          fi
+          if [ -n "$L" ] && git fetch -q --depth=1 origin "$L" && CH=$(git diff --name-only "$L" HEAD); then
+            OKD=1; LOK=1; echo "Comparado con la última corrida buena de main: ${L::7}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ -n "$B" ] && [ "$B" != "0000000000000000000000000000000000000000" ] && git fetch -q --depth=1 origin "$B"; then
             CH=$(git diff --name-only "$B" HEAD) && OKD=1
           elif git rev-parse -q --verify HEAD^ >/dev/null; then
             CH=$(git diff --name-only HEAD^ HEAD) && OKD=1
           fi
           FB=true; CI=true
-          # una corrida manual (workflow_dispatch) siempre reinstala Firebase: sirve para reponer reglas que no se instalaron
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then OKD=0; fi
+          # una corrida manual (workflow_dispatch sin «arbol») siempre reinstala Firebase: sirve para reponer reglas que no se instalaron.
+          # La que lanza «Unir solo» (con «arbol») decide por lo que cambió, como un push
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -z "$ARBOL" ]; then OKD=0; fi
+          # en main, si no se pudo comparar con la última corrida buena, se reinstala (ante la duda, instalar)
+          if [ "${{ github.ref_name }}" = "main" ] && [ "${{ github.event_name }}" != "pull_request" ] && [ "$LOK" != 1 ]; then OKD=0; fi
           if [ "$OKD" = 1 ]; then
             echo "Cambió:"; echo "$CH" | head -40
             if [ "${{ github.ref_name }}" != "produccion" ]; then echo "$CH" | grep -qE '^(firebase/|functions/|firebase\.json|\.firebaserc|\.github/)' || FB=false; fi
@@ -185,7 +207,7 @@ jobs:
     name: Instalar en Firebase
     # no espera las pruebas de la interfaz (dic 2026): las de reglas y tareas del servidor están en «Revisar»
     needs: [revisar, previo]
-    if: always() && needs.revisar.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'produccion')
+    if: always() && (needs.revisar.result == 'success' || (needs.revisar.result == 'skipped' && needs.previo.outputs.rev == 'true' && github.ref_name == 'main')) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'produccion')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
