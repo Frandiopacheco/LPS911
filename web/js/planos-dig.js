@@ -94,16 +94,27 @@ function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof 
   if(typeof PLV!=='undefined'&&PLV)plClose(true);pdgClose(true);
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
-  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vm:new Set(),vmm:false,vmod:false,vdes:false,LS:null,LG:null,lgk:'',lsk:'',lmk:'',lcv:null,lsel:'',lm:new Set(),back:{id,list,view,opt},base:p.base,sig:'',key:''});
+  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,VG:null,sel:-1,grp:'',vs:'',vm:new Set(),vmm:false,vmod:false,vdes:false,LS:null,LG:null,lgk:'',lsk:'',lmk:'',lcv:null,lsel:'',lm:new Set(),un:[],re:[],unB:false,back:{id,list,view,opt},base:p.base,sig:'',key:''});
   PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;pdgVgHooks();
   box.addEventListener('click',pdgClick);box.addEventListener('change',e=>{if(e.target.closest('.pdgs'))palChange(e)});
   /* con qué teclas se hizo el toque (Ctrl+clic en Vigas elige varias): el visor no pasa el evento a `onTap` */
   box.addEventListener('pointerdown',e=>{PDG.vmod=!!(e.ctrlKey||e.metaKey||e.shiftKey)},true);
-  box.addEventListener('keydown',e=>{e.stopPropagation();if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(typeof pdgLsKey==='function'&&pdgLsKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
+  box.addEventListener('keydown',e=>{e.stopPropagation();
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='z'||e.key==='Z'||e.key==='y'||e.key==='Y')&&!PLM.on&&!document.querySelector('#lqm .lqc,.uask')&&!(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();pdgUndo(e.key==='y'||e.key==='Y'||e.shiftKey);return}if(typeof pdgVgKey==='function'&&pdgVgKey(e))return;if(typeof pdgLsKey==='function'&&pdgLsKey(e))return;if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
   box.focus();pdgRender()}
 /** salir: vuelve al visor en el mismo plano y encuadre (quiet: sin reabrirlo) */
 function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew();PLM.drag=-1;plmBarOff()}Object.assign(PAL,{sel:null,prev:null,trace:'',ctn:false,C:null});const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,mbox:null,G:null,R:null,A:null,LL:null,D:null,VG:null,LS:null,LG:null,lcv:null,lgk:'',lsk:'',lmk:'',back:null});
   if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
+/* ---------- Ctrl+Z / Ctrl+Y en Digitalizar (06-12-2026, pedido del dueño) ----------
+   Cada escritura que solo cambia las correcciones (`fix`: decisiones de vigas y losas, ejes, columnas…) guarda antes la lista anterior, mientras la
+   pantalla está abierta. Deshacer repone esa lista si nadie más la cambió entre medio. Las escrituras que además tocan `ok`, el contorno o la
+   revisión no entran (se deshacen desde «Correcciones» o con su propio botón). */
+function pdgUndoPush(p,o){if(!PDG.on||!p||p.id!==PDG.id||!o||!o.fix||Object.keys(o).length!==1)return;const sig=L=>L.map(f=>f.id).join(',');
+  if(PDG.unB){PDG.unB=false;return}(PDG.un=PDG.un||[]).push({a:palFix(p).L.slice(),b:sig(o.fix.L),bL:o.fix.L.slice()});if(PDG.un.length>60)PDG.un.shift();PDG.re=[]}
+async function pdgUndo(redo){const p=pdgP();if(!p||!plAlEd(p))return;const S=redo?PDG.re:PDG.un;const u=S&&S[S.length-1];if(!u){toast(redo?'No hay nada que rehacer.':'No hay nada que deshacer.');return}
+  const cur=palFix(p).L.map(f=>f.id).join(',');const from=redo?u.a.map(f=>f.id).join(','):u.b;
+  if(cur!==from){PDG.un=[];PDG.re=[];toast('Las correcciones cambiaron entre medio: no se puede '+(redo?'rehacer':'deshacer')+'.');pdgRender();return}
+  S.pop();(redo?PDG.un:(PDG.re=PDG.re||[])).push(u);PDG.unB=true;PDG.lkeep=null;await palSet(p,{fix:{rev:p.rev||1,L:redo?u.bL:u.a}},redo?'Rehecho.':'Deshecho.');PDG.unB=false}
 /** al salir de trazar (Medir): los toques vuelven a elegir */
 /** arrastrar los extremos de una viga (planos-vig.js): Medir se lleva estos ganchos mientras traza */
 function pdgVgHooks(){if(PDG.tv&&typeof pdgVgDown==='function'){const ls=typeof pdgLsDown==='function';PDG.tv.onDown=(x,y)=>pdgVgDown(x,y)||(ls&&pdgLsDown(x,y));PDG.tv.onDrag=(x,y,e)=>{pdgVgMove(x,y,e);if(ls)pdgLsMove(x,y,e)};PDG.tv.onUp=()=>{pdgVgUp();if(ls)pdgLsUp()}}}
@@ -119,7 +130,7 @@ function pdgCalc(p,G){const fx=palFix(p);const key=[plGeoKey(plSpecOf(p)),JSON.s
   PDG.key=key;PDG.G=G;PDG.R=dxfRolesFix(G,p.dxf.lay||{},p.dxf.mpp,fx);PDG.A=dxfApoyos(PDG.R,p.dxf.mpp);PDG.LL=dxfLuzLibre(PDG.R.ej,PDG.A,p.dxf.mpp);PDG.D=dxfDatos(G);PDG.K=pdgGk(PDG.A);PDG.sel=-1;if(PDG.step<4)PDG.grp='';
   PDG.VG=typeof dxfVigas==='function'?dxfVigas(PDG.R,PDG.A,p.dxf.mpp,fx.L):null}
 async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSpecOf(p);const ed=plAlEd(p),ok=plUsable(p),dg=pdgDg(p);
-  const hd=(extra)=>shx(box.querySelector('.pdgh'),`<button type="button" class="ib" data-pdg="x" title="Volver al visor del plano">‹ Plano</button><div class="pdgtt"><b class="mono">${esc(p.cod)}</b> <span>${esc(p.tit||'')}</span><small>Estructuras · Rev. ${p.rev||1} · Digitalizar la planta</small></div><span class="pdgsp"></span>${extra||''}<button type="button" class="ib" data-pdg="x" aria-label="Cerrar">✕</button>`);
+  const hd=(extra)=>shx(box.querySelector('.pdgh'),`<button type="button" class="ib" data-pdg="x" title="Volver al visor del plano">‹ Plano</button><div class="pdgtt"><b class="mono">${esc(p.cod)}</b> <span>${esc(p.tit||'')}</span><small>Estructuras · Rev. ${p.rev||1} · Digitalizar la planta</small></div><span class="pdgsp"></span>${ed&&PDG.step>=2?`<button type="button" class="ib" data-pdg="undo" title="Deshacer la última corrección (Ctrl+Z)"${PDG.un&&PDG.un.length?'':' disabled'}>↶ Deshacer</button><button type="button" class="ib" data-pdg="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"${PDG.re&&PDG.re.length?'':' disabled'}>↷</button>`:''}${extra||''}<button type="button" class="ib" data-pdg="x" aria-label="Cerrar">✕</button>`);
   let e=GEO.get(plGeoKey(sp));if(!e||!e.g){hd('');shx(box.querySelector('.pdgs'),'<p class="mu">Cargando la geometría del DXF…</p>');try{await plGeoGet(sp)}catch(err){shx(box.querySelector('.pdgs'),`<p class="note">No se pudo leer la geometría: ${esc(err.message||err)}</p>`);return}if(!PDG.on||PDG.box!==box||PDG.id!==p.id)return;e=GEO.get(plGeoKey(sp));if(!e||!e.g)return}
   pdgCalc(p,e.g);const A=PDG.A,n=k=>A.filter(a=>a.cls===k).length;
   /* la misma verificación de Alistar; queda en PAL.C para que sus acciones (elegir, mover un eje, marcar listo) trabajen desde aquí */
@@ -180,6 +191,7 @@ function pdgS3(p,ed,dg){const A=PDG.A,LL=PDG.LL;const Gs=pdgGroups(A,PDG.K);cons
 async function pdgClick(e){if(e.target.closest('[data-pal]')){await palClick(e);return}   /* acciones de Alistar (planos-alistar.js), aquí mismo */
   const b=e.target.closest('[data-pdg]');if(!b||b.disabled)return;const k=b.dataset.pdg;const p=pdgP();if(!p)return;
   if(k==='x'){pdgClose();return}
+  if(k==='undo'||k==='redo'){await pdgUndo(k==='redo');return}
   if(k==='fit'){PDG.tv&&PDG.tv.fitView(true);return}
   if(k==='ter'){PDG.ter=!PDG.ter;pdgRender();return}
   if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=5){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PDG.vs='';PDG.lsel='';PDG.vdes=false;if(PDG.vm)PDG.vm.clear();if(PDG.lm)PDG.lm.clear();PAL.sel=null;PAL.prev=null;pdgRender()}return}
