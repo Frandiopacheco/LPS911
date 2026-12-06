@@ -272,6 +272,16 @@ test('digitalizar › vigas: la app genera los tramos; Enter acepta, Supr descar
   await expect.poll(() => page.evaluate(() => PDG.VG.T.filter(t => t.man === 'add').map(t => [t.L, t.an, t.st]))).toEqual([[3.35, 0.3, 'ok']]);
   await expect(box.locator('.pdgs')).toContainText('cambiaron desde la revisión');
   expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
+  /* elegir varias con Ctrl+clic y descartarlas de un golpe con Supr; luego se deshace una por una */
+  const ms = await page.evaluate(() => { const L = PDG.VG.T.filter(t => t.st === 'ok' && !t.fid && !t.man).slice(0, 2); const v = PDG.tv, r = v.cv.getBoundingClientRect(); PDG.vs = '';
+    for (const t of L) { PDG.vmod = true; const q = v.toScreen(t.x, t.y); pdgTap(r.left + q.x, r.top + q.y); } PDG.vmod = false; return { ks: L.map(t => t.k), n: PDG.vm.size, nf: (PLB.get('EST_E03').fix.L || []).length }; });
+  expect(ms.n).toBe(2);
+  await expect(box.locator('.pdgmulti')).toContainText('2 vigas elegidas');
+  await page.keyboard.press('Delete');
+  await expect.poll(() => page.evaluate(ks => ks.map(k => (PDG.VG.T.find(t => t.k === k) || {}).st).join(), ms.ks)).toBe('no,no');
+  expect(await page.evaluate(() => PDG.vm.size)).toBe(0);
+  await page.evaluate(async ks => { const ts = PDG.VG.T.filter(t => ks.includes(t.k)); await pdgVgPut(PLB.get('EST_E03'), ts, '', null, ''); }, ms.ks);
+  await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).length)).toBe(ms.nf);
   /* alargar una viga arrastrando el control de un extremo: se guarda como corrección `vgExt` y «↶ Largo original» la quita */
   const ex = await page.evaluate(async () => { const t = PDG.VG.T.find(t => t.d !== 'x' && !t.fid && t.st !== 'no' && t.st !== 'desc'); PDG.vs = t.k; await pdgRender();
     const v = PDG.tv, r = v.cv.getBoundingClientRect(), h = t.d === 'h'; const q = v.toScreen(t.b[0], t.b[1]); const down = pdgVgDown(r.left + q.x, r.top + q.y);
