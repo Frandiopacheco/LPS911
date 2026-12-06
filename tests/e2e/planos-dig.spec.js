@@ -233,6 +233,24 @@ test('losas (puras): el paño entre cuatro vigas, un ducto chico y los pasos de 
   expect(errors).toEqual([]);
 });
 
+test('metrado (puras): columnas piso a piso, vigas de cara a cara con costados sin la losa y losas entre caras', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  const r = await page.evaluate(() => {
+    const rc = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1]; const mpp = 0.01;
+    const A = [{ cls: 'col', b: 0.4, h: 0.4, p: rc(0, 0, 40, 40) }, { cls: 'col', b: 0.4, h: 0.4, p: rc(600, 0, 640, 40) }, { cls: 'mur', b: 0.2, h: 30, p: rc(0, 900, 3000, 920) }];
+    const T = [{ st: 'ok', L: 5.6, sec: { b: 0.3, h: 0.6 } }, { st: 'ok', L: 2, sec: null }, { st: 'rev', L: 3, sec: { b: 0.3, h: 0.6 } }, { st: 'no', L: 9, sec: { b: 0.3, h: 0.6 } }];
+    const Z = [{ st: 'ok', tp: 'los', a: 20, h: 0.2, nfp: '+4.25' }, { st: 'ok', tp: 'los', a: 5, h: 0, nfp: '' }, { st: 'ok', tp: 'esc', a: 4 }, { st: 'rev', tp: '', a: 1 }, { st: 'ok', tp: 'no', a: 50 }];
+    return { sin: dxfMetrado(A, T, Z, mpp, { e0: 0.2 }), con: dxfMetrado(A, T, Z, mpp, { hp: 3, e0: 0.2 }) };
+  });
+  /* sin altura: las columnas no suman; viga 0.30×0.60×5.60 = 1.008 m³ y (0.30 + 2×0.40)×5.60 = 6.16 m²; losa 20×0.20 = 4 m³ y 25 m² de fondo */
+  expect(r.sin.tot).toEqual({ conc: 5.01, enc: 31.16 });
+  expect(r.sin.av.length).toBe(6);   /* falta altura, muro, viga sin sección, viga por revisar, losa sin espesor, zona por revisar */
+  /* con 3 m: 2 columnas × 0.16 m² × 3 = 0.96 m³ y 2 × 1.60 m × 3 = 9.6 m² */
+  expect(r.con.sub.ver).toEqual({ conc: 0.96, enc: 9.6 }); expect(r.con.tot).toEqual({ conc: 5.97, enc: 40.76 });
+  expect(r.con.hue).toEqual({ esc: 4, duc: 0, vac: 0 }); expect(r.con.rows.map(x => x.g)).toEqual(['Columnas y placas', 'Vigas', 'Vigas', 'Losas', 'Losas']);
+  expect(errors).toEqual([]);
+});
+
 test('digitalizar (puras): tramos de viga de apoyo a apoyo, rótulos, motivos por revisar y decisiones del usuario', async ({ page }) => {
   const errors = await openApp(page, { as: 'admin', editar: false });
   const r = await page.evaluate(() => {
@@ -380,6 +398,15 @@ test('digitalizar › vigas: la app genera los tramos; Enter acepta, Supr descar
     await box.locator('[data-pdg="ok5"]').click();
     await expect.poll(() => page.evaluate(() => !!(PLB.get('EST_E03').dg || {}).los)).toBe(true);
   }
+  /* paso 6 · Resumen y metrado: la altura de entrepiso hace sumar las columnas; «Metrado confirmado» deja la constancia */
+  await box.locator('.pdgst[data-pdg="st:6"]').click();
+  await expect(box.locator('.pdgs')).toContainText('6 · Resumen y metrado');
+  const m0 = await page.evaluate(() => PDG.M.tot.conc);
+  page.once('dialog', d => d.accept('3'));
+  await box.locator('[data-pdg="rs:hp"]').click();
+  await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').dg || {}).hp)).toBe(3);
+  await expect.poll(() => page.evaluate(() => PDG.M.tot.conc)).toBeGreaterThan(m0);
+  if (await box.locator('[data-pdg="ok6"]').isEnabled()) { await box.locator('[data-pdg="ok6"]').click(); await expect.poll(() => page.evaluate(() => !!(PLB.get('EST_E03').dg || {}).res)).toBe(true); }
   expect(await page.evaluate(() => !!PLB.get('EST_E03').ok)).toBe(true);
   expect(errors).toEqual([]);
 });
