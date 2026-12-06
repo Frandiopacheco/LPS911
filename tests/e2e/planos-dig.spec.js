@@ -10,6 +10,24 @@ const memStorage = () => {
   window.plGet = async p => { const b = window.__ST.get(p); if (!b) throw new Error('404 ' + p); return b; };
 };
 
+test('vigas (puras): dos tramos casi encimados (líneas dobles) tienen clave propia y «No es viga» cae en el elegido, no en el primero', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  const r = await page.evaluate(() => {
+    /* 1 px = 1 cm. Cuatro caras verticales: dos líneas dobles a 1,5 cm → dos tramos con el mismo centro, de 0.825 y 0.855 m */
+    const mpp = 0.01; const R = { ej: [], col: [], tx: [], ln: [3000, 2000, 3000, 2140, 3001.5, 2000, 3001.5, 2140, 3084, 2000, 3084, 2140, 3085.5, 2000, 3085.5, 2140] };
+    const V = dxfVigas(R, [], mpp, []); const T = V.T.filter(t => t.d === 'v'); const b = T[1];
+    const V2 = dxfVigas(R, [], mpp, [{ k: 'vgNo', d: 'v', x: b.x, y: b.y, w: b.an, id: 'a' }]);
+    const V3 = dxfVigas(R, [], mpp, [{ k: 'vgNo', d: 'v', x: b.x, y: b.y, id: 'a' }]);   /* corrección de antes, sin ancho: como siempre, al primero */
+    return { n: T.length, same: T[0].x === T[1].x && T[0].y === T[1].y, keys: T.map(t => t.k), st2: V2.T.map(t => [t.an, t.st]), st3: V3.T.map(t => t.st) };
+  });
+  expect(r.n).toBe(2); expect(r.same).toBe(true);
+  expect(new Set(r.keys).size).toBe(2);
+  expect(r.st2.find(x => x[1] === 'no')[0]).toBe(r.st2[1][0]);   /* el segundo, por su ancho */
+  expect(r.st2.filter(x => x[1] === 'no').length).toBe(1);
+  expect(r.st3[0]).toBe('no');
+  expect(errors).toEqual([]);
+});
+
 test('digitalizar (puras): datos del membrete y del título, clase de cada apoyo y luz libre entre caras', async ({ page }) => {
   const errors = await openApp(page, { as: 'admin', editar: false });
   const r = await page.evaluate(() => {

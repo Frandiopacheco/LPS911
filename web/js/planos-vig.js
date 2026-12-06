@@ -44,7 +44,11 @@ function dxfApoHit(A,x0,y0,x1,y1){let mur='';for(const a of A){
   return mur}
 const dxfVgIn=(t,x,y,tol)=>{const dx=t.b[0]-t.a[0],dy=t.b[1]-t.a[1],l=Math.hypot(dx,dy)||1;const s=((x-t.a[0])*dx+(y-t.a[1])*dy)/l,c=Math.abs((x-t.a[0])*dy-(y-t.a[1])*dx)/l;return s>=-(tol||0)&&s<=l+(tol||0)&&c<=t.w/2+(tol||0)};
 /** el tramo al que apunta una corrección {d,x,y}: de su dirección, que contiene el punto, el de centro más cercano */
-function dxfVgAt(T,f){let b=null,bd=Infinity;for(const t of T){if(f.d&&t.d!==f.d)continue;if(!dxfVgIn(t,f.x,f.y,0.5))continue;const d=Math.hypot(t.x-f.x,t.y-f.y);if(d<bd){bd=d;b=t}}return b}
+/* Dos tramos pueden tener el mismo centro (una escalera: un par de caras dentro de otro, de 0,84 y 0,30 m). Sin el ancho, la corrección
+   caía siempre en el primero y «No es viga» no hacía nada sobre el elegido (el dueño, 06-12-2026): la corrección guarda su ancho `w` (m)
+   y aquí desempata. Las correcciones de antes, sin `w`, siguen resolviéndose igual. */
+function dxfVgAt(T,f){let b=null,bd=Infinity;const fw=typeof f.w==='number'&&f.k!=='vgAdd'?f.w:null;for(const t of T){if(f.d&&t.d!==f.d)continue;if(!dxfVgIn(t,f.x,f.y,0.5))continue;
+    const d=Math.hypot(t.x-f.x,t.y-f.y)+(fw!=null&&t.an>0?Math.abs(t.an-fw)*t.w/t.an:0);if(d<bd){bd=d;b=t}}return b}
 /** estado y grupo de un tramo según sus apoyos y su rótulo (las decisiones a mano mandan) */
 function dxfVgCls(t){const nAp=(t.ap[0]?1:0)+(t.ap[1]?1:0);t.mot=[];if(nAp<2)t.mot.push('ext');if(t.sec&&!t.cal)t.mot.push('ancho');if(!t.sec)t.mot.push('rot');
   if(t.man==='no')t.st='no';else if(t.man==='si'||t.man==='add')t.st='ok';else t.st=!t.sec&&(nAp===0||t.L<DXF_VG.min)?'desc':t.mot.length?'rev':'ok';
@@ -84,7 +88,9 @@ function dxfVigas(R,A,mpp,fixL){const K=dxfCaras(R.ln||[],mpp);const e=0.01/mpp,
       sec:f.b>0?{b:+f.b,h:f.h>0?+f.h:null,man:1}:null,cal:true,nom:'',eje:d==='x'?'':ejeDe(d,d==='h'?p[1]:p[0],d==='h'?p[0]:p[1],d==='h'?p[2]:p[3]),man:'add',fid:f.id||''})}
   for(const f of FX){if(f.k==='vgAdd'||typeof f.x!=='number')continue;const t=dxfVgAt(T,f);if(!t)continue;
     if(f.k==='vgNo')t.man='no';else if(f.k==='vgSi'){if(t.man!=='add')t.man='si'}else if(f.k==='vgSec'&&f.b>0){t.sec={b:+f.b,h:f.h>0?+f.h:null,man:1};t.cal=true}}
-  for(const t of T){delete t._o;delete t._sd;dxfVgCls(t);t.k=t.d+':'+Math.round(t.x)+','+Math.round(t.y)}
+  /* la clave de cada tramo es única: dos tramos casi encimados (líneas dobles del dibujo, un par de caras dentro de otro) compartían
+     clave y la pantalla elegía siempre el primero: el segundo no se podía descartar */
+  {const seen=new Map();for(const t of T){delete t._o;delete t._sd;dxfVgCls(t);let k=t.d+':'+Math.round(t.x)+','+Math.round(t.y);const n=seen.get(k)||0;seen.set(k,n+1);t.k=n?k+'#'+n:k}}
   const band=1/mpp;T.sort((p,q)=>Math.round(p.y/band)-Math.round(q.y/band)||p.x-q.x);
   return{T,caras:K.H.length+K.V.length,inc:K.inc,rot:{n:nRot,sin:sinRot}}}
 
@@ -138,7 +144,7 @@ async function pdgVgPut(p,ts,k,extra,msg){const T=PDG.VG.T;const F=palFix(p);con
   for(const f of F.L){if(!(k==='vgSec'?f.k==='vgSec':(f.k==='vgSi'||f.k==='vgNo')))continue;const t=dxfVgAt(T,f);if(t&&ts.includes(t))del.add(f.id)}
   if(k==='vgNo')for(const t of ts)if(t.fid)del.add(t.fid);   /* una viga trazada a mano que «no es viga» se quita */
   const L=F.L.filter(f=>!del.has(f.id));
-  if(k)for(const t of ts){if(k==='vgNo'&&t.fid)continue;if(k==='vgSi'&&(t.man==='add'||(t.st==='ok'&&!t.man)))continue;L.push({k,d:t.d,x:plr2(t.x),y:plr2(t.y),...(extra||{}),id:uid('fx'),...who})}
+  if(k)for(const t of ts){if(k==='vgNo'&&t.fid)continue;if(k==='vgSi'&&(t.man==='add'||(t.st==='ok'&&!t.man)))continue;L.push({k,d:t.d,x:plr2(t.x),y:plr2(t.y),w:t.an,...(extra||{}),id:uid('fx'),...who})}
   await palSet(p,{fix:{rev:p.rev||1,L}},msg)}
 async function pdgVgClick(k,p,b){const ed=plAlEd(p);const VG=PDG.VG;if(!VG)return;const s=pdgVgSel();
   if(b&&PDG.box)PDG.box.focus();   /* tras tocar un botón, Enter y Supr vuelven a ser de la viga elegida (no del botón) */
