@@ -261,7 +261,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       ${cats.length?`<table class="t csfst"><thead><tr><th>Partida</th><th>Rend.</th><th title="Personas que este frente tiene para la partida">Personas</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.name)}</td><td class="mono mu">${c.rend} ${esc(c.und||'')}</td><td><input class="ci csn" type="number" min="0" step="1" data-csfc="${esc(c.id)}" value="${cua[c.id]??''}" aria-label="Personas de ${esc(c.name)}"${dis}></td></tr>`).join('')}</tbody></table>`:''}
       ${ed?'<button type="button" class="ib" data-csz="frdel">Eliminar el frente</button>':''}</details>`}
   csSet('csszside',side);
-  csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
+  csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${f&&C&&C.pts?'<button type="button" class="ib" data-csa="exp" title="Descarga la sectorización de este nivel en PDF o DXF">⬇ Exportar…</button>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
   const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name+(frA(x)!=null?` · ${n0(frA(x))} m²`:''),sel:x.id===CSZ.fr})}
@@ -291,6 +291,7 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
     uiAsk({title:'Nombre del sector',text:`Hoy se llama «${L[i].n}». Si escribes el nombre de otro sector, los dos intercambian nombre. Déjalo vacío para volver al automático.`,input:{label:'Nombre nuevo',value:L[i].n},ok:'Guardar',cancel:'Volver'}).then(r=>{if(r===false||r==null)return;const t=String(r===true?'':r).trim().slice(0,12);
       const o=t?L.findIndex((s,j)=>j!==i&&s.n.toLowerCase()===t.toLowerCase()):-1;   /* el nombre ya es de otro sector: intercambian nombre (antes había que pasar por un nombre temporal) */
       csSzEdit(x=>{const nm={...(x.nm||{})};if(t)nm[i]=t;else delete nm[i];if(o>=0)nm[o]=L[i].n;x.nm=Object.keys(nm).length?nm:null});if(o>=0)toast(`${L[i].n} y ${L[o].n} intercambiaron nombre.`)});return true}
+  if(k==='exp'){if(typeof csxPop==='function')csxPop(b);return true}
   if(k==='lbl'){CSA.lbl=a;csaDraw();return true}if(k==='cut'){csaCut(+a);return true}if(k==='join'){if(CSZ.sel&&CSZ.sel.k==='s'&&CSA.s2>=0)csaJoin(CSZ.sel.i,CSA.s2);return true}if(k==='undo'){csaUndo();return true}if(k==='copy'){csaCopyPop(b);return true}if(k==='apply'){csSzApply(csaCtx().ref);return true}
   if(k==='lvctn'){const X=csaCtx();const ct=X.D&&X.D.M.ctn;if(X.f&&X.lam&&ct&&Array.isArray(ct.P)&&ct.P.length>=6&&csEd()){const had=!!(X.C&&CSZ.v&&CSZ.v.fr===X.f.id&&(CSZ.v.jun||[]).length);csaFset(X.f,csaCpatch(X.f,X.ref,X.lam.id,ct.P.map(v=>Math.round(v*X.D.f*10)/10)),had);if(had)csaPropose()}return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
