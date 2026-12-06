@@ -1303,14 +1303,14 @@ function ambMap(host,o){const bs=basesOf(o.pid);
   /* o.pins = [{id,x,y,t,c,sel,tip}]: puntos numerados que se tocan (Matriz › Gráfico › Observaciones, matriz-obs.js); el toque llega a onPick con su id */
   for(const p of o.pins||[])labels.push({id:p.id,x:p.x,y:p.y,t:p.t,c:p.c,f:'#fff',nb:true,tip:p.tip||'',cls:'mobpin'+(p.sel?' sel':'')+(p.cls?' '+p.cls:'')});
   if(M!==I){svg=`<g transform="${cssM(M)}">${svg}</g>`;labels.forEach(l=>{const p=ap(M,l);l.x=p.x;l.y=p.y})}
-  if(v._svgH!==svg){v.svg.innerHTML=svg;v._svgH=svg}v.labels=labels;host._hL=o.edit&&!o.draw?ambHandles(unflat(o.edit.pts),o.edit.noMid):[];v.handles=hDisp(host._hL,M);v.apply();return base}
+  if(v._svgH!==svg){v.svg.innerHTML=svg;v._svgH=svg}v.labels=labels;host._hL=o.edit&&!o.draw?ambHandles(unflat(o.edit.pts),o.edit.noMid,o.edit.faces):[];v.handles=hDisp(host._hL,M);v.apply();return base}
 /** puntos de ajuste llevados a la pantalla (o.M) */
 function hDisp(H,M){if(M===I||!M)return H;const r=Math.atan2(M.b,M.a)*180/Math.PI;return H.map(h=>({...h,...ap(M,h),rot:h.rot!=null?Math.round(h.rot+r):h.rot}))}
 /* puntos para ajustar la forma: las esquinas y, en el medio de cada cara, una barra que mueve la cara entera (28-10-2026, con el dueño).
    Una cara es un tramo recto de bordes seguidos (puede tener esquinas intermedias, p. ej. las de un vecino). Doble clic en un borde agrega una esquina. */
 function geoFaces(P){const n=P.length;if(n<3)return[];const col=i=>{const a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];const L=Math.hypot(c.x-a.x,c.y-a.y)||1;return Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))/L<Math.max(.6,L*.004)};
   let s0=0;while(s0<n&&col(s0))s0++;if(s0===n)return[];const F=[];let cur=[s0];for(let k=1;k<=n;k++){const i=(s0+k)%n;cur.push(i);if(!col(i)||k===n){F.push(cur);cur=[i]}}return F}
-function ambHandles(P,noMid){const H=P.map(p=>({x:p.x,y:p.y}));if(noMid)return H;
+function ambHandles(P,noMid,faces){const H=faces?[]:P.map(p=>({x:p.x,y:p.y}));if(noMid)return H;   /* faces: solo las caras (o.edit.faces), sin esquinas */
   geoFaces(P).forEach(F=>{const a=P[F[0]],b=P[F[F.length-1]];const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;const ver=Math.abs(Math.cos(ang*Math.PI/180))<.5;
     H.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,face:F,rot:Math.round(ang),cls:'mid face '+(ver?'fv':'fh'),tip:'Arrastra para mover toda la cara · doble clic en un borde agrega una esquina'})});return H}
 const lineX=(p,u,q,v)=>{const den=u.x*v.y-u.y*v.x;if(Math.abs(den)<1e-6)return null;const t=((q.x-p.x)*v.y-(q.y-p.y)*v.x)/den;return{x:p.x+u.x*t,y:p.y+u.y*t}};
@@ -1338,7 +1338,7 @@ function ambMapEvents(host){let dn=null,drag=null;const R=v=>Math.round(v*10)/10
   const linkP=()=>{const m=new Map();for(const L of(host._o&&host._o.edit&&host._o.edit.link)||[])m.set(L.id,unflat(L.pts));return m};
   const paint=(P,LP)=>{const v=host._v;const el=v.svg.querySelector('[data-edit]');if(el)el.setAttribute('points',P.map(p=>p.x+','+p.y).join(' '));const ln=v.svg.querySelector('[data-editl]');if(ln&&P.length>1){ln.setAttribute('x1',P[0].x);ln.setAttribute('y1',P[0].y);ln.setAttribute('x2',P[1].x);ln.setAttribute('y2',P[1].y)}
     if(LP)for(const[id,Q]of LP){const pe=v.svg.querySelector(`polygon[data-sid="${CSS.escape(String(id))}"]`);if(pe)pe.setAttribute('points',Q.map(p=>p.x+','+p.y).join(' '))}
-    host._hL=ambHandles(P,host._o&&host._o.edit&&host._o.edit.noMid);v.handles=hDisp(host._hL,MM());v.apply()};
+    host._hL=ambHandles(P,host._o&&host._o.edit&&host._o.edit.noMid,host._o&&host._o.edit&&host._o.edit.faces);v.handles=hDisp(host._hL,MM());v.apply()};
   const done=(P,LP)=>{const oo=host._o;if(!oo||!oo.onEdit)return;const ch={};if(LP)for(const[id,Q]of LP)ch[id]=flat(Q);oo.onEdit(flat(P),LP&&LP.size?ch:null)};
   host.addEventListener('pointerdown',e=>{const oo=host._o;if(!oo||e.button>0)return;const h=e.target.closest&&e.target.closest('.pvh');
     if(h&&oo.edit&&!oo.draw){e.stopPropagation();e.preventDefault();try{host.setPointerCapture(e.pointerId)}catch(_){}const P=unflat(oo.edit.pts);const hh=(host._hL||[])[+h.dataset.h];if(!hh)return;const links=oo.edit.link||[];const LP=linkP();const tol=Math.max(.8,2/zk());
@@ -1361,7 +1361,7 @@ function ambMapEvents(host){let dn=null,drag=null;const R=v=>Math.round(v*10)/10
   host.addEventListener('pointerup',up,true);host.addEventListener('pointercancel',up,true);
   host.addEventListener('dblclick',e=>{const oo=host._o;if(oo&&oo.draw==='poly'&&oo.onPolyClose){e.preventDefault();oo.onPolyClose();return}
     /* doble clic en un borde de la forma elegida: agrega una esquina (también en las vecinas que comparten ese borde) */
-    if(!oo||!oo.edit||oo.edit.noMid||oo.draw)return;const v=host._v;const w=W(e);const P=unflat(oo.edit.pts);let best=null;
+    if(!oo||!oo.edit||oo.edit.noMid||oo.edit.faces||oo.draw)return;const v=host._v;const w=W(e);const P=unflat(oo.edit.pts);let best=null;
     P.forEach((a,i)=>{const b=P[(i+1)%P.length];const L2=(b.x-a.x)**2+(b.y-a.y)**2||1;const t=((w.x-a.x)*(b.x-a.x)+(w.y-a.y)*(b.y-a.y))/L2;if(t<=.02||t>=.98)return;const q={x:R(a.x+t*(b.x-a.x)),y:R(a.y+t*(b.y-a.y))};const d=Math.hypot(q.x-w.x,q.y-w.y)*zk();if(d<14&&(!best||d<best.d))best={i,q,d}});
     if(!best)return;e.preventDefault();e.stopPropagation();addVert(P,best.i,best.q)});
   /* agrega una esquina en el borde i (también en las formas vecinas que tienen ese borde) */
@@ -1369,7 +1369,7 @@ function ambMapEvents(host){let dn=null,drag=null;const R=v=>Math.round(v*10)/10
     for(const[,Q]of LP)for(let j=0;j<Q.length;j++){const a=Q[j],b=Q[(j+1)%Q.length];const L2=(b.x-a.x)**2+(b.y-a.y)**2||1;const t=((q.x-a.x)*(b.x-a.x)+(q.y-a.y)*(b.y-a.y))/L2;if(t<=1e-3||t>=1-1e-3)continue;const d=Math.hypot(a.x+t*(b.x-a.x)-q.x,a.y+t*(b.y-a.y)-q.y);if(d<tol){Q.splice(j+1,0,{...q});ch=true;break}}
     done(P,ch?LP:null)};
   /* clic derecho (o mantener pulsado) en una esquina o en la barra de una cara: agregar o quitar esquinas (28-10-2026, con el dueño) */
-  host.addEventListener('contextmenu',e=>{const oo=host._o;const h=e.target.closest&&e.target.closest('.pvh');if(!h||!oo||!oo.edit||oo.edit.noMid||oo.draw)return;e.preventDefault();e.stopPropagation();
+  host.addEventListener('contextmenu',e=>{const oo=host._o;const h=e.target.closest&&e.target.closest('.pvh');if(!h||!oo||!oo.edit||oo.edit.noMid||oo.edit.faces||oo.draw)return;e.preventDefault();e.stopPropagation();
     const hh=(host._hL||[])[+h.dataset.h];if(!hh)return;const P=unflat(oo.edit.pts);const n=P.length;const mid=(a,b)=>({x:R((a.x+b.x)/2),y:R((a.y+b.y)/2)});
     if(hh.face){const F=hh.face;const a=P[F[0]],b=P[F[F.length-1]];const c=mid(a,b);/* el borde de la cara donde cae su centro */let k=F[0];for(let j=0;j+1<F.length;j++){const p=P[F[j]],q=P[F[j+1]];const t=((c.x-p.x)*(q.x-p.x)+(c.y-p.y)*(q.y-p.y))/(((q.x-p.x)**2+(q.y-p.y)**2)||1);if(t>=0&&t<=1){k=F[j];break}}
       openPop(h,`<button data-do="fc">Agregar vértice en el centro de esta cara</button>`,{fc:()=>addVert(unflat(oo.edit.pts),k,c)});return}

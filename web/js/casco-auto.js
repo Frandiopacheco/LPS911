@@ -12,7 +12,7 @@
    Los datos son los mismos de antes (`cs_kfr.cE`, `cs_ksec` modo juntas + `auto {crit,n,dir,by}`), así «Aplicar a niveles», el Tren
    y Niveles no cambian. Sin planta digitalizada la vista lo dice y ofrece las herramientas de dibujo anteriores. */
 
-const CSA={split:false};
+const CSA={split:false,neu:false,adj:false};
 /* ---------- partidas del catálogo ↔ metrado del plano ---------- */
 function csaCatK(c){const u=String(c.und||'').toLowerCase().replace('3','³').replace('2','²').trim();const n=String(c.name||'').toLowerCase();const ver=/vertical|column|placa/.test(n);
   if(u==='m³')return ver?'vc':/losa|viga|horizontal|techo/.test(n)?'hc':'';
@@ -112,6 +112,11 @@ async function csaSplit(a,b){const X=csaCtx(),f=X.f,C=X.C;if(!f||!C||!C.pts||!cs
   try{await fcol('kfr').doc(id).set(d)}catch(e){toast('No se pudo crear: '+(e&&e.code||e));return}KFR.set(id,{...d,id});
   if(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.jun||[]).length){CSZ.sel=null;csSzEdit(x=>{x.jun=[];x.ord=null})}
   csFrSet({cE:{...C,pts:csgFlat(L[0])}});toast(`${d.name} creado: propón los sectores de cada frente`)}
+/** frente nuevo con el rectángulo dibujado sobre la planta (mismos niveles y capacidad que el frente elegido) */
+async function csaNew(pts){const X=csaCtx(),f=X.f;if(!X.lam||!X.ref||!csEd()||!Array.isArray(pts)||pts.length<6){csaDraw();return}
+  const all=csFrs(),P=niveles();const used=new Set(all.map(x=>String(x.code||'').toUpperCase()));let c='A';for(const ch of'ABCDEFGHIJ')if(!used.has(ch)){c=ch;break}const id=uid('fr');
+  const d={name:'Frente '+c,code:c,color:CS_FRCOL[all.length%CS_FRCOL.length],from:(f&&f.from)||(P[0]||{}).id||'',to:(f&&f.to)||(P[P.length-1]||{}).id||'',order:all.length,cua:{},vac:f?f.vac??null:null,by:me.email,t:NOW(),cE:{ref:X.ref,vista:X.lam.id,pts:pts.map(v=>Math.round(v*10)/10)}};
+  try{await fcol('kfr').doc(id).set(d)}catch(e){toast('No se pudo crear: '+(e&&e.code||e));csaDraw();return}KFR.set(id,{...d,id});CSZ.fr=id;CSZ.v=null;CSZ.vid='';CSZ.sel=null;csSzDraw();toast(`${d.name} creado: ajusta sus caras y propón sus sectores`)}
 
 function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaCtx(),f=X.f,C=X.C,lam=X.lam,D=X.D;const host=document.getElementById('csszmap'),hint=document.getElementById('csszhint');const API=window.__plano;
   const old='';   /* las pantallas antiguas (dibujar a mano, Niveles) ya no se ofrecen: 06-12-2026, pedido del dueño */const chips=()=>csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('');const empty=h=>{csSet('csszh',csFrs().length?`<div class="csszr">${chips()}</div>`:'');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
@@ -134,6 +139,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   const v=f&&C&&C.pts?csSzCur(f):null;const E=v?csSzEval(v,f):null;const o=csaOpt(v,f,C);const J=v&&v.mode!=='f'?(v.jun||[]):[];const n2=x=>(+x||0).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1});
   /* cabecera */
   csSet('csszh',`<div class="csszr">${csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('')}
+    ${ed?`<button type="button" class="ib${CSA.neu?' on':''}" data-csa="neu" title="Arrastra un rectángulo sobre la planta: es el contorno del frente nuevo; después lo ajustas moviendo sus caras">＋ Frente</button>`:''}${f&&C&&C.pts&&ed&&E&&E.n?`<button type="button" class="ib${CSA.adj?' on':''}" data-csa="adj" title="Mueve las caras del frente para agrandarlo o achicarlo; los sectores se vuelven a proponer">⤢ Ajustar frente</button>`:''}
     ${f&&C&&C.pts&&ed?`<button type="button" class="ib${CSA.split?' on':''}" data-csa="split" title="Dos toques sobre la planta: la junta parte este frente en dos (torres, bloques separados por junta)">✂ Partir en frentes</button>`:''}
     ${v&&ed?`<button type="button" class="ib" data-csz="undo"${CSZ.hist.length?'':' disabled'} title="Ctrl+Z">↶ Deshacer</button>`:''}<span class="mu" id="csszsv"></span><span style="flex:1"></span><span class="mu">${esc(p.cod)} rev. ${p.rev||1} · planta digitalizada</span></div>`);
   csSet('csszsc',csScaleBadge(lam));
@@ -171,17 +177,18 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente (aplicada a los niveles)</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csz="apply">Aplicar a niveles…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
-  const shapes=[];for(const x of csFrs()){const c=csFrC(x,'E');if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
-  if(E)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?` · ${n2(E.dig[i].hor)} m³`:''),sel:CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i,op:.26,sop:.45}));
-  const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));const selJ=ed&&!CSA.split&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;
-  const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),draw:CSA.split&&ed?'poly':null,tmp:CSA.split?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:null,
-    onEdit:pts=>{const i=selJ,vt=csaVert(J[i]);const Q=csUnflat(pts);const s0=(vt?(Q[0].x+Q[1].x)/2:(Q[0].y+Q[1].y)/2)/D.f;const P=C.pts.map(x=>x/D.f);const st=.05/D.M.mpp;let best=s0,bs=-1e9;
+  const shapes=[];for(const x of csFrs()){const c=csFrC(x,'E');if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
+  if(E&&!CSA.adj)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?` · ${n2(E.dig[i].hor)} m³`:''),sel:CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i,op:.26,sop:.45}));
+  const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));const selJ=ed&&!CSA.split&&!CSA.neu&&!CSA.adj&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;const adjOn=ed&&!CSA.split&&!CSA.neu&&selJ<0&&f&&C&&C.pts&&C.ref===X.ref&&(CSA.adj||!(E&&E.n));
+  const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),draw:CSA.neu&&ed?'rect':CSA.split&&ed?'poly':null,tmp:CSA.split?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:adjOn?{pts:C.pts,faces:true}:null,
+    onDrawn:pts=>{CSA.neu=false;csaNew(pts)},
+    onEdit:pts=>{if(selJ<0){/* contorno del frente: se guarda y, si ya tenía sectores, se vuelven a proponer con las mismas opciones */const had=!!(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.jun||[]).length);csFrSet({cE:{...C,pts}});if(had)csaPropose();return}const i=selJ,vt=csaVert(J[i]);const Q=csUnflat(pts);const s0=(vt?(Q[0].x+Q[1].x)/2:(Q[0].y+Q[1].y)/2)/D.f;const P=C.pts.map(x=>x/D.f);const st=.05/D.M.mpp;let best=s0,bs=-1e9;
       const rg=csaRg(J[i],D.f);for(let k=-12;k<=12;k++){const s=s0+k*st;const sc=csaQ(D.M,P,vt,s,rg).q-.02*Math.abs(k);if(sc>bs){bs=sc;best=s}}csSzEdit(x=>{x.jun=csaMove(x.jun,i,best*D.f)})},
     onPoly:pt=>{CSZ.tmp=[...CSZ.tmp,pt];if(CSA.split&&CSZ.tmp.length===2){const[a,b]=CSZ.tmp;CSZ.tmp=[];CSA.split=false;csaSplit(a,b);return}csaDraw()},onPolyClose:()=>{CSZ.tmp=[];csaDraw()},
     onPick:(hit,w)=>{const z=host._v&&host._v.z||1;let best=-1,bd=14/z;J.forEach((j,i)=>{const d=csgDS(w,{x:j[0],y:j[1]},{x:j[2],y:j[3]});if(d<bd){bd=d;best=i}});
       if(best>=0)CSZ.sel={k:'j',i:best};else if(hit&&/^s\d+$/.test(hit))CSZ.sel={k:'s',i:+hit.slice(1)};else if(hit&&hit.startsWith('f:')&&hit.slice(2)!==CSZ.fr){CSZ.fr=hit.slice(2);CSZ.v=null;CSZ.vid='';CSZ.sel=null}else CSZ.sel=null;csaDraw()}};
   API.ambMap(host,om);if(host._img!==lam.id){host._img=lam.id;API.imgURL(lam,'f').then(()=>{if(document.getElementById('csszmap')===host)csSzDraw()}).catch(()=>{})}
-  const t=CSA.split?(CSZ.tmp.length?'Toca el segundo punto de la junta entre frentes.':'Toca dos puntos de la junta que separa los frentes: se prolonga sola hasta el borde. Esc para salir.'):!f?'':!v||!J.length&&!(v&&v.auto)?'Elige el criterio y pulsa «Proponer sectores».':selJ>=0?'Arrastra un extremo de la junta: se acomoda sola al tercio central de las vigas. Supr la quita.':ed&&J.length?'Toca una junta para moverla.':'';
+  const t=CSA.neu?'Arrastra un rectángulo sobre la planta: es el contorno del frente nuevo. Esc para salir.':CSA.adj?'Arrastra la barra de una cara para mover el borde del frente. Los sectores se vuelven a proponer. Esc para salir.':CSA.split?(CSZ.tmp.length?'Toca el segundo punto de la junta entre frentes.':'Toca dos puntos de la junta que separa los frentes: se prolonga sola hasta el borde. Esc para salir.'):!f?'':!v||!J.length&&!(v&&v.auto)?'Elige el criterio y pulsa «Proponer sectores». Para cambiar el tamaño del frente, arrastra la barra de una de sus caras.':selJ>=0?'Arrastra un extremo de la junta: se acomoda sola al tercio central de las vigas. Supr la quita.':ed&&J.length?'Toca una junta para moverla.':'';
   hint.innerHTML=esc(t);hint.hidden=!t}
 
 function csaClick(e){const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return false;const t=e.target;const jr=t.closest('[data-csaj]');const b=t.closest('[data-csa]');
@@ -191,7 +198,9 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
     API.lamFromPlb(c,a,{quiet:true}).then(()=>toast('Planta vinculada al nivel')).catch(err=>toast('No se pudo vincular: '+(err&&err.message||err))).finally(()=>{CSA.busy=false;csSzDraw()});return true}
   if(k==='moveref'){const f=csSzFr();if(!f||!csEd())return true;uiAsk({title:`Pasar ${f.name} a la planta digitalizada`,text:'Se quita el contorno que el frente tiene sobre la otra planta. Los sectores ya aplicados a los niveles no cambian.',ok:'Pasar',cancel:'Volver',tone:'warn'}).then(ok=>{if(!ok)return;CSZ.v=null;CSZ.vid='';csFrSet({cE:null})});return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'||k==='by'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
-  else if(k==='split'){CSA.split=!CSA.split;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
+  else if(k==='neu'){CSA.neu=!CSA.neu;CSA.split=false;CSA.adj=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
+  else if(k==='adj'){CSA.adj=!CSA.adj;CSA.split=false;CSA.neu=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
+  else if(k==='split'){CSA.neu=false;CSA.adj=false;CSA.split=!CSA.split;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
   else if(k==='alb'){U.csSzV='sec';CSZ.fg='A';CSZ.v=null;CSZ.vid='';saveUI();render()}
   else if(k==='jm'||k==='jx'){const X=csaCtx(),v=CSZ.v,i=+a;if(!v||!X.D||!(v.jun||[])[i])return true;
     if(k==='jx'){CSZ.sel=null;csSzEdit(x=>{x.jun=x.jun.filter((_,q)=>q!==i);x.ord=null;if(x.auto)x.auto={...x.auto,crit:'n',n:x.jun.length+1}})}
@@ -202,4 +211,4 @@ function csaChange(e){const root=document.getElementById('cssz');if(!root||root.
   if(k==='n'){csaPropose({crit:'n',n:Math.max(1,Math.min(40,Math.round(+t.value)||1))});return true}
   if(k==='vac'){const f=csSzFr();if(!f)return true;const val=t.value===''?null:Math.max(0,+t.value);csFrSet({vac:val});if(val>0)csaPropose({crit:'cap'});return true}
   return false}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!CSA.split)return;const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return;CSA.split=false;CSZ.tmp=[];csaDraw()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!(CSA.split||CSA.neu||CSA.adj))return;const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return;CSA.split=false;CSA.neu=false;CSA.adj=false;CSZ.tmp=[];csaDraw()});
