@@ -133,7 +133,10 @@ async function csaCopy(src){const X=csaCtx(),f=X.f;if(!f||!X.lam||!csEd()||src==
 function csaCopyPop(btn){const X=csaCtx();if(!X.f)return;const L=csaSrcs(X.f,X.ref);if(!L.length){toast('Ningún otro nivel de este frente tiene sectores todavía.');return}const H={};L.forEach((p,i)=>{H['c'+i]=()=>csaCopy(p.id)});
   openPop(btn,L.map((p,i)=>`<button data-do="c${i}">${esc(p.name)}</button>`).join(''),H)}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);
-function csaOpt(v,f,C){const a=(v&&v.auto)||{};const bb=C&&C.pts?csgBB(csUnflat(C.pts)):{w:1,h:0};
+/* qué se reparte parejo ya no se elige (06-12-2026): lo da el criterio. Por vaciado → concreto de techo; por área → área; N.º de sectores → concreto y encofrado */
+const csaBy=c=>c==='cap'?'conc':c==='area'?'area':'amb';
+function csaOpt(v,f,C){const o=csaOpt0(v,f,C);o.by=csaBy(o.crit);return o}
+function csaOpt0(v,f,C){const a=(v&&v.auto)||{};const bb=C&&C.pts?csgBB(csUnflat(C.pts)):{w:1,h:0};
   return{am:a.am>0?+a.am:200,crit:['n','cap','area'].includes(a.crit)?a.crit:(f&&f.vac>0?'cap':'n'),n:a.n>0?+a.n:((v&&v.jun)||[]).length?v.jun.length+1:4,dir:['h','v','b'].includes(a.dir)?a.dir:(bb.w>=bb.h?'v':'h'),by:['conc','enc','amb','area'].includes(a.by)?a.by:'amb'}}
 const csaJun=(D,C,vert,s)=>{const bb=csgBB(csUnflat(C.pts));const c=Math.round(s*D.f*10)/10;return vert?[c,bb.y-2,c,bb.y+bb.h+2]:[bb.x-2,c,bb.x+bb.w+2,c]};
 /** mueve la junta i a la coordenada c (lámina) sin cambiar su largo; las juntas perpendiculares que terminaban en ella la siguen */
@@ -141,7 +144,7 @@ function csaMove(J,i,c){const j=J[i],vt=csaVert(j),old=vt?j[0]:j[1];c=Math.round
     if(vt){if(Math.abs(n[0]-old)<3)n[0]=c;if(Math.abs(n[2]-old)<3)n[2]=c}else{if(Math.abs(n[1]-old)<3)n[1]=c;if(Math.abs(n[3]-old)<3)n[3]=c}return n})}
 const csaRg=(j,f)=>{const vt=csaVert(j);const a=(vt?j[1]:j[0])/f,b=(vt?j[3]:j[2])/f;return[Math.min(a,b),Math.max(a,b)]};
 /** propone (o vuelve a proponer) los sectores del frente con las opciones dadas */
-function csaPropose(chg){const X=csaCtx(),f=X.f,C=X.C,D=X.D;if(!f||!C||!C.pts||!D||!csEd())return;if(!CSZ.v||CSZ.v.fr!==f.id)csSzCur(f);const o={...csaOpt(CSZ.v,f,C),...(chg||{})};
+function csaPropose(chg){const X=csaCtx(),f=X.f,C=X.C,D=X.D;if(!f||!C||!C.pts||!D||!csEd())return;if(!CSZ.v||CSZ.v.fr!==f.id)csSzCur(f);const o={...csaOpt(CSZ.v,f,C),...(chg||{})};o.by=csaBy(o.crit);
   if(o.crit==='cap'&&!(f.vac>0)){if(!CSZ.v||CSZ.v.fr!==f.id){csSzNew(f);CSZ.v.n='Propuesta'}csSzEdit(x=>{x.auto={crit:'cap',n:o.n,dir:o.dir,by:o.by,am:o.am}});toast('Escribe la capacidad de vaciado del frente (m³/día).');return}
   const R=csaAuto(D.M,C.pts.map(v=>v/D.f),{...o,vac:+f.vac||0});if(R&&o.crit==='area'&&!(R.totA>0)){toast('La planta no tiene losas digitalizadas dentro del frente.');return}if(!R){toast('La planta no tiene losas ni vigas digitalizadas dentro del frente.');return}
   /* juntas en la lámina: primero las que separan franjas (de lado a lado), luego las de cada franja (solo dentro de ella) */
@@ -212,8 +215,9 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   if(!CSZ.sel||CSZ.sel.k!=='s'||!E||!E.sec[CSA.s2]||CSA.s2===CSZ.sel.i)CSA.s2=-1;
   const selJ=ed&&!CSA.split&&!CSA.neu&&!CSA.adj&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;const adjOn=ed&&!CSA.split&&!CSA.neu&&selJ<0&&f&&C&&C.pts&&C.ref===X.ref&&(CSA.adj||!(E&&E.n));
   const lbl=CSA.lbl||(o.crit==='area'?'a':'c');   /* qué número lleva cada sector en el plano: lo elige el usuario; si no, sigue al criterio */
+  const frA=x=>{const c=csFrCL(x,X.ref);if(!c||!c.pts||c.ref!==X.ref)return null;const m=csDigMet(D,c.pts);return m?m.los.a+m.vig.fon:null};const n0=x=>Math.round(x).toLocaleString('es-PE');
   /* cabecera */
-  csSet('csszh',`<div class="csszr">${csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('')}
+  csSet('csszh',`<div class="csszr">${csFrs().map(x=>{const a=frA(x);return`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"${a!=null?` title="Área efectiva de losa y vigas en este nivel, sin escaleras, ductos ni vacíos"`:''}><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}${a!=null?` <span class="csfra">${n0(a)} m²</span>`:''}</button>`}).join('')}
     ${ed?`<button type="button" class="ib${CSA.neu&&!CSA.redo?' on':''}" data-csa="neu" title="Frente nuevo: dibuja su contorno con un rectángulo o punto a punto">＋ Frente</button>`:''}${ed&&f&&C&&C.pts?`<button type="button" class="ib${CSA.redo?' on':''}" data-csa="redo" title="Vuelve a trazar el contorno de este frente punto a punto (para dejar fuera una escalera, un ducto, una esquina)">✎ Redibujar</button>`:''}${f&&C&&C.pts&&ed&&E&&E.n?`<button type="button" class="ib${CSA.adj?' on':''}" data-csa="adj" title="Mueve las caras del frente para agrandarlo o achicarlo; los sectores se vuelven a proponer">⤢ Ajustar frente</button>`:''}
     ${f&&ed&&csaSrcs(f,X.ref).length?`<button type="button" class="ib" data-csa="copy" title="Trae a este nivel el contorno y las juntas de otro nivel del frente; después los ajustas">⧉ Copiar de otro nivel…</button>`:''}
     ${f&&C&&C.pts&&ed?`<button type="button" class="ib${CSA.split?' on':''}" data-csa="split" title="Dos toques sobre la planta: la junta parte este frente en dos (torres, bloques separados por junta)">✂ Partir en frentes</button>`:''}
@@ -231,7 +235,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       <div class="csaop"><label>Criterio</label>${seg('crit',[['cap','Por vaciado','El menor número de sectores donde cada vaciado de losa y vigas cabe en la capacidad diaria'],['area','Por área','Sectores de un área en planta parecida a la que indiques (losa y vigas)'],['n','N.º de sectores','Tú dices cuántos; la app los equilibra']])}
         ${o.crit==='cap'?`<label class="cssml">Capacidad <input class="tin csain" type="number" min="0" step="any" data-csa="vac" value="${f.vac??''}" placeholder="m³/día"${dis}> m³/día</label>`:o.crit==='area'?`<label class="cssml">Área por sector <input class="tin csain" type="number" min="10" step="10" data-csa="am" value="${o.am}"${dis}> m²</label>`:`<label class="cssml">Sectores <input class="tin csain" type="number" min="1" max="40" step="1" data-csa="n" value="${o.n}"${dis}></label>`}</div>
       <div class="csaop"><label>Juntas</label>${seg('dir',[['v','┃ Verticales','El tren avanza de izquierda a derecha en el plano'],['h','━ Horizontales','El tren avanza de arriba hacia abajo en el plano'],['b','╋ Ambas','Dos franjas a lo largo del lado mayor, cada una con sus juntas: el tren va por una y vuelve por la otra (con 4 sectores o más)']])}${v&&ed&&J.length?'<button type="button" class="ib" data-csz="rev" title="Invierte el orden del tren">⇄ Invertir orden</button>':''}</div>
-      <div class="csaop"><label>Equilibrar</label>${seg('by',[['conc','Concreto','Concreto de losa y vigas de cada sector'],['enc','Encofrado','Encofrado de losa y vigas de cada sector'],['amb','Ambos','Concreto y encofrado, con el mismo peso'],['area','Área','Área en planta de losa y vigas']])}</div>
+      <p class="mu csfemp" id="csaby">Reparte parejo ${o.by==='conc'?'el concreto de techo':o.by==='area'?'el área':'el concreto y el encofrado de techo'}.</p>
       ${ed?`<button type="button" class="ib${v&&J.length?'':' pri'}" data-csa="prop">${v&&(J.length||v.auto)?'Proponer de nuevo':'Proponer sectores'}</button>${v&&J.length?' <span class="note">Vuelve a calcular las juntas (pierdes los ajustes a mano; hay Deshacer).</span>':''}`:''}</div>`;
     const vAvg=E&&E.dig&&E.n>1?E.dig.reduce((s,m)=>s+m.ver.conc,0)/E.n:0;const vHi=m=>vAvg>0&&m.ver.conc>vAvg*1.5&&m.ver.conc-vAvg>1;
     /* balance de la alternativa: diferencia entre el sector más cargado y el más liviano, sobre el promedio */
@@ -260,7 +264,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
-  const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
+  const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name+(frA(x)!=null?` · ${n0(frA(x))} m²`:''),sel:x.id===CSZ.fr})}
   if(E&&!CSA.adj)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?(lbl==='a'?` · ${n2(E.dig[i].los.a+E.dig[i].vig.fon)} m²`:lbl==='e'?` · ${n2(E.dig[i].vig.enc+E.dig[i].los.enc)} m² enc.`:lbl==='v'?` · ${n2(E.dig[i].ver.conc)} m³ vert.`:` · ${n2(E.dig[i].hor)} m³`):''),sel:(CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i)||CSA.s2===i,op:.26,sop:.45}));
   if(selJ>=0&&C&&C.pts){const j=J[selJ],vt=csaVert(j);(csaQ(D.M,C.pts.map(x=>x/D.f),vt,(vt?j[0]:j[1])/D.f,csaRg(j,D.f),true).F||[]).forEach((Q,k)=>shapes.push({id:'x'+k,kind:'a',pts:Q.map(v=>Math.round(v*D.f*10)/10),c:'#D32F2F',label:'⚠',op:.4,sop:.4}))}
   const ter=selJ>=0&&C&&C.pts?csaTer(D,C.pts.map(x=>x/D.f),csaVert(J[selJ]),csaRg(J[selJ],D.f)):null;
@@ -288,7 +292,7 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
       if(t&&L.some((s,j)=>j!==i&&s.n.toLowerCase()===t.toLowerCase())){toast('Ya hay otro sector con ese nombre.');return}csSzEdit(x=>{const nm={...(x.nm||{})};if(t)nm[i]=t;else delete nm[i];x.nm=Object.keys(nm).length?nm:null})});return true}
   if(k==='lbl'){CSA.lbl=a;csaDraw();return true}if(k==='cut'){csaCut(+a);return true}if(k==='join'){if(CSZ.sel&&CSZ.sel.k==='s'&&CSA.s2>=0)csaJoin(CSZ.sel.i,CSA.s2);return true}if(k==='undo'){csaUndo();return true}if(k==='copy'){csaCopyPop(b);return true}if(k==='apply'){csSzApply(csaCtx().ref);return true}
   if(k==='lvctn'){const X=csaCtx();const ct=X.D&&X.D.M.ctn;if(X.f&&X.lam&&ct&&Array.isArray(ct.P)&&ct.P.length>=6&&csEd()){const had=!!(X.C&&CSZ.v&&CSZ.v.fr===X.f.id&&(CSZ.v.jun||[]).length);csaFset(X.f,csaCpatch(X.f,X.ref,X.lam.id,ct.P.map(v=>Math.round(v*X.D.f*10)/10)),had);if(had)csaPropose()}return true}
-  if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'||k==='by'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
+  if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
   else if(k==='neu'||k==='redo'){const go=(m,r)=>{CSA.neu=m;CSA.redo=!!r;CSA.split=false;CSA.adj=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()};if(CSA.neu){go(false);return true}
     if(k==='redo')go('poly',true);else openPop(b,'<button data-do="r">▭ Rectángulo (arrastrar)</button><button data-do="p">⬠ Polígono punto a punto</button>',{r:()=>go('rect'),p:()=>go('poly')})}
   else if(k==='adj'){CSA.adj=!CSA.adj;CSA.split=false;CSA.neu=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()}

@@ -175,6 +175,10 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(await page.evaluate(() => document.getElementById('csszmap')._o.shapes.find(s => s.id === 's0').label)).toMatch(/m²$/);
   expect(await page.evaluate(() => JSON.stringify(CSZ.v.jun))).toBe(jv0);
   await page.evaluate(() => { CSA.lbl = ''; csaDraw(); });
+  /* ya no hay «Equilibrar»: lo da el criterio; y cada frente muestra su área efectiva en su botón */
+  await expect(page.locator('[data-csa^="by:"]')).toHaveCount(0);
+  expect(await page.evaluate(() => [csaBy('cap'), csaBy('area'), csaBy('n')])).toEqual(['conc', 'area', 'amb']);
+  await expect(page.locator('[data-cszf] .csfra').first()).toHaveText(/\d m²$/);
   /* huecos por sector: una zona marcada como escalera dentro del sector se cuenta aparte y no entra en el m² */
   expect(await page.evaluate(() => { const zc = new Int32Array(60 * 30).fill(1); for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) zc[j * 60 + i] = 2; const M = { mpp: 0.01, geo: { x0: 0, y0: 0, c: 10, W: 60, H: 30, zc }, Z: [{ i: 0, st: 'ok', tp: 'los' }, { i: 1, st: 'ok', tp: 'esc' }] }; return [Math.round(csaVoid({ M, f: 1 }, [0, 0, 600, 0, 600, 300, 0, 300]) * 100) / 100, csaVoid({ M, f: 1 }, [300, 0, 600, 0, 600, 300, 300, 300])]; })).toEqual([1, 0]);
   await expect(page.locator('[data-csaj="0"] .csaver')).toHaveText(/Cumple 6\.4\.4 y 6\.4\.5|Consultar al proyectista/);
