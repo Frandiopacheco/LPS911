@@ -175,6 +175,21 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(await page.evaluate(() => document.getElementById('csszmap')._o.shapes.find(s => s.id === 's0').label)).toMatch(/m²$/);
   expect(await page.evaluate(() => JSON.stringify(CSZ.v.jun))).toBe(jv0);
   await page.evaluate(() => { CSA.lbl = ''; csaDraw(); });
+  /* Exportar: el DXF sale en metros con sus capas, un polígono por sector y una línea por junta */
+  await page.locator('[data-csa="exp"]').click();
+  await expect(page.locator('#pop button')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  const dx = await page.evaluate(() => { const R = csxData(); const d = csxDxfText(R); const F = R.FR.find(q => q.f.id === CSZ.fr);
+    return { sec: F.sec.length, jun: F.J.length, fr: R.FR.length, org: d.org, txt: d.txt, n0: F.sec[0].n, ar: F.dig.reduce((a, m) => a + m.los.a + m.vig.fon, 0), tot: F.tot.los.a + F.tot.vig.fon }; });
+  expect(dx.sec).toBeGreaterThan(1);
+  expect(dx.txt.endsWith('EOF\r\n')).toBe(true);
+  expect(/[^\x00-\x7F]/.test(dx.txt)).toBe(false);
+  const cnt = re => (dx.txt.match(re) || []).length;
+  expect(cnt(/\r\nPOLYLINE\r\n8\r\nCSZ-SECTOR\r\n/g)).toBeGreaterThanOrEqual(dx.sec);
+  expect(cnt(/\r\nLINE\r\n8\r\nCSZ-JUNTA\r\n/g)).toBeGreaterThanOrEqual(dx.jun);
+  expect(cnt(/\r\nPOLYLINE\r\n8\r\nCSZ-FRENTE\r\n/g)).toBe(dx.fr);
+  expect(dx.txt).toContain(dx.n0 + ' - ');
+  expect(Math.abs(dx.ar - dx.tot)).toBeLessThan(0.5);
   /* ya no hay «Equilibrar»: lo da el criterio; y cada frente muestra su área efectiva en su botón */
   await expect(page.locator('[data-csa^="by:"]')).toHaveCount(0);
   expect(await page.evaluate(() => [csaBy('cap'), csaBy('area'), csaBy('n')])).toEqual(['conc', 'area', 'amb']);
