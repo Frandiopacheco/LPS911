@@ -4,6 +4,11 @@
      1 Datos generales · 2 Ejes y escala · 3 Apoyos · 4 Vigas · 5 Losas y huecos · 6 Resumen y metrado (4–6: etapas siguientes).
    - No es un modo del visor: tiene su propio visor de mosaicos (`plTiles`) y su capa `#pdg`; al abrir se cierra el visor y al salir se
      reabre en el mismo encuadre (así Medir, Marcar, Vínculos y Alistar no se pelean los toques).
+   - **Todo se corrige aquí, sin salir a Alistar** (06-12-2026, pedido del dueño: «Alistar ya no debería existir»): el paso 2 muestra la
+     misma verificación de Alistar (`palCheck`) con sus acciones, y tocar un eje o un trazo lo corrige (`palPick`, `palSelAct`, `palEnd`);
+     trazar el contorno, un eje o una columna usa Medir sobre este visor (`plmV()`), y «Recalcular el calce» está a la vista cuando el
+     plano tiene PDF + DXF. Se reutiliza el código de planos-alistar.js (`palDg()` le dice que manda esta pantalla); los datos son los
+     mismos (`fix`, `alc`, `ctn`, `ok`). El paso 3 se abre con escala, ejes y malla bien (`ok2`), aunque falte marcar el plano listo.
    - Funciones puras (sin pantalla; también las usa `plDxfLam`):
        dxfDatos(G)               lo que el plano trae escrito: membrete (lámina, plano, especialidad, escala, fecha, archivo), título de la
                                  planta con sus NFP, losa y sobrecarga;
@@ -75,6 +80,8 @@ const dxfTercio=v=>[v.a[0]+(v.b[0]-v.a[0])/3,v.a[1]+(v.b[1]-v.a[1])/3,v.a[0]+(v.
 
 /* ---------- pantalla ---------- */
 const PDG={on:false,id:'',step:1,tv:null,box:null,G:null,R:null,A:null,K:null,LL:null,D:null,sel:-1,grp:'',ter:true,back:null,sig:'',key:''};
+/** lo que el paso 2 dibuja de la verificación (el dibujo es `palDraw`, el mismo de Alistar) */
+const PDG_SHOW={ej:true,ctn:true,iss:true,col:false,vig:false,tx:false,amb:false};
 const PDG_STEPS=[[1,'Datos generales'],[2,'Ejes y escala'],[3,'Apoyos'],[4,'Vigas'],[5,'Losas y huecos'],[6,'Resumen y metrado']];
 const pdgP=()=>PDG.on?PLB.get(PDG.id):null;
 const pdgDg=p=>p&&p.dg&&p.dg.rev===(p.rev||1)?p.dg:null;
@@ -87,13 +94,16 @@ function pdgOpen(id){const p=PLB.get(id);if(!p||!p.dxf)return;const view=typeof 
   if(typeof PLV!=='undefined'&&PLV)plClose(true);pdgClose(true);
   const box=document.createElement('div');box.className='pdg';box.id='pdg';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Digitalizar la planta');box.tabIndex=-1;
   box.innerHTML='<div class="pdgh"></div><div class="pdgw"><nav class="pdgr" aria-label="Pasos"></nav><div class="pdgm"><div class="pdgt"></div><div class="pdgc"></div></div><aside class="pdgs"></aside></div>';
-  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,G:null,R:null,A:null,LL:null,D:null,sel:-1,grp:'',back:{id,list,view,opt},base:p.base,sig:'',key:''});
+  document.body.appendChild(box);Object.assign(PDG,{on:true,id,step:pdgDg(p)?(plUsable(p)?3:2):1,box,mbox:box.querySelector('.pdgm'),G:null,R:null,A:null,LL:null,D:null,sel:-1,grp:'',back:{id,list,view,opt},base:p.base,sig:'',key:''});
   PDG.tv=plTiles(box.querySelector('.pdgc'),{...plSpecOf(p),view});PDG.tv.al=pdgDraw;PDG.tv.onTap=pdgTap;
-  box.addEventListener('click',pdgClick);box.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}pdgClose()}});
+  box.addEventListener('click',pdgClick);box.addEventListener('change',e=>{if(e.target.closest('.pdgs'))palChange(e)});
+  box.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!document.querySelector('#lqm .lqc,.uask')){e.preventDefault();if(!pop.hidden){closePop();return}if(PLM.on){plmToggle();return}pdgClose()}});
   box.focus();pdgRender()}
 /** salir: vuelve al visor en el mismo plano y encuadre (quiet: sin reabrirlo) */
-function pdgClose(quiet){if(!PDG.on)return;const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,G:null,R:null,A:null,LL:null,D:null,back:null});
+function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew();PLM.drag=-1;plmBarOff()}Object.assign(PAL,{sel:null,prev:null,trace:'',ctn:false,C:null});const b=PDG.back;const v=PDG.tv?PDG.tv.getView():null;if(PDG.tv)PDG.tv.destroy();if(PDG.box)PDG.box.remove();Object.assign(PDG,{on:false,tv:null,box:null,mbox:null,G:null,R:null,A:null,LL:null,D:null,back:null});
   if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
+/** al salir de trazar (Medir): los toques vuelven a elegir */
+function pdgHook(){if(!PDG.on||!PDG.tv||PLM.on)return;PDG.tv.onTap=pdgTap;PAL.trace='';PAL.ctn=false;pdgRender()}
 /** al llegar cambios de la base: solo el panel, sin tocar el visor */
 function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return}
   /* el plano dejó de servir (archivado, revisión sin DXF…) o cambió de base (otra revisión, «Unir…»): no se dibuja la geometría nueva sobre los mosaicos viejos */
@@ -106,15 +116,19 @@ function pdgCalc(p,G){const fx=palFix(p);const key=[plGeoKey(plSpecOf(p)),JSON.s
 async function pdgRender(){const p=pdgP();if(!p)return;const box=PDG.box,sp=plSpecOf(p);const ed=plAlEd(p),ok=plUsable(p),dg=pdgDg(p);
   const hd=(extra)=>shx(box.querySelector('.pdgh'),`<button type="button" class="ib" data-pdg="x" title="Volver al visor del plano">‹ Plano</button><div class="pdgtt"><b class="mono">${esc(p.cod)}</b> <span>${esc(p.tit||'')}</span><small>Estructuras · Rev. ${p.rev||1} · Digitalizar la planta</small></div><span class="pdgsp"></span>${extra||''}<button type="button" class="ib" data-pdg="x" aria-label="Cerrar">✕</button>`);
   let e=GEO.get(plGeoKey(sp));if(!e||!e.g){hd('');shx(box.querySelector('.pdgs'),'<p class="mu">Cargando la geometría del DXF…</p>');try{await plGeoGet(sp)}catch(err){shx(box.querySelector('.pdgs'),`<p class="note">No se pudo leer la geometría: ${esc(err.message||err)}</p>`);return}if(!PDG.on||PDG.box!==box||PDG.id!==p.id)return;e=GEO.get(plGeoKey(sp));if(!e||!e.g)return}
-  pdgCalc(p,e.g);const A=PDG.A,n=k=>A.filter(a=>a.cls===k).length;const lock=!ok;if(PDG.step>=3&&lock)PDG.step=2;if(PDG.step>3)PDG.step=3;
-  const C=palCheck(p,e.g);const S=palState(C.it,palAlc(p).chk);const st2=S.L.filter(x=>['escala','ejes','malla'].includes(x.id));const ok2=ok||st2.every(x=>x.ef==='ok'||x.ef==='conf');
+  pdgCalc(p,e.g);const A=PDG.A,n=k=>A.filter(a=>a.cls===k).length;
+  /* la misma verificación de Alistar; queda en PAL.C para que sus acciones (elegir, mover un eje, marcar listo) trabajen desde aquí */
+  const C0=palCheck(p,e.g);const C={...C0,it:C0.it.slice()};PAL.dif=null;if(palAmbOf(p))palAmbItem(p,C,ed);PAL.C=C;PAL.G=e.g;if(PAL.LG!==e.g){PAL.LG=e.g;PAL.Ls=dxfLayers(dxfGeoF(e.g))}if(PAL.sel&&PAL.sel.k==='raw'&&!e.g.L.includes(PAL.sel.o))PAL.sel=null;
+  const S=palState(C.it,palAlc(p).chk);const st2=S.L.filter(x=>['escala','ejes','malla'].includes(x.id));const ok2=ok||st2.every(x=>x.ef==='ok'||x.ef==='conf');
+  const lock=!ok2;if(PDG.step>=3&&lock)PDG.step=2;if(PDG.step>3)PDG.step=3;
   const done={1:!!dg,2:ok,3:!!(dg&&dg.apo&&!pdgApoOld(p,dg))};
-  const sub={1:dg?`${esc(dg.cod||p.cod)} · ${esc(plLvName(plLvOf(p))||'sin nivel')}`:'por confirmar',2:ok?`${PDG.R.ej.length} ejes · plano listo`:'falta alistar el plano',3:lock?'primero alista el plano':`${n('col')} columnas · ${n('pla')} placas${n('mur')?` · ${n('mur')} muros`:''}`,4:'próximamente',5:'próximamente',6:'próximamente'};
+  const sub={1:dg?`${esc(dg.cod||p.cod)} · ${esc(plLvName(plLvOf(p))||'sin nivel')}`:'por confirmar',2:ok?`${PDG.R.ej.length} ejes · plano listo`:ok2?`${PDG.R.ej.length} ejes · falta marcarlo listo`:'por verificar',3:lock?'primero verifica ejes y escala':`${n('col')} columnas · ${n('pla')} placas${n('mur')?` · ${n('mur')} muros`:''}`,4:'próximamente',5:'próximamente',6:'próximamente'};
   shx(box.querySelector('.pdgr'),`<h4>Digitalizar la planta</h4>${PDG_STEPS.map(([i,t])=>{const off=i>3||(i===3&&lock);return`<button type="button" class="pdgst${PDG.step===i?' on':''}${done[i]?' ok':''}${off?' off':''}" data-pdg="st:${i}"${off?' disabled':''}${PDG.step===i?' aria-current="step"':''}><span class="pdgn" aria-hidden="true">${done[i]?'✓':i}</span><span><b>${t}</b><small>${sub[i]}</small></span></button>`}).join('')}
     <p class="note pdgnote">Vigas, losas y metrado llegan en las etapas siguientes.</p>`);
-  const nxt=PDG.step===1?(dg?'Siguiente: Ejes y escala ›':''):PDG.step===2?(ok?'Siguiente: Apoyos ›':''):'';hd(nxt?`<button type="button" class="ib pri" data-pdg="st:${PDG.step+1}">${nxt}</button>`:'');
-  shx(box.querySelector('.pdgt'),PDG.step===3?`<span class="pdgleg"><i class="c"></i>Columna</span><span class="pdgleg"><i class="p"></i>Placa</span><span class="pdgleg"><i class="m"></i>Muro</span><span class="pdgleg"><i class="t"></i>Tercio central de la luz libre</span><span class="pdgsp"></span><button type="button" class="plchip${PDG.ter?' on':''}" data-pdg="ter" aria-pressed="${PDG.ter}">Tercios</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`:`<span class="mu">${PDG.step===1?'Compara lo que dice la ficha con lo que el plano trae escrito.':'Ejes y escala se verifican en Alistar.'}</span><span class="pdgsp"></span><button type="button" class="ib" data-pdg="fit">Ver todo</button>`);
-  shx(box.querySelector('.pdgs'),PDG.step===1?pdgS1(p,ed,dg):PDG.step===2?pdgS2(p,ed,ok,st2,ok2):pdgS3(p,ed,dg));
+  const nxt=PDG.step===1?(dg?'Siguiente: Ejes y escala ›':''):PDG.step===2?(ok2?'Siguiente: Apoyos ›':''):'';hd(nxt?`<button type="button" class="ib pri" data-pdg="st:${PDG.step+1}">${nxt}</button>`:'');
+  shx(box.querySelector('.pdgt'),PDG.step===3?`<span class="pdgleg"><i class="c"></i>Columna</span><span class="pdgleg"><i class="p"></i>Placa</span><span class="pdgleg"><i class="m"></i>Muro</span><span class="pdgleg"><i class="t"></i>Tercio central de la luz libre</span><span class="pdgsp"></span><button type="button" class="plchip${PDG.ter?' on':''}" data-pdg="ter" aria-pressed="${PDG.ter}">Tercios</button><button type="button" class="ib" data-pdg="fit">Ver todo</button>`:`<span class="mu">${PDG.step===1?'Compara lo que dice la ficha con lo que el plano trae escrito.':ed?'Toca un eje o cualquier trazo del plano para corregirlo aquí mismo.':'Ejes y escala del plano.'}</span><span class="pdgsp"></span><button type="button" class="ib" data-pdg="fit">Ver todo</button>`);
+  shx(box.querySelector('.pdgs'),PDG.step===1?pdgS1(p,ed,dg):PDG.step===2?pdgS2(p,ed,ok,S,ok2):pdgS3(p,ed,dg));
+  {const fxd=box.querySelector('.pdgs .palfx');if(fxd)fxd.addEventListener('toggle',()=>{PAL.fxo=fxd.open})}
   PDG.sig=palSig(p)+'|'+palCtx(p).key;if(PDG.tv)PDG.tv.tick()}
 /* paso 1 */
 function pdgRows(p){const D=PDG.D||{};const lv=plLvName(plLvOf(p));const esc1=p.dxf&&p.dxf.esc?'1/'+p.dxf.esc:'';const eq=(a,b)=>!a||!b||pdgNorm(a)===pdgNorm(b)||pdgNorm(b).includes(pdgNorm(a))||pdgNorm(a).includes(pdgNorm(b));
@@ -126,11 +140,22 @@ function pdgS1(p,ed,dg){const R=pdgRows(p);const dif=R.filter(r=>!r[3]).length,f
    <p class="note">Lo de «Leído del plano» sale del membrete, del título de la planta y de las notas del DXF. Si un dato de la ficha está mal, corrígelo; lo que el plano no trae (por ejemplo la altura de entrepiso) se pedirá cuando el metrado lo necesite.</p>
    ${ed?`<div class="lqbtns"><button type="button" class="ib" data-pdg="edit">Corregir datos</button><button type="button" class="ib pri" data-pdg="ok1"${falta?' disabled title="Completa el dato que falta en la ficha"':''}>${dg?'Confirmar de nuevo':'Confirmar datos'}</button></div>`:'<p class="note">Lo confirman el administrador y Oficina Técnica.</p>'}`}
 /* paso 2 */
-function pdgS2(p,ed,ok,L,ok2){const ico={ok:'✓',conf:'☑',warn:'⚠',err:'✕'};
-  return`<h4>2 · Ejes y escala</h4><div class="pdgst1 ${ok?'ok':'warn'}">${ok?`<b>✓ Plano listo</b> · ${esc(p.ok.byN||p.ok.by||'')} · ${esc(fmtD(ldt(p.ok.t)))}`:'<b>El plano aún no está alistado.</b> Los apoyos y las luces se apoyan en ejes y escala verificados.'}</div>
-   <ol class="pdgl">${L.map(x=>`<li class="${x.ef}"><span class="pdgic" aria-hidden="true">${ico[x.ef]||'·'}</span><div><b>${esc(x.t)}</b><p>${esc(x.msg)}</p></div></li>`).join('')}</ol>
-   <p class="note">${ok?'Para cambiar un eje, la escala o el contorno, abre Alistar (el plano vuelve a «Por alistar» mientras lo corriges).':ok2?'Ejes y escala están bien; falta terminar los demás puntos de Alistar y marcar el plano como listo.':'Resuelve estos puntos en Alistar y marca el plano como listo.'}</p>
-   <div class="lqbtns"><button type="button" class="ib${ok?'':' pri'}" data-pdg="alis">Abrir Alistar</button></div>`}
+function pdgS2(p,ed,ok,S,ok2){const ico={ok:'✓',conf:'☑',warn:'⚠',err:'✕'};const A=palAlc(p),FX=palFix(p).L,M=plMalla(),mp=p.dxf.map;
+  const nE=S.L.filter(x=>x.ef==='err').length,nW=S.L.filter(x=>x.ef==='warn').length;const rest=ed&&!ok?palRest(p,S):[];
+  const actB={edit:'Corregir datos',lay:'◇ Capas…',ctn:palCtn(p)?'Ajustar contorno':'Trazar contorno',hueco:'+ Agregar hueco',ctnauto:'Usar el propuesto',ejAdd:'+ Agregar eje',colAdd:'+ Agregar columna',ambAdd:'+ Agregar ambiente'};
+  /* plano con PDF + DXF: si el dibujo del DXF quedó corrido del PDF, todo lo leído (ejes, columnas) se ve corrido */
+  const cal=p.dxf.sobre?`<li class="palit ${mp?'ok':'warn'}"><div class="paltop"><span class="palic" aria-hidden="true">${mp?'✓':'⚠'}</span><b>Calce con el PDF</b></div><p>${mp?`Las líneas del DXF quedan a ${esc(String(mp.med))} mm de las del PDF (${Math.round((mp.en1||0)*100)} % a menos de 1 mm).`:'Este plano se unió con su PDF antes del calce por dibujo: puede estar corrido.'} Si los ejes y las columnas se ven corridos respecto del dibujo, recalcula el calce (mueve juntos la geometría, las correcciones y el contorno).</p>${ed&&plEdOf(p)?'<div class="palac"><button type="button" class="ib" data-pdg="recal">Recalcular el calce</button></div>':''}</li>`:'';
+  return`<h4>2 · Ejes y escala</h4><div class="pdgst1 ${ok?'ok':nE?'err':'warn'}">${ok?`<b>✓ Plano listo</b> · ${esc(p.ok.byN||p.ok.by||'')} · ${esc(fmtD(ldt(p.ok.t)))}${palEsMalla(M,p)?' · fija la malla de ejes':''}`:nE?`<b>${nE} punto(s) por resolver</b>${nW?` y ${nW} por confirmar`:''}`:nW?`<b>${nW} punto(s) por confirmar</b>`:'<b>Todo revisado</b>: ya puedes marcarlo como listo'}</div>
+   ${palSelHtml(p,ed)}${palCarryHtml(p,ed)}
+   ${ed?`<p class="note palhint">Toca un eje en el plano para moverlo, enderezarlo, renombrarlo o quitarlo; una línea sin nombre, para nombrarla como eje. Cualquier otro trazo muestra su capa.${ok?' Corregir un plano listo lo devuelve a «por verificar» hasta marcarlo listo otra vez.':''}</p><div class="palac"><button type="button" class="ib" data-pal="lay">◇ Capas y unidades…</button></div>`:''}
+   <ol class="plall">${cal}${S.L.map(x=>`<li class="palit ${x.ef}"><div class="paltop"><span class="palic" aria-hidden="true">${ico[x.ef]}</span><b>${esc(x.t)}</b>${x.pts.length?`<button type="button" class="ab palgo" data-pal="go:${x.id}" title="Ver en el plano">◎ Ver</button>`:''}</div><p>${esc(x.msg)}</p>
+     ${x.html||''}${x.det.length?`<details><summary>Detalle</summary><ul>${x.det.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></details>`:''}
+     ${ed&&(x.act.length||x.btn.length||(x.st==='warn'&&!ok))?`<div class="palac">${x.btn.map(b=>`<button type="button" class="ib pri" data-pal="${esc(b.a)}">${esc(b.t)}</button>`).join('')}${x.act.filter(a=>actB[a]).map(a=>`<button type="button" class="ib" data-pal="${a}">${actB[a]}</button>`).join('')}${x.st==='warn'&&!ok?`<label class="chk"><input type="checkbox" data-palc="${x.id}"${A.chk[x.id]?' checked':''}> Revisado</label><input class="tin paln" data-paln="${x.id}" placeholder="Nota (opcional)" value="${esc((A.chk[x.id]&&A.chk[x.id].n)||'')}" aria-label="Nota de ${esc(x.t)}">`:''}</div>`:''}
+     ${!ed&&A.chk[x.id]&&A.chk[x.id].n?`<p class="mu">Nota: ${esc(A.chk[x.id].n)}</p>`:''}</li>`).join('')}</ol>
+   ${FX.length?`<details class="palfx"${PAL.fxo?' open':''}><summary><b>Correcciones (${FX.length})</b> <span class="mu">hechas en el sistema; el DXF no cambia</span></summary><ol>${FX.map(f=>`<li><span>${esc(palFixTxt(f,p.dxf.mpp))}</span><small class="mu">${esc(f.byN||f.by||'')} · ${esc(fmtD(ldt(f.t)))}${f.de?` · ${f.de.rev===(p.rev||1)?'del DXF anterior':'de la Rev. '+f.de.rev}`:''}${f.nota?' · '+esc(f.nota):''}</small>${ed?`<button type="button" class="ab" data-pal="fxdel:${esc(f.id)}" title="Deshacer esta corrección">↶</button>`:''}</li>`).join('')}</ol></details>`:''}
+   ${rest.length?`<div class="palrest"><button type="button" class="ib" data-pal="chkall">Revisé lo demás (${rest.length})</button><span class="mu">${esc(rest.map(x=>x.t).join(' · '))}.</span></div>`:''}
+   ${ed?`<div class="lqbtns">${ok?`<button type="button" class="ib" data-pal="undo">Volver a revisar</button>${me.role==='admin'&&M&&!palEsMalla(M,p)?`<button type="button" class="ib" data-pal="malla">${M.id===p.id?`Actualizar la malla con la Rev. ${p.rev||1}`:'Usar como malla de ejes'}</button>`:''}`:`<button type="button" class="ib pri" data-pal="ok"${S.ready?'':' disabled'}>Marcar como listo</button>`}</div>`:'<p class="note">Lo verifican el administrador y Oficina Técnica.</p>'}
+   <p class="note">${ok?'':ok2?'Ejes y escala están bien: ya puedes seguir con los apoyos. ':''}Hasta que esté listo, este plano no se puede vincular a Sectorización, Plan diario ni Metrados.</p>`}
 /* paso 3 */
 /** grupo de cada apoyo: columnas por sección (las secciones con una sola columna van juntas), placas y muros en un grupo cada uno */
 function pdgGk(A){const c=new Map();for(const a of A)if(a.cls==='col')c.set(pdgSec(a),(c.get(pdgSec(a))||0)+1);return A.map(a=>a.cls!=='col'?a.cls+'|':c.get(pdgSec(a))>1?'col|'+pdgSec(a):'col|otras')}
@@ -138,20 +163,21 @@ function pdgGroups(A,K){const G=new Map();A.forEach((a,i)=>{const k=K[i];let g=G
   const ord={col:0,pla:1,mur:2};return[...G.values()].sort((a,b)=>ord[a.cls]-ord[b.cls]||(a.sec==='otras')-(b.sec==='otras')||b.n-a.n)}
 function pdgS3(p,ed,dg){const A=PDG.A,LL=PDG.LL;const Gs=pdgGroups(A,PDG.K);const cnt=k=>A.filter(a=>a.cls===k).length;const s=PDG.sel>=0?A[PDG.sel]:null;const sin=A.filter(a=>a.cls==='col'&&!a.eje).length;
   const luz=LL.map(v=>v.L).sort((a,b)=>a-b);const ap=dg&&dg.apo;const old=pdgApoOld(p,dg);
-  const card=s?`<div class="pdgcard"><h5>${PDG_CLS[s.cls][1][0].toUpperCase()+PDG_CLS[s.cls][1].slice(1)}${s.eje?' '+esc(s.eje):''}</h5><dl><dt>Sección</dt><dd>${s.cls==='mur'?'muro de '+pal2(s.h)+' m de largo':esc(pdgSec(s))+' m'}</dd><dt>Área</dt><dd>${pal2(s.a)} m²</dd><dt>Cruce de ejes</dt><dd>${s.eje?esc(s.eje):'fuera de un cruce'}</dd><dt>Clase</dt><dd>${PDG_CLS[s.cls][1]} <span class="mu">(${s.cls==='mur'?'pasa de '+DXF_MURO+' m o forma un anillo':s.cls==='pla'?'lado mayor ≥ '+pal2(DXF_PLACA)+' m o ≥ '+DXF_PLACA_K+' veces el menor':'por su tamaño'})</span></dd></dl></div>`:'<p class="mu pdghint">Toca un apoyo en el plano para ver sus datos, o un grupo para resaltarlo.</p>';
-  return`<h4>3 · Apoyos</h4><div class="pdgst1 ${old?'warn':ap?'ok':'info'}">${old?`<b>Los apoyos cambiaron desde la revisión</b> (se corrigieron en Alistar). Revísalos de nuevo. Antes: ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:ap?`<b>✓ Revisado</b> · ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:`<b>${A.length} apoyos reconocidos</b>: ${cnt('col')} columnas, ${cnt('pla')} placas${cnt('mur')?` y ${cnt('mur')} muros`:''}.`}</div>
+  const card=s?`<div class="pdgcard"><h5>${PDG_CLS[s.cls][1][0].toUpperCase()+PDG_CLS[s.cls][1].slice(1)}${s.eje?' '+esc(s.eje):''}</h5><dl><dt>Sección</dt><dd>${s.cls==='mur'?'muro de '+pal2(s.h)+' m de largo':esc(pdgSec(s))+' m'}</dd><dt>Área</dt><dd>${pal2(s.a)} m²</dd><dt>Cruce de ejes</dt><dd>${s.eje?esc(s.eje):'fuera de un cruce'}</dd><dt>Clase</dt><dd>${PDG_CLS[s.cls][1]} <span class="mu">(${s.cls==='mur'?'pasa de '+DXF_MURO+' m o forma un anillo':s.cls==='pla'?'lado mayor ≥ '+pal2(DXF_PLACA)+' m o ≥ '+DXF_PLACA_K+' veces el menor':'por su tamaño'})</span></dd></dl>${ed&&PAL.sel&&PAL.sel.k==='col'?`<div class="palac"><button type="button" class="ib" data-pal="sel:cdel">No es ${PDG_CLS[s.cls][1]}</button>${s.cls==='col'?`<button type="button" class="ib" data-pal="sel:csz">Ninguna de ${esc(pdgSec(s))}</button>`:''}</div>`:''}</div>`:'<p class="mu pdghint">Toca un apoyo en el plano para ver sus datos, o un grupo para resaltarlo.</p>';
+  return`<h4>3 · Apoyos</h4><div class="pdgst1 ${old?'warn':ap?'ok':'info'}">${old?`<b>Los apoyos cambiaron desde la revisión</b> (hubo correcciones). Revísalos de nuevo. Antes: ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:ap?`<b>✓ Revisado</b> · ${esc(ap.byN||ap.by||'')} · ${esc(fmtD(ldt(ap.t)))}`:`<b>${A.length} apoyos reconocidos</b>: ${cnt('col')} columnas, ${cnt('pla')} placas${cnt('mur')?` y ${cnt('mur')} muros`:''}.`}</div>
    ${card}
    <div class="pdgg" role="list">${Gs.map(g=>`<button type="button" role="listitem" class="pdggr ${g.cls}${PDG.grp===g.k?' on':''}" data-pdg="grp:${esc(g.k)}" aria-pressed="${PDG.grp===g.k}"><span class="pdgcn">${g.n}</span><span><b>${PDG_CLS[g.cls][0]}${g.sec==='otras'?' de otras secciones':g.sec?' de '+esc(g.sec):''}</b>${g.cls==='pla'||g.sec==='otras'?`<small class="mu">${esc([...g.ss].filter(Boolean).slice(0,6).join(' · '))}${g.ss.size>6?' …':''}</small>`:''}${g.sin?`<small>${g.sin} fuera de un cruce de ejes</small>`:''}</span></button>`).join('')}</div>
    <h4>Luces libres</h4><p class="pdgp">${LL.length?`<b>${LL.length} vanos</b> entre caras de apoyos sobre los ejes${luz.length?` (de ${pal2(luz[0])} a ${pal2(luz[luz.length-1])} m)`:''}. La franja verde es el <b>tercio central</b> de cada uno: Sectorización de Casco la muestra como sugerencia para ubicar las juntas.`:'No se encontraron vanos entre apoyos sobre los ejes.'}</p>
-   <p class="note">Todavía no se sabe en qué vanos hay viga (eso llega con el paso Vigas): por ahora la franja aparece en todos.${sin?` ${sin} columna(s) quedan fuera de un cruce de ejes: revísalas.`:''} Si falta o sobra una columna, corrígela en Alistar.</p>
-   ${ed?`<div class="lqbtns"><button type="button" class="ib" data-pdg="alis">Corregir en Alistar</button><button type="button" class="ib pri" data-pdg="ok3">${ap?'Marcar revisado de nuevo':'Apoyos revisados'}</button></div>`:''}`}
-async function pdgClick(e){const b=e.target.closest('[data-pdg]');if(!b||b.disabled)return;const k=b.dataset.pdg;const p=pdgP();if(!p)return;
+   <p class="note">Todavía no se sabe en qué vanos hay viga (eso llega con el paso Vigas): por ahora la franja aparece en todos.${sin?` ${sin} columna(s) quedan fuera de un cruce de ejes: revísalas.`:''} Si sobra un apoyo, tócalo y elige «No es…»; si falta, agrégalo trazando sus esquinas.</p>
+   ${ed?`<div class="lqbtns"><button type="button" class="ib" data-pal="colAdd">+ Agregar columna</button><button type="button" class="ib pri" data-pdg="ok3">${ap?'Marcar revisado de nuevo':'Apoyos revisados'}</button></div>`:''}`}
+async function pdgClick(e){if(e.target.closest('[data-pal]')){await palClick(e);return}   /* acciones de Alistar (planos-alistar.js), aquí mismo */
+  const b=e.target.closest('[data-pdg]');if(!b||b.disabled)return;const k=b.dataset.pdg;const p=pdgP();if(!p)return;
   if(k==='x'){pdgClose();return}
   if(k==='fit'){PDG.tv&&PDG.tv.fitView(true);return}
   if(k==='ter'){PDG.ter=!PDG.ter;pdgRender();return}
-  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=3){PDG.step=i;PDG.sel=-1;PDG.grp='';pdgRender()}return}
-  if(k.startsWith('grp:')){const g=k.slice(4);PDG.grp=PDG.grp===g?'':g;PDG.sel=-1;pdgRender();return}
-  if(k==='alis'){const id=p.id;pdgClose();if(PLV&&PLV.id===id&&!PAL.on)palToggle(true);return}
+  if(k.startsWith('st:')){const i=+k.slice(3);if(i>=1&&i<=3){if(PLM.on)plmToggle();PDG.step=i;PDG.sel=-1;PDG.grp='';PAL.sel=null;PAL.prev=null;pdgRender()}return}
+  if(k.startsWith('grp:')){const g=k.slice(4);PDG.grp=PDG.grp===g?'':g;PDG.sel=-1;PAL.sel=null;pdgRender();return}
+  if(k==='recal'){if(!plAlEd(p)||!plEdOf(p))return;if(!await uiAsk({title:'¿Recalcular el calce con el PDF?',text:'Se vuelve a calzar el dibujo del DXF sobre el PDF y se mueven con él las correcciones y el contorno. Tarda unos segundos.',ok:'Recalcular'}))return;await plDxfRecalceRun(p);return}
   if(k==='edit'){plEdit(p,b);return}
   if(!plAlEd(p))return;
   if(k==='ok1'){const D=PDG.D||{};const who={by:me.email,byN:me.name||me.email,t:NOW()};const old=pdgDg(p);
@@ -160,14 +186,23 @@ async function pdgClick(e){const b=e.target.closest('[data-pdg]');if(!b||b.disab
     await palSet(p,o,'Datos generales confirmados.');return}
   if(k==='ok3'){const dg=pdgDg(p);if(!dg){toast('Primero confirma los datos generales (paso 1).');return}const A=PDG.A;const n={};for(const a of A)n[a.cls]=(n[a.cls]||0)+1;
     await palSet(p,{'dg.apo':{by:me.email,byN:me.name||me.email,t:NOW(),n,v:PDG.LL.length,fx:pdgFxSig(p)}},'Apoyos revisados.');return}}
-/** toque en el plano (paso 3): elige el apoyo más chico que contiene el punto, o el más cercano a 12 px */
-function pdgTap(cx,cy){if(!PDG.on||PDG.step!==3||!PDG.A)return;const v=PDG.tv;const w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const tol=12/(Math.hypot(a1.x-a0.x,a1.y-a0.y)||1);let best=-1,ba=Infinity;
+/** toque en el plano. Paso 2: elige un eje, una línea sin nombre o cualquier trazo (como en Alistar). Paso 3: el apoyo más chico que
+    contiene el punto, o el más cercano a 12 px */
+function pdgTap(cx,cy){if(!PDG.on||PLM.on)return;const v=PDG.tv;const w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const zz=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;
+  if(PDG.step===2){if(!PAL.C)return;PAL.sel=palPick(PAL.C,w,14/zz);PAL.prev=null;pdgRender();return}
+  if(PDG.step!==3||!PDG.A)return;const tol=12/zz;let best=-1,ba=Infinity;
   PDG.A.forEach((a,i)=>{if(a.cls==='mur')return;if(w.x<a.bb[0]-tol||w.x>a.bb[2]+tol||w.y<a.bb[1]-tol||w.y>a.bb[3]+tol)return;const ar=(a.bb[2]-a.bb[0])*(a.bb[3]-a.bb[1]);if(ar<ba){ba=ar;best=i}});
   if(best<0){let bd=tol;PDG.A.forEach((a,i)=>{if(a.cls!=='mur')return;const P=a.p,n=P.length/2;for(let j=0;j<n;j++){const q=(j+1)%n;const x1=P[2*j],y1=P[2*j+1],dx=P[2*q]-x1,dy=P[2*q+1]-y1,l2=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((w.x-x1)*dx+(w.y-y1)*dy)/l2));const d=Math.hypot(w.x-x1-t*dx,w.y-y1-t*dy);if(d<bd){bd=d;best=i}}})}
-  PDG.sel=best;PDG.grp='';pdgRender()}
+  PDG.sel=best;PDG.grp='';const a=best>=0?PDG.A[best]:null;
+  /* la misma selección que usa Alistar, para «No es columna» desde la ficha */
+  /* el punto de la corrección tiene que caer dentro de la figura (una placa en L tiene el centro afuera) y solo en ella: `colDel` quita
+     todas las figuras que lo contienen (dentro de un muro en anillo se llevaría también el muro) */
+  let q=null;if(a&&a.cls!=='mur'){q=palPip(a.p,w.x,w.y)?{x:w.x,y:w.y}:palInPt(a.p,[]);if(!q||!palPip(a.p,q.x,q.y)||PDG.R.col.filter(c=>palPip(c.p,q.x,q.y)).length!==1)q=null}
+  PAL.sel=q?{k:'col',p:a.p,x:q.x,y:q.y,add:!!a.add}:null;pdgRender()}
 /** dibujo encima del plano: solo lo del paso */
 function pdgDraw(g,V){const p=pdgP();if(!p||!p.dxf||!PDG.R)return;const s=V.toScreen.bind(V);const lt=(P,cl)=>{g.beginPath();for(let i=0;i+1<P.length;i+=2){const q=s(P[i],P[i+1]);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}if(cl)g.closePath()};
   const a0=s(0,0),a1=s(1,0);const z=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;const mpp=p.dxf.mpp;
+  if(PDG.step===2&&PAL.C){const sh=PAL.show;PAL.show=PDG_SHOW;try{palDraw(g,V)}finally{PAL.show=sh}g.setLineDash([]);g.globalAlpha=1;return}
   if(PDG.step>=2){g.setLineDash([14,4,3,4]);g.lineWidth=1.4;g.strokeStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.45)';g.font='600 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
     for(const e of PDG.R.ej){lt(e.p,false);g.stroke();const q=s(e.p[0],e.p[1]);g.setLineDash([]);g.fillStyle=PDG.step===2?'#C2410C':'rgba(194,65,12,.7)';g.beginPath();g.arc(q.x,q.y,10,0,2*Math.PI);g.fill();g.fillStyle='#fff';g.fillText(e.n,q.x,q.y);g.setLineDash([14,4,3,4])}g.setLineDash([])}
   if(PDG.step!==3)return;
