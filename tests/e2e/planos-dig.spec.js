@@ -218,6 +218,9 @@ test('losas (puras): el paño entre cuatro vigas, un ducto chico y los pasos de 
     /* borde ajustado a mano: la escalera se estira hasta cubrir el ducto, que desaparece; el paño pierde esa franja */
     const e0 = by('esc'); const geoB = dxfLosaGeo(R, A, V.T, mpp, [{ k: 'lsBox', x: e0.x, y: e0.y, b: [1200, 1100, 1520, 1260] }]); const LB = dxfLosas(geoB, { h0: 0.2 });
     const bx = { n: LB.Z.length, e: LB.Z.find(z => z.box), los: LB.Z.find(z => z.tp === 'los').a, same: dxfLosaAt(geoB, e0.x, e0.y) === dxfLosaAt(geoB, 1230, 1230) };
+    /* zona trazada a mano: un vacío de 1 × 1 m dentro del paño */
+    const geoA = dxfLosaGeo(R, A, V.T, mpp, [{ k: 'lsAdd', id: 'm1', tp: 'vac', p: [1050, 1050, 1150, 1050, 1150, 1150, 1050, 1150] }]); const LA = dxfLosas(geoA, { h0: 0.2 }); const za = LA.Z.find(z => z.add);
+    bx.add = za ? [za.tp, za.g, za.a, za.fid] : null; bx.addLos = LA.Z.find(z => z.tp === 'los').a;
     return { box: bx, vig: V.T.map(t => t.st).join(), Z: L.Z.map(row).sort(), Z2: L2.Z.map(row).sort(), tot: pdgLsTot(L2.Z), at: dxfLosaAt(geo, 1000, 1000), out: dxfLosaAt(geo, 900, 900) };
   });
   expect(r.vig.split(',').filter(x => x === 'rev').length).toBe(4);   /* sin rótulo: por revisar, pero igual cierran el paño (los pasos salen descartados) */
@@ -225,6 +228,7 @@ test('losas (puras): el paño entre cuatro vigas, un ducto chico y los pasos de 
   expect(r.Z2).toEqual([['man', 'duc', 'ok', 1, 0.4, 0.2, '+4.25'], ['man', 'esc', 'ok', 4, 1.4, 0.2, '+4.25'], ['ok', 'los', 'ok', 1, 19.1, 0.25, '+4.25']]);
   expect(r.tot.n).toBe(1); expect(r.tot.vol).toBeCloseTo(r.tot.a * 0.25, 5); expect(r.tot.esc).toBeGreaterThan(1); expect(r.tot.duc).toBeGreaterThan(0.2);
   expect(r.box.n).toBe(2); expect(r.box.same).toBe(true); expect(r.box.e.a).toBeGreaterThan(4.5); expect(r.box.e.a).toBeLessThan(5.2); expect(r.box.los).toBeLessThan(16.5); expect(r.box.los).toBeGreaterThan(15);
+  expect(r.box.add).toEqual(['vac', 'man', 1, 'm1']); expect(r.box.addLos).toBeCloseTo(18.05, 1);
   expect(r.at).toBe(-1); expect(r.out).toBe(-1);   /* una columna y el exterior no son zona */
   expect(errors).toEqual([]);
 });
@@ -359,6 +363,17 @@ test('digitalizar › vigas: la app genera los tramos; Enter acepta, Supr descar
     lz.k = await page.evaluate(() => PDG.lsel);
     await box.locator('.pdgcard [data-pdg="ls:t:vac"]').click();
     await expect.poll(() => page.evaluate(k => (PDG.LS.Z.find(z => z.k === k) || {}).tp, lz.k)).toBe('vac');
+    /* Ctrl+Z deshace la última corrección y Ctrl+Y la rehace */
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).filter(f => f.k === 'lsTp').length)).toBe(0);
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => page.evaluate(() => (PLB.get('EST_E03').fix.L || []).filter(f => f.k === 'lsTp').length)).toBe(1);
+    /* una zona trazada a mano y «Quitar esta zona» */
+    await page.evaluate(() => { const z = PDG.LS.Z[0]; PDG.ladd = 'duc'; const m = (z.bb[0] + z.bb[2]) / 2, c = PDG.LG.c; return pdgLsAdd(PLB.get('EST_E03'), [z.bb[0], z.bb[1], m, z.bb[1], m, z.bb[1] + 4 * c, z.bb[0], z.bb[1] + 4 * c]); });
+    await expect.poll(() => page.evaluate(() => { const z = PDG.LS.Z.find(z => z.add); return z ? z.tp : ''; })).toBe('duc');
+    await expect(box.locator('.pdgcard [data-pdg="ls:del"]')).toBeVisible();
+    await box.locator('.pdgcard [data-pdg="ls:del"]').click();
+    await expect.poll(() => page.evaluate(() => PDG.LS.Z.filter(z => z.add).length)).toBe(0);
     expect(await page.evaluate(() => pdgFxAll(PLB.get('EST_E03')))).toBe(ls.vig);
     await page.evaluate(() => pdgLsPut(PLB.get('EST_E03'), PDG.LS.Z.filter(z => z.st === 'rev'), 'lsTp', { tp: 'no' }, ''));
     await expect(box.locator('[data-pdg="ok5"]')).toBeEnabled();
