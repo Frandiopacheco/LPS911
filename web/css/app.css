@@ -5475,7 +5475,7 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .pdgcn{flex:none;min-width:34px;height:24px;padding:0 8px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:12px;background:#334155;color:#fff}
 .pdggr.pla .pdgcn,.pdggr.mur .pdgcn{background:#7048E8}
 .pdggr.vok .pdgcn{background:#15803D}.pdggr.vrev .pdgcn{background:#B45309}.pdggr.vdes .pdgcn{background:#64748B}
-.pdgleg i.vo{background:rgba(31,157,99,.6)}.pdgleg i.vr{background:rgba(217,119,6,.65)}.pdgleg i.vx{background:#DC2626;border-radius:50%;width:10px;height:10px}
+.pdgleg i.vo{background:rgba(31,157,99,.6)}.pdgleg i.vr{background:rgba(217,119,6,.65)}.pdgleg i.vx{background:#DC2626;border-radius:50%;width:10px;height:10px}.pdgleg i.vv{background:#fff;border:2.5px solid #2563EB;border-radius:50%;width:10px;height:10px;box-sizing:border-box}
 .pdghint kbd{font:inherit;font-size:11px;font-weight:700;padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--panel2)}
 .pdgcard{border:2px solid var(--accent);border-radius:var(--r-card,10px);padding:10px 12px}.pdgcard h5{margin:0 0 6px;font-size:14.5px}
 .pdgcard dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12.5px}.pdgcard dt{color:var(--muted)}.pdgcard dd{margin:0}

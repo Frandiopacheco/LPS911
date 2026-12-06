@@ -181,6 +181,26 @@ test('digitalizar: pantalla por pasos sobre una planta EST en DXF; confirma dato
   expect(errors).toEqual([]);
 });
 
+test('vigas (puras): un voladizo corto con rótulo va al grupo «Voladizos» y no a «Un extremo sin apoyo»; «Es voladizo» y «No es voladizo» a mano', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin', editar: false });
+  const r = await page.evaluate(() => {
+    /* 1 px = 1 cm. Dos columnas de 0.40; de la primera sale un voladizo de 1.20 m con rótulo, de la segunda una viga de 4 m con un extremo libre */
+    const rc = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1]; const mpp = 0.01;
+    const R = { ej: [], col: [{ p: rc(980, 980, 1020, 1020) }, { p: rc(980, 1980, 1020, 2020) }],
+      ln: [1020, 985, 1140, 985, 1020, 1015, 1140, 1015, 1020, 1985, 1420, 1985, 1020, 2015, 1420, 2015],
+      tx: [{ t: '(.30x.60)', x: 1080, y: 960, r: 0 }, { t: '(.30x.60)', x: 1200, y: 1960, r: 0 }] };
+    const A = dxfApoyos(R, mpp); const row = t => [t.L, t.ap.join('>'), t.st, t.g, t.vol];
+    const V = dxfVigas(R, A, mpp, []); const c = V.T.find(t => t.L < 2), l = V.T.find(t => t.L > 2);
+    const V2 = dxfVigas(R, A, mpp, [{ k: 'vgVol', d: 'h', x: c.x, y: c.y, w: c.an, v: 0, id: 'a' }, { k: 'vgVol', d: 'h', x: l.x, y: l.y, w: l.an, v: 1, id: 'b' }]);
+    const V3 = dxfVigas(R, A, mpp, [{ k: 'vgSi', d: 'h', x: c.x, y: c.y, w: c.an, id: 'a' }]);
+    return { T: V.T.map(row), T2: V2.T.map(row), T3: V3.T.map(row) };
+  });
+  expect(r.T).toEqual([[1.2, 'col>', 'rev', 'vol', 1], [4, 'col>', 'rev', 'ext', 0]]);
+  expect(r.T2).toEqual([[1.2, 'col>', 'rev', 'ext', 0], [4, 'col>', 'ok', 'man', 1]]);
+  expect(r.T3[0]).toEqual([1.2, 'col>', 'ok', 'man', 1]);   /* aceptado: sigue sabiéndose que es voladizo */
+  expect(errors).toEqual([]);
+});
+
 test('digitalizar (puras): tramos de viga de apoyo a apoyo, rótulos, motivos por revisar y decisiones del usuario', async ({ page }) => {
   const errors = await openApp(page, { as: 'admin', editar: false });
   const r = await page.evaluate(() => {
