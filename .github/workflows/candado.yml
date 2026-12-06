@@ -1,15 +1,19 @@
 # Candado de la obra: en un pull request hacia produccion comprueba que cada commit ya pasó las pruebas de la interfaz en main
 # (scripts/candado.sh → scripts/probado.sh) y que no trae nada de Casco. La protección de la rama produccion exige este check
 # («Candado») y «Revisar» en verde para unir. Detalle y excepciones: CLAUDE.md «Flujo de trabajo con GitHub».
-# - pull_request_target: GitHub toma ESTE archivo y los scripts de la rama por defecto (main), nunca del pull request: un pull request
-#   no puede cambiar lo que este guion revisa. (Límite: la protección reconoce los checks por nombre; un pull request que agregue
-#   otro trabajo llamado «Candado» o cambie «Revisar» en ci.yml no es un descuido, es hacer trampa a propósito.) Por eso vive solo en main (en produccion no hace falta) y nunca se ejecuta código del pull request.
+# - Es un flujo «pull_request» normal: GitHub lo toma de la rama del pull request unida con produccion, así que ESTE ARCHIVO TIENE QUE
+#   EXISTIR EN produccion (es lo único del Candado que vive allá; se lleva por cherry-pick como cualquier cambio). Los guiones
+#   (scripts/candado.sh, scripts/probado.sh) se toman siempre de main: no se copian a produccion y no se ejecuta nada del pull request.
+#   (dic 2026: se intentó con «pull_request_target», que toma también el flujo de main, pero GitHub lo restringe en repositorios
+#   públicos y la corrida no arrancaba.)
+# - Límite: un pull request a produccion que cambie este archivo cambia su propio candado; y la protección reconoce los checks por
+#   nombre. No es un descuido posible, es hacer trampa a propósito: cualquier cambio a este archivo lo aprueba el dueño.
 # - Cambios a este archivo, a scripts/candado.sh o a scripts/probado.sh: pull request SIN «auto-unir», con visto bueno del dueño.
 # - No le pongas «if:» al trabajo: un check exigido que se salta cuenta como verde.
 name: Candado de la obra
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [produccion]
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
