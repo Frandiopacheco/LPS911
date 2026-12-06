@@ -268,7 +268,7 @@ function palFixTxt(f,mpp){const m=v=>pal2(v);switch(f.k){
   case'ejSet':return f.how?`Eje ${f.n} ${f.how}`:`Eje ${f.n} movido`;case'ejAdd':return f.lin?`Línea sin nombre nombrada como eje ${f.n}`:`Eje ${f.n} agregado`;
   case'linIgn':return'Línea de la capa de ejes descartada (no es eje)';case'colDel':return`Columna quitada${f.sz?` (${f.sz} m)`:''}`;case'colDelSz':return`Columnas de ${m(f.w)}×${m(f.h)} m quitadas (no son columnas)`;
   case'colAdd':return`Columna agregada${f.sz?` (${f.sz} m)`:''}`;case'txDel':return`Rótulo «${f.t||''}» quitado`;case'ambRen':return`Ambiente renombrado a «${f.a}»`;case'ambDel':return`Ambiente «${f.n||''}» quitado`;case'ambAdd':return`Ambiente «${f.a||''}» agregado`}return typeof dxfReglaTxt==='function'?dxfReglaTxt(f):f.k}
-async function palSet(p,o,msg){try{await plCol(p).doc(p.id).update(plMallaKeep(p,o));if(msg)toast(msg)}catch(e){toast('No se pudo guardar: '+(e.code||e.message||e))}}
+async function palSet(p,o,msg){const w=PAL.warn||'';PAL.warn='';try{await plCol(p).doc(p.id).update(plMallaKeep(p,o));if(msg||w)toast([msg,w].filter(Boolean).join(' · '))}catch(e){toast('No se pudo guardar: '+(e.code||e.message||e))}}
 /** agrega una corrección (con quién y cuándo); si el plano estaba listo vuelve a «Por alistar» */
 async function palFixAdd(p,f,msg){const F=palFix(p);const L=[...F.L,{...f,id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()}];const o=palOkAfter(p,{fix:{rev:p.rev||1,L}});
   PAL.sel=null;PAL.prev=null;await palSet(p,o,msg)}
@@ -443,8 +443,10 @@ async function palOk(p){if(!PAL.C||!PAL.G)return;
     pasando: `ok` se rehace en la misma escritura (alineación con la malla, resumen y ambientes al día). Si con el cambio queda algo por
     resolver, el plano sí deja de estar listo y la pantalla dice qué falta. `o` son los campos que se van a guardar (fix o ctn). */
 function palOkAfter(p,o){const X=firebase.firestore.FieldValue.delete();if(!plUsable(p))return o;if(!palDg()||!PAL.G)return{...o,ok:X};
-  try{const q={...p,...o};delete q.ok;const d=palOkDoc(q,palCheckFull(q,PAL.G));if(d&&!d.fija)return{...o,...d.o}}catch(e){console.warn('verificar tras corregir',e)}
-  toast('Con este cambio quedó algo por revisar: el plano vuelve a «por verificar».');return{...o,ok:X}}
+  try{const q={...p,...o};delete q.ok;const d=palOkDoc(q,palCheckFull(q,PAL.G));
+    if(d&&!d.fija){/* el plano de la malla no calcula `fit`: se conserva el que dejaron «Recalcular el calce» o «Unir» (si no, quedaría corrido frente a los demás) */
+      if(!d.o.ok.fit&&p.ok.fit&&typeof plFitOk==='function'&&plFitOk(p.ok.fit,plMalla(),p))d.o.ok.fit=p.ok.fit;return{...o,...d.o}}}catch(e){console.warn('verificar tras corregir',e)}
+  PAL.warn='Con este cambio quedó algo por revisar: el plano vuelve a «por verificar».';return{...o,ok:X}}
 /** el administrador cambia qué plano fija la malla de ejes */
 /** la malla guardada en el plano: ejes en metros de esta revisión, con quién y cuándo */
 const palMallaDoc=(p,C)=>({ej:C.mine,rev:p.rev||1,base:p.base||'',t:NOW(),mt:NOW(),by:me.email,byN:me.name||me.email});
