@@ -190,9 +190,9 @@ El proyecto se trabaja también desde Claude Code (claude.ai/code, app de Claude
 - Flujo de GitHub, «Modo rápido» y la regla 6 (Casco no va a producción) valen igual en cualquier superficie.
 - **Codex (ChatGPT) como segunda revisión:** con el entorno de nube «LPS911» (no el «Default») Claude puede pedirle a Codex revisar un cambio usando el plan de ChatGPT del dueño; hay que iniciar sesión con un código una vez por conversación. Detalle en `docs/ia/auditoria-externa.md` sección 5.
 
-## Modelo, esfuerzo y subagentes (decidido con el dueño, 11-11-2026)
+## Modelo, esfuerzo y subagentes (decidido con el dueño, 11-11-2026; asesor solo al final desde el 06-12-2026)
 
-El dueño trabaja con un modelo principal fijo; cada pedido se clasifica al empezar (básica / compleja) y las complejas pasan por el subagente `asesor` al inicio y al final. Las búsquedas y verificaciones van al `buscador` (es el «subagente de modelo económico» de las auditorías). Las instrucciones son genéricas y están en `.claude/modelos.md` (subagentes en `.claude/agents/`):
+El dueño trabaja con un modelo principal fijo del nivel más alto (Fable 5.2), que decide el enfoque y ejecuta directo; cada pedido se clasifica al empezar (básica / delicada) y solo en las delicadas (reglas, `functions/`, ciclo diario/PPC, pases a producción) el subagente `asesor` revisa el cambio terminado, al final. Ya no se consulta al asesor antes de empezar (decidido con el dueño, 06-12-2026: era el mismo modelo releyendo el repo y alargaba cada tarea). Las búsquedas y verificaciones van al `buscador` (es el «subagente de modelo económico» de las auditorías). Las instrucciones son genéricas y están en `.claude/modelos.md` (subagentes en `.claude/agents/`):
 
 @.claude/modelos.md
 
