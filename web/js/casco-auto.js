@@ -208,7 +208,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
   const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
-  if(E&&!CSA.adj)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?` · ${n2(E.dig[i].hor)} m³`:''),sel:CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i,op:.26,sop:.45}));
+  if(E&&!CSA.adj)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?(o.crit==='area'?` · ${n2(E.dig[i].los.a+E.dig[i].vig.fon)} m²`:` · ${n2(E.dig[i].hor)} m³`):''),sel:CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i,op:.26,sop:.45}));
   const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));
   const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),snapPts:(adjOn||CSA.neu)&&CSA.snap?csaSnapPts(D):null,draw:CSA.neu==='rect'&&ed?'rect':(CSA.neu==='poly'||CSA.split)&&ed?'poly':null,tmp:CSA.split||CSA.neu==='poly'?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:adjOn?{pts:C.pts,faces:true}:null,
     onDrawn:pts=>{CSA.neu=false;csaNew(pts)},
