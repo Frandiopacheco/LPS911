@@ -303,6 +303,49 @@ La mayoría de los planos sigue en **PDF**, como hasta ahora. Algunas plantas se
 - si lo ya programado (lookahead, Matriz) se ata al ambiente del plano o sigue con un vínculo;
 - si esto pasa también a la obra en curso o queda para el proyecto nuevo.
 
+## Estructuras: hasta dónde digitalizar la planta (05-12-2026, decidido con el dueño; sin código todavía)
+
+Antes de seguir con la fase 2 de vigas de Casco (`casco.md`), el dueño pidió definir el nivel de digitalización. Primero estructuras; arquitectura se define después con el mismo esquema.
+
+**Decisiones del dueño:**
+- **Meta: metrado por sector de concreto y encofrado.** Por eso los **paños de losa son obligatorios**. El **acero no** se digitaliza («es muy trabajoso»): sigue escrito por tipo en Metrados.
+- **Elementos con datos básicos, no solo líneas:** apoyos (columna / placa / muro), tramos de viga (de apoyo a apoyo, con ancho, peralte y luz libre), paños de losa (área, espesor, nivel) y huecos con tipo (escalera, ducto, tragaluz). No armado, no modelo 3D.
+- **Vigas: las genera la app y el usuario revisa las excepciones.** El trazo a mano por **4 puntos** (dos caras, inicio y fin) queda **siempre disponible**, para cualquier viga que el usuario considere mal generada (no solo cuando faltan líneas).
+- **Primer paso «Datos generales»:** antes de generar nada se verifica lo que la app leyó sola del plano (código, nombre, especialidad, nivel, escala, revisión…).
+- **La interfaz es prioridad:** la de Alistar (lista larga en un panel angosto, todo encima del plano a la vez) no le resulta amigable ni eficiente. La digitalización lleva una pantalla propia, por pasos.
+- **El agente de sectorización** usa los tercios centrales de la **luz libre de cada tramo** (hoy `csThirds`, casco-niv.js, va de eje a eje a lo largo de todo el edificio).
+
+**Qué se guarda de cada elemento (propuesta):**
+- Apoyo: polígono, clase (columna; placa si el lado mayor ≥ 1,5 m o ≥ 4× el menor, aprobado; muro perimetral), sección y cruce de ejes. El tipo (C-1…) solo si hay rótulo: sirve nada más para el acero.
+- Tramo de viga: apoyos de cada extremo (columna, placa, muro u otra viga), ancho `b` (del dibujo), `h` y nombre (del rótulo), luz libre. Clave natural: eje + ejes que lo limitan («eje C · 7–8», como `V.pl` de Casco); registro con id solo para las vigas fuera de eje.
+- Paño de losa: polígono, área, espesor y tipo (nota general del plano, p. ej. «LOSA MACIZA h=.20», con excepciones por paño), nivel (NFP).
+- Hueco: lo que ya existe (`ctn.H`) más el tipo.
+- Dónde: en Planos (Alistar / `planos-*.js`), nunca en `casco*.js`; derivado de la geometría + correcciones en `fix` (como hoy), aditivo. Las vigas ya trazadas en Metrados (`kmet`) no se tocan; «Generar las vigas del nivel» leerá estos tramos.
+
+**Interfaz (bosquejo aprobado por el dueño el 06-12-2026):** pantalla completa «Digitalizar la planta» con seis pasos a la izquierda (1 Datos generales, 2 Ejes y escala, 3 Apoyos, 4 Vigas, 5 Losas y huecos, 6 Resumen y metrado), cada uno con su avance. En el plano solo se resalta lo del paso (verde = confirmado por la geometría, ámbar = por revisar; lo demás atenuado). A la derecha, las excepciones **agrupadas por motivo** con su cantidad y la ficha del elemento elegido. Herramientas del paso arriba del plano (en Vigas: Elegir, «+ Viga: tocar una cara», «+ Viga por 4 puntos», Partir, Unir, No es viga). Recorrido «Siguiente dudosa» con teclado (Enter acepta, Supr descarta). Lo confirmado se acepta en bloque.
+
+**Experimento con los planos reales (05-12-2026; E-19 encofrado 1.er piso y E-15 encofrado sótano 1, mismo proyectista, capas ordenadas).** Guion aparte, fuera del repo, sobre lo que ya da `dxfRoles`:
+- **Método probado para vigas:** caras horizontales y verticales unidas por colinealidad (1 cm); pares de caras paralelas a 0,14–1,05 m que se solapan ≥ 0,40 m, tomando primero el par más angosto y sin usar dos veces el mismo tramo de cara; tiras colineales unidas si el hueco entre ellas (≤ 1,3 m) no tiene un apoyo (ahí cruza otra viga); extremo «apoyado» si queda a ≤ 15 cm del borde de un apoyo o llega a una tira perpendicular. Rótulo «(.bxh)» asignado a la tira más cercana de su misma dirección (≤ 1 m); calza si `b` = ancho ± 3,5 cm.
+- **E-19:** 864 caras (63 inclinadas) → 175 tramos candidatos: **108 listos solos** (dos apoyos y ancho igual al rótulo), 38 por revisar (17 con un extremo sin apoyo, 17 sin rótulo, 4 con ancho distinto del rótulo) y 29 descartables solos (peldaños y trazos cortos). Los 146 rótulos quedaron asignados. Toda la retícula principal sale sola.
+- **E-15:** 1 068 caras → 268 candidatos: 193 con dos apoyos, 75 dudosos (55 cortos). Aparecen además muros perimetrales (2 polígonos de ~42 × 94 m en la capa de columnas), cisterna y rampas: por eso «apoyo» necesita la clase muro.
+- **Paños de losa** (zonas encerradas por vigas, apoyos y trazos, a 5 cm): E-19 **53 paños, 1 973 m²**; E-15 56 paños, 2 174 m². Solo 15 y 12 paños traen su NFP escrito dentro: el nivel va por defecto con el del título y se corrige por paño. Las zonas chicas (ductos, descansos, bordes) y las escaleras hay que clasificarlas; el experimento las confunde.
+- **Metrado bruto sin revisar (E-19):** losa 1 973 m² × 0,20 = 395 m³; vigas ≈ 262 m³ (747 m con sección leída del rótulo, 38 m sin ella); encofrado de vigas ≈ 1 120 m². Falta contrastarlo con el metrado del dueño.
+- **Datos generales que el plano ya trae:** membrete (lámina «E-19», plano «ENCOFRADO 1º PISO, CORTES Y DETALLES», especialidad, «ESC: 1/100 - 1/25», fecha, nombre del archivo), título de la planta con sus niveles («ENCOFRADO 1º PISO (NFP.+4.25 y NFP.+3.95)») y notas («LOSA MACIZA h=.20», «S/C=500 Kg/m2»).
+- **Nombres de viga:** en estos planos solo ~22 vigas por planta tienen nombre (VA-01… / VS-01…); el resto lleva solo la sección. La viga se identifica por sus ejes, no por su nombre.
+- **Límites:** son dos planos de un solo proyectista, ordenado. Falta probar un plano desordenado (columnas y vigas en una capa) y otro proyectista; vigas inclinadas o curvas no se probaron.
+
+**Orden de etapas propuesto (un PR cada una):** 1) pantalla por pasos + Datos generales + apoyos con clase + tercios por luz libre en Sectorización; 2) vigas automáticas con revisión de excepciones, «tocar una cara» y 4 puntos; 3) paños de losa y huecos con tipo; 4) resumen y metrado de concreto y encofrado por sector, y «Generar las vigas del nivel» de Casco desde los tramos; 5) diferencias entre revisiones.
+
+**Decidido el 06-12-2026 (respuestas del dueño):**
+- El **bosquejo de la interfaz está aprobado** (pantalla por pasos, excepciones agrupadas, «Siguiente dudosa»).
+- «Datos generales»: por ahora basta con lo que el plano trae; la altura de entrepiso y otros datos se agregan cuando el metrado los pida.
+- El agente de sectorización **solo sugiere** los tercios; no pega el corte solo.
+- Placa: lado mayor ≥ 1,5 m o ≥ 4 veces el menor.
+- **Cimentación: después.**
+- **Solo para el proyecto nuevo**, no para la obra en curso (no es candidato a producción por ahora). Igual va en `planos-*.js`, aditivo y sin depender de `casco*.js`.
+
+**Sigue pendiente:** definir el nivel de digitalización de **arquitectura** con el mismo esquema; contrastar el metrado bruto con el del dueño; probar un plano desordenado y otro proyectista.
+
 ## Medir (`web/js/planos-medir.js`, oct 2026)
 
 Botón **📏 Medir** en la barra del visor: distancia, poligonal y área sobre la lámina, con una barra flotante (`.plmbar`). Decidido con el dueño: **calibrar cada lámina** con una medida conocida (no confiar en la escala nominal; la exportación usa «Ajustar al papel», así que puede no ser exactamente 1/100).
