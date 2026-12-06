@@ -93,6 +93,8 @@ function csSzEval(v,f,ov){const sec=ov&&ov.sec||csSzSectors(v,f),n=sec.length,sc
   const A=sec.map(s=>k2?Math.round(csPolyA(s.P)*k2*10)/10:null);
   const cats=csCats(v.grp).filter(c=>c.und);const met={};
   for(const c of cats)met[c.id]=sec.map((_,i)=>c.rat>0&&A[i]!=null?Math.round(A[i]*c.rat*10)/10:(+(((v.met||{})[c.id]||[])[i])||0));
+  /* planta digitalizada: concreto y encofrado medidos del plano mandan sobre la incidencia (casco-auto.js) */
+  const dig=(v.grp||'E')==='E'&&typeof csDigOver==='function'?csDigOver(ov?ov.lam:csSzLam(v,f),sec,cats,met):null;
   const rc=cats.filter(c=>c.rend>0);
   const carga=sec.map((_,i)=>rc.reduce((t,c)=>t+(met[c.id][i]||0)/c.rend,0));
   const tot=carga.reduce((a,b)=>a+b,0),avg=n?tot/n:0,mx=n?Math.max(...carga):0;
@@ -129,7 +131,7 @@ function csSzEval(v,f,ov){const sec=ov&&ov.sec||csSzSectors(v,f),n=sec.length,sc
   I.push({id:'I5',t:'Ciclo y fin del casco',s:s5,v:n?`Ciclo ${ciclo} día(s) por nivel · ${v5}`:'—'});
   const s6=ov&&n?(jumps.length?'warn':'good'):cov==null||!n?'na':(cov>=.98&&ovl<=.02&&!jumps.length)?'good':(cov>=.95&&ovl<=.05)?'warn':'bad';
   I.push({id:'I6',t:ov?'Secuencia':'Cobertura y secuencia',s:s6,v:ov?(jumps.length?`Salto ${jumps[0]}: el sector no toca al siguiente`:'Cada sector toca al siguiente'):cov==null?'Sin contorno del frente':`${Math.round(cov*100)} % cubierto${ovl>.005?` · ${Math.round(ovl*100)} % traslapado`:''}${jumps.length?` · salto ${jumps[0]}`:''}`});
-  return{noMet,sec,n,A,met,cats,carga,dev,devMx,eff,idle,crew,cmx,cName,cap,ciclo,dur,fin,hito,cov,ovl,jumps,nmin,falt,I,sc,R,LV}}
+  return{dig,noMet,sec,n,A,met,cats,carga,dev,devMx,eff,idle,crew,cmx,cName,cap,ciclo,dur,fin,hito,cov,ovl,jumps,nmin,falt,I,sc,R,LV}}
 /** recomendación en palabras */
 function csSzRec(E){if(!E.n)return'Traza el primer sector: con el contorno del frente, «Dividir en N» es lo más rápido.';
   if(!E.sc.mpp)return'Sin escala no hay áreas ni metrados: vincula la lámina desde el módulo Planos y calíbrala.';
@@ -142,8 +144,8 @@ function csSzRec(E){if(!E.n)return'Traza el primer sector: con el contorno del f
 
 /* ---------- vista (pestaña Sectorización en Casco) ---------- */
 const CSZ={vid:'',v:null,dirty:false,svT:0,tool:'',tmp:[],sel:null,side:true,hist:[],fr:'',fg:'E',ftool:'',ortho:true,ter:true};
-const csSzV=()=>['fr','niv','lam'].includes(U.csSzV)?U.csSzV:'sec';/* «Niveles» (casco-niv.js, 28-10-2026) reemplaza a «Láminas» en la barra; Láminas se abre desde Niveles *//* «Tren» pasó al Lookahead (casco-tren.js, 27-10-2026) */
-function csSzNav(){const v=csSzV();return`<div class="csszn" id="csszn"><span class="seg" role="tablist" aria-label="Sectorización">${[['fr','Frentes'],['sec','Sectores'],['niv','Niveles'],...(v==='lam'?[['lam','Láminas']]:[])].map(([k,t])=>`<button type="button" role="tab" data-cszv="${k}" class="${v===k?'on':''}" aria-selected="${v===k}">${t}</button>`).join('')}</span></div>`}
+const csSzV=()=>['fr','sec','niv','lam'].includes(U.csSzV)?U.csSzV:'pl';/* «Sectorizar» (casco-auto.js, 06-12-2026) es la vista por defecto; Frentes y Sectores (dibujo a mano) solo se muestran si se entra a ellas *//* «Niveles» (casco-niv.js, 28-10-2026) reemplaza a «Láminas» en la barra; Láminas se abre desde Niveles *//* «Tren» pasó al Lookahead (casco-tren.js, 27-10-2026) */
+function csSzNav(){const v=csSzV();return`<div class="csszn" id="csszn"><span class="seg" role="tablist" aria-label="Sectorización">${[['pl','Sectorizar'],...(v==='fr'||v==='sec'?[['fr','Frentes'],['sec','Sectores']]:[]),['niv','Niveles'],...(v==='lam'?[['lam','Láminas']]:[])].map(([k,t])=>`<button type="button" role="tab" data-cszv="${k}" class="${v===k?'on':''}" aria-selected="${v===k}">${t}</button>`).join('')}</span></div>`}
 function csSzFr(){const L=csFrs();if(!L.some(f=>f.id===CSZ.fr))CSZ.fr=(L[0]||{}).id||'';return KFR.get(CSZ.fr)||null}
 /** alternativas del frente y grupo, la elegida y su copia de trabajo */
 function csSzAlts(f,g){return[...KSEC.values()].filter(v=>v.fr===(f&&f.id)&&(v.grp||'E')===g).sort((a,b)=>(a.t0||a.t||0)-(b.t0||b.t||0))}
@@ -166,7 +168,7 @@ function csSzRender(main){if(typeof ensureMcat==='function')ensureMcat();csKsecE
     main.innerHTML=`<div class="cssz" id="cssz" data-v="${view}">${csSzNav()}<div class="csszh" id="csszh"></div><div class="csszb${CSZ.side?'':' noside'}" id="csszb"><div class="csfmap"><div class="cssmap" id="csszmap"></div><div class="csfhint" id="csszhint" hidden></div><div class="csszsc" id="csszsc"></div></div><div class="csgrip" id="csszgrip" role="separator" aria-orientation="vertical" aria-label="Ancho del panel de datos" tabindex="0" title="Arrastra para cambiar el ancho del panel (doble clic: ancho normal)"></div><aside class="csfside" id="csszside"></aside></div><div class="csszf" id="csszf"></div></div>`;
     root=$('#cssz',main);root.addEventListener('click',csSzClick);root.addEventListener('change',csSzChange);csGripWire(root);}
   csSzDraw()}
-function csSzDraw(){const root=document.getElementById('cssz');if(!root)return;csGripApply(root);if(root.dataset.v==='fr')csFrDraw();else if(root.dataset.v==='niv'&&typeof csNivDraw==='function')csNivDraw();else csSecDraw()}
+function csSzDraw(){const root=document.getElementById('cssz');if(!root)return;csGripApply(root);if(root.dataset.v==='pl'&&typeof csaDraw==='function')csaDraw();else if(root.dataset.v==='fr')csFrDraw();else if(root.dataset.v==='niv'&&typeof csNivDraw==='function')csNivDraw();else csSecDraw()}
 /* panel de datos de la derecha: ancho con el tirador (se recuerda en este equipo) */
 const CS_SIDEW_K='lps.cssidew';
 function csGripApply(root){let w=0;try{w=+localStorage.getItem(CS_SIDEW_K)||0}catch(e){}const b=root.querySelector('#csszb');if(b){if(w>=280)b.style.setProperty('--csside',w+'px');else b.style.removeProperty('--csside')}}
@@ -312,7 +314,7 @@ async function csSzApply(){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;co
   if(CSZ.v)CSZ.v.ap={t:NOW(),by:me.email}}
 
 /* ---- eventos ---- */
-function csSzClick(e){if(typeof csEjeEdit==='function'&&csEjeEdit(e))return;if(typeof csNivClick==='function'&&csNivClick(e))return;const t=e.target;const nv=t.closest('[data-cszv]');if(nv){U.csSzV=nv.dataset.cszv;saveUI();CSZ.tmp=[];render();return}
+function csSzClick(e){if(typeof csaClick==='function'&&csaClick(e))return;if(typeof csEjeEdit==='function'&&csEjeEdit(e))return;if(typeof csNivClick==='function'&&csNivClick(e))return;const t=e.target;const nv=t.closest('[data-cszv]');if(nv){U.csSzV=nv.dataset.cszv;saveUI();CSZ.tmp=[];render();return}
   const fb=t.closest('[data-cszf]');if(fb){CSZ.fr=fb.dataset.cszf;CSZ.tmp=[];CSZ.ftool='';CSZ.v=null;CSZ.vid='';csSzDraw();return}
   const gb=t.closest('[data-cszg]');if(gb){CSZ.fg=gb.dataset.cszg;CSZ.tmp=[];CSZ.v=null;CSZ.vid='';csSzDraw();return}
   const tb=t.closest('[data-cszt]');if(tb){const root=document.getElementById('cssz');const k=tb.dataset.cszt;if(root.dataset.v==='fr')CSZ.ftool=CSZ.ftool===k?'':k;else{CSZ.tool=CSZ.tool===k?'':k;CSZ.sel=null}CSZ.tmp=[];csSzDraw();return}
@@ -346,7 +348,7 @@ async function csSzAltDel(){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;
   toast('Alternativa eliminada');csSzDraw()}
 function csSzDel(){const s=CSZ.sel,v=CSZ.v;if(!s||!v)return;if(s.k==='j'){const i=s.i;CSZ.sel=null;csSzEdit(x=>{x.jun=x.jun.filter((_,k)=>k!==i)})}
   else if(v.mode==='f'){const i=s.i;CSZ.sel=null;csSzEdit(x=>{x.shp=x.shp.filter((_,k)=>k!==i)})}else toast('Para quitar este sector borra una de sus juntas.')}
-function csSzChange(e){if(typeof csEjeEdit==='function'&&csEjeEdit(e))return;if(e.target.dataset&&e.target.dataset.csz2){CSZ[e.target.dataset.csz2]=e.target.checked;csSzDraw();return}if(typeof csNivChange==='function'&&csNivChange(e))return;const t=e.target;const ed=csEd();
+function csSzChange(e){if(typeof csaChange==='function'&&csaChange(e))return;if(typeof csEjeEdit==='function'&&csEjeEdit(e))return;if(e.target.dataset&&e.target.dataset.csz2){CSZ[e.target.dataset.csz2]=e.target.checked;csSzDraw();return}if(typeof csNivChange==='function'&&csNivChange(e))return;const t=e.target;const ed=csEd();
   if(t.dataset.csfr){const k=t.dataset.csfr;let v=t.value;if(k==='vac')v=v===''?null:+v;if(k==='gap'||k==='albK')v=Math.max(k==='albK'?1:0,Math.round(+v||0));if(k==='ini'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))v=null;if(k==='code')v=String(v).trim().toUpperCase().slice(0,3)||'A';if(k==='name')v=String(v).trim()||'Frente';csFrSet({[k]:v});return}
   if(t.dataset.csfc){const f=csSzFr();if(!f)return;const cua={...(f.cua||{})};if(t.value==='')delete cua[t.dataset.csfc];else cua[t.dataset.csfc]=Math.max(0,Math.round(+t.value));csFrSet({cua});return}
   if(t.dataset.cszrat&&ed){const c=MX.cat.get(t.dataset.cszrat);const v=t.value===''?null:+t.value;if(v!=null&&!(v>=0)){toast('Escribe un número válido.');csSecDraw();return}if(c){c.rat=v;csCatSet(c.id,'rat',t.value)}csSecDraw();return}
@@ -366,5 +368,5 @@ document.addEventListener('keydown',e=>{if(U.tab!=='planos'||!CS()||!document.ge
   if(e.key==='Enter'&&CSZ.tmp.length>=3){e.preventDefault();const host=document.getElementById('csszmap');if(host&&host._o&&host._o.onPolyClose)host._o.onPolyClose();return}
   if(typing||fr)return;
   if((e.key==='Delete'||e.key==='Backspace')&&CSZ.sel){e.preventDefault();csSzDel();return}
-  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&CSZ.hist.length&&document.getElementById('cssz').dataset.v==='sec'){e.preventDefault();e.stopPropagation();csSzUndo()}},true);
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&CSZ.hist.length&&['sec','pl'].includes(document.getElementById('cssz').dataset.v)){e.preventDefault();e.stopPropagation();csSzUndo()}},true);
 
