@@ -155,6 +155,18 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).length)).toBe(nS);
   await page.evaluate(() => { CSZ.sel = null; csaDraw(); });
+  /* unir dos sectores vecinos: Ctrl+clic en la tabla elige el segundo, «Unir» quita la junta entre ellos y Ctrl+Z la devuelve */
+  await page.evaluate(() => { CSZ.sel = null; csaDraw(); });
+  const jn = await page.evaluate(() => { const f = csSzFr(), L = csSzSectors(CSZ.v, f); const ar = P => { let a = 0; for (let q = 0, j = P.length - 1; q < P.length; j = q++) a += P[j].x * P[q].y - P[q].x * P[j].y; return Math.abs(a) / 2; };
+    for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) for (let q = 0; q < CSZ.v.jun.length; q++) { const R = csSzSectors({ ...CSZ.v, jun: CSZ.v.jun.filter((_, z) => z !== q), ord: null }, f); if (R.length === L.length - 1 && R.some(r => Math.abs(ar(r.P) - ar(L[i].P) - ar(L[k].P)) < 3)) return { i, k, n: L.length }; } return null; });
+  expect(jn).not.toBeNull();
+  await page.locator(`[data-cszs="${jn.i}"] td`).nth(2).click();
+  await page.locator(`[data-cszs="${jn.k}"] td`).nth(2).click({ modifiers: ['Control'] });
+  await expect(page.locator('[data-csa="join"]')).toContainText('Unir');
+  await page.locator('[data-csa="join"]').click();
+  await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).length)).toBe(jn.n - 1);
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr()).length)).toBe(jn.n);
   /* huecos por sector: una zona marcada como escalera dentro del sector se cuenta aparte y no entra en el m² */
   expect(await page.evaluate(() => { const zc = new Int32Array(60 * 30).fill(1); for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) zc[j * 60 + i] = 2; const M = { mpp: 0.01, geo: { x0: 0, y0: 0, c: 10, W: 60, H: 30, zc }, Z: [{ i: 0, st: 'ok', tp: 'los' }, { i: 1, st: 'ok', tp: 'esc' }] }; return [Math.round(csaVoid({ M, f: 1 }, [0, 0, 600, 0, 600, 300, 0, 300]) * 100) / 100, csaVoid({ M, f: 1 }, [300, 0, 600, 0, 600, 300, 300, 300])]; })).toEqual([1, 0]);
   await expect(page.locator('[data-csaj="0"] .csaver')).toHaveText(/Cumple 6\.4\.4 y 6\.4\.5|Consultar al proyectista/);
