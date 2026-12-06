@@ -41,7 +41,7 @@ Object.assign(BNI,{pbib:SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="1.
 
 /* ---------- datos ---------- */
 function plSub(){if(plbUn||!me||!canPla())return;
-  const open=()=>{plbUn=fcol('plb').onSnapshot(sn=>{PLB.clear();sn.docs.forEach(d=>PLB.set(d.id,{...d.data(),id:d.id}));plbReady=true;if(U.mod==='pla'||(U.tab==='cfg'&&U.cfgV==='cas')||(U.tab==='planos'&&CS())||(U.tab==='mapa'&&typeof PDC!=='undefined'&&PDC.id))requestRender();if(typeof palSync==='function')palSync()},
+  const open=()=>{plbUn=fcol('plb').onSnapshot(sn=>{PLB.clear();sn.docs.forEach(d=>PLB.set(d.id,{...d.data(),id:d.id}));plbReady=true;if(U.mod==='pla'||(U.tab==='cfg'&&U.cfgV==='cas')||(U.tab==='planos'&&CS())||(U.tab==='mapa'&&typeof PDC!=='undefined'&&PDC.id))requestRender();if(typeof palSync==='function')palSync();if(typeof pdgSync==='function')pdgSync()},
     err=>{plbUn=null;plbReady=true;console.error('plb',err);toast('No se pudo leer la lista de planos: '+(err.code||err.message));setTimeout(()=>{if(me&&canPla())open()},8000)})};
   open();etoSub();plnvSub();unsubs.push(()=>{if(plbUn)plbUn();plbUn=null;if(etoUn)etoUn();etoUn=null;if(plnvUn)plnvUn();plnvUn=null;PLNV=null;PLB.clear();plbReady=false})}
 /* ---------- ETO: planos de taller de los subcontratistas (oct 2026, decidido con el dueño) ----------
@@ -751,6 +751,7 @@ function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSp
     ${revs.length>1?`<select class="tin" data-pv="rev" aria-label="Revisión">${revs.map(r=>`<option value="${r.rev}"${r.rev===sp.rev?' selected':''}>Rev. ${r.rev}${r.cur?' (vigente)':''}</option>`).join('')}</select>`:`<span class="plvr">Rev. ${sp.rev}</span>`}
     <button class="ib" data-pv="zout" aria-label="Alejar">−</button><button class="ib" data-pv="fit" title="Ver la lámina entera (0)">Ajustar</button><button class="ib" data-pv="zin" aria-label="Acercar">+</button>
     ${sp.dxf&&sp.cur&&!p.eto?`<button class="ib plalb${PAL.on?' on':''}${plUsable(p)?' ok':''}" data-pv="alis" title="Verificar la planta DXF antes de usarla en Sectorización, Plan diario y Metrados">${plUsable(p)?'✓ Listo':'⚠ Alistar'}</button>`:''}
+    ${typeof pdgCan==='function'&&pdgCan(p,sp)?'<button class="ib" data-pv="dig" title="Pasar la planta de líneas a elementos: datos generales, apoyos y (pronto) vigas y losas">▦ Digitalizar</button>':''}
     <button class="ib${PLM.on?' on':''}" data-pv="med" title="Medir distancias y áreas sobre el plano">📏 Medir</button>
     ${pldHdrBtn()}
     ${p.eto?'':plkHdrBtn(p)}
@@ -777,7 +778,7 @@ function plvDraw(){const p=PLB.get(PLV.id);if(!p){plClose();return}const sp=plSp
     if(a==='menu'){PLV.panel=!PLV.panel;plvPanel();return}if(a==='pclose'){PLV.panel=false;plvPanel();return}
     if(a==='x')plClose();else if(a==='prev')plStep(-1);else if(a==='next')plStep(1);else if(a==='fit')PLV.tv.fitView(true);else if(a==='zin')plvZoom(1.5);else if(a==='zout')plvZoom(1/1.5);
     else if(a==='dock')plDockSet(!PLV.dock);else if(a==='more')plvMore();
-    else if(a==='med')plmToggle();else if(a==='mark')pldToggle();else if(a==='lk')plkBtn();else if(a==='back')plkBack();else if(a==='pdf')plPdf(p,sp,b);else if(a==='dxfdl')plPdf(p,sp,b,'dxf');else if(a==='dxl')plDxfLay(p);else if(a==='alis')palToggle();else if(a==='off')plOffOne(p,b);else if(a==='edit')plEdit(p,b)};
+    else if(a==='med')plmToggle();else if(a==='mark')pldToggle();else if(a==='lk')plkBtn();else if(a==='back')plkBack();else if(a==='pdf')plPdf(p,sp,b);else if(a==='dxfdl')plPdf(p,sp,b,'dxf');else if(a==='dxl')plDxfLay(p);else if(a==='alis')palToggle();else if(a==='dig')pdgOpen(p.id);else if(a==='off')plOffOne(p,b);else if(a==='edit')plEdit(p,b)};
   const rs=PLV.box.querySelector('select[data-pv="rev"]');if(rs)rs.onchange=e=>{PLV.rev=+e.target.value;plvDraw()}}
 /** celular: hoja «⋯» con lo que no cabe arriba (ver la lámina entera, Marcar, sin conexión, PDF, revisión, datos del plano) */
 function plvMore(){if(!PLV)return;const p=PLB.get(PLV.id);if(!p)return;const sp=plSpecOf(p,PLV.rev),anchor=PLV.box.querySelector('[data-pv="more"]');

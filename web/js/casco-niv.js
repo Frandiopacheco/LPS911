@@ -71,10 +71,14 @@ function csThirds(ref){const E=csEjesOf(ref);const out=[];if(!E.length&&!(ref&&r
   return out}
 /** guías para dibujar en una lámina: ejes (naranja, con nombre) y tercios (morado, tenues) llevados de la referencia; y las líneas para pegarse */
 function csGuides(ref,lam,show){return csGuidesM(ref,csMap(ref,lam),show)}
+/** tercio central de la luz libre de cada vano (entre caras de apoyos, sobre los ejes): solo con los apoyos del DXF de la referencia
+    (planos-dig.js `dxfLuzLibre`); es una sugerencia para ubicar juntas, no pega (06-12-2026, decidido con el dueño) */
+function csThirdsLL(ref){const d=ref&&csDxf(ref);if(!d||!d.apo||!d.apo.length||typeof dxfLuzLibre!=='function')return[];return dxfLuzLibre(d.ej,d.apo,d.mpp).map(v=>({pts:dxfTercio(v),L:v.L,eje:v.eje}))}
 function csGuidesM(ref,m,show){if(!m||!ref)return{guides:[],snap:[]};const T=csThirds(ref).map(t=>({...t,pts:csMapF(m,t.pts)}));
+  const B=show?csThirdsLL(ref).map(t=>({pts:csMapF(m,t.pts),c:'#1F9D63',w:7,op:.42})):[];
   const E=csEjesOf(ref).map(e=>({pts:csMapF(m,e.p),c:'#C2410C',w:1.6,dash:'14 4 3 4',op:.85,lbl:e.n}));
   const L=(ref.luces||[]).filter(l=>Array.isArray(l.p)&&l.p.length===4).map(l=>({pts:csMapF(m,l.p),c:'#7C3AED',w:2,op:.8}));
-  return{guides:show?E.concat(L,T.map(t=>({pts:t.pts,c:'#7C3AED',w:1.2,dash:'5 4',op:.55}))):E,snap:show?T:[]}}
+  return{guides:show?B.concat(E,L,T.map(t=>({pts:t.pts,c:'#7C3AED',w:1.2,dash:'5 4',op:.55}))):E,snap:show?T:[]}}
 /** cómo se muestra una lámina: en el marco de la referencia (enderezada y a su escala) cuando se sabe cómo */
 const csDispM=(ref,lam)=>{const m=csMap(ref,lam);return m&&m!==csI?csInvT(m):null};
 /** guardar en la lámina (cs_laminas; LAM se actualiza con la foto de la base) */
@@ -89,10 +93,10 @@ function csLuzAdd(ref,lam,a,b){const m=csMap(ref,lam);if(!m){toast('Alinea prime
 /** sección «Ejes» del panel (Sectores y Niveles) */
 function csEjesSec(ref,ed){if(!ref)return'';const E=csEjesOf(ref);const dx=csEjesDx(ref);if(dx)ed=false;   /* los del DXF no se editan aquí */const sc=csScale(ref);const isV=e=>Math.abs(e.p[2]-e.p[0])<Math.abs(e.p[3]-e.p[1]);
   const pos=e=>isV(e)?(e.p[0]+e.p[2])/2:(e.p[1]+e.p[3])/2;const V=E.filter(isV).sort((a,b)=>pos(a)-pos(b)),H=E.filter(e=>!isV(e)).sort((a,b)=>pos(a)-pos(b));
-  const span=A=>sc.mpp?A.slice(1).map((x,i)=>`${esc(A[i].n)}–${esc(x.n)} ${((pos(x)-pos(A[i]))*sc.mpp).toFixed(2)} m`).join(' · '):'';const nT=csThirds(ref).length;
+  const span=A=>sc.mpp?A.slice(1).map((x,i)=>`${esc(A[i].n)}–${esc(x.n)} ${((pos(x)-pos(A[i]))*sc.mpp).toFixed(2)} m`).join(' · '):'';const nT=csThirds(ref).length,nLL=csThirdsLL(ref).length;
   return`<details class="csfsec"${CSZ.oe?' open':''} data-cszo="ejes"><summary><b>Ejes y tercios</b><span class="mu">${E.length} eje(s) · ${nT} tercio(s)</span></summary>
     ${E.length?`<table class="t cstab"><thead><tr><th>Eje</th><th>Dirección</th>${sc.mpp?'<th class="n">Desde el primero</th>':''}${ed?'<th></th>':''}</tr></thead><tbody>${[...V,...H].map(e=>{const i=(ref.ejes||[]).indexOf(e);const L=isV(e)?V:H;return`<tr><td>${ed?`<input class="ci csn" data-csen="${i}" value="${esc(e.n)}" maxlength="4" aria-label="Nombre del eje">`:`<b>${esc(e.n)}</b>`}</td><td>${isV(e)?'Vertical':'Horizontal'}</td>${sc.mpp?`<td class="n">${((pos(e)-pos(L[0]))*sc.mpp).toFixed(2)} m</td>`:''}${ed?`<td class="c"><button type="button" class="ab" data-csex="${i}" aria-label="Quitar el eje ${esc(e.n)}">✕</button></td>`:''}</tr>`}).join('')}</tbody></table>
-      <p class="note">${dx?'Vienen del DXF de la planta (Planos). ':''}${V.length>1?'Luces verticales: '+span(V):''}${H.length>1?'<br>Luces horizontales: '+span(H):''}</p>`:'<p class="mu">Sin ejes. Trázalos una vez con «＃ Ejes» sobre la lámina de referencia: sirven para todos los niveles alineados y dan los tercios de cada luz.</p>'}
+      <p class="note">${dx?'Vienen del DXF de la planta (Planos). ':''}${V.length>1?'Luces verticales: '+span(V):''}${H.length>1?'<br>Luces horizontales: '+span(H):''}</p>${nLL?`<p class="note"><b style="color:#1F9D63">▬</b> Franja verde: <b>tercio central de la luz libre</b> de ${nLL} vano(s), medido entre caras de columnas, placas y muros del plano. Es una sugerencia para ubicar las juntas; las líneas moradas siguen siendo los tercios de eje a eje.</p>`:''}`:'<p class="mu">Sin ejes. Trázalos una vez con «＃ Ejes» sobre la lámina de referencia: sirven para todos los niveles alineados y dan los tercios de cada luz.</p>'}
     ${(ref.luces||[]).length?`<p class="note">${ref.luces.length} luz(ces) de viga suelta(s). ${ed?'<button type="button" class="ib" data-csz="luz0">Quitar luces sueltas</button>':''}</p>`:''}</details>`}
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.cszo==='ejes')CSZ.oe=d.open},true);
 function csEjeEdit(e){const t=e.target;const ref=csRefLam(csSzFr(),CSZ.fg);if(!ref||!csEd()||csEjesDx(ref))return false;
