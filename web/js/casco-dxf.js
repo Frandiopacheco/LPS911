@@ -38,3 +38,34 @@ function csDxfSec(lam){if(!lam||!lam.plb)return'';const p=typeof PLB!=='undefine
     <p class="note">${c.ej} ejes${c.ej?` (${esc(d.ej.map(e=>e.n).join(', '))})`:''} · ${c.col} columnas · ${c.ln} caras de vigas · ${c.tx} rótulos. Escala exacta del DXF.${c.chico?` Se ignoran ${c.chico} figura(s) menores de ${DXF_MIN_COL.toFixed(2)} m.`:''}${!c.ej?' <b>Sin ejes:</b> revisa en Planos qué capa son los ejes.':''}</p>
     ${plEdOf(p)&&sp.cur?`<button type="button" class="ib" data-csdx="lay">◇ Capas del DXF…</button>`:''}</div>`}
 function csDxfClick(e){const b=e.target.closest('#csszside [data-csdx]');if(!b)return false;const C=cnvCtx();const p=C.lam&&C.lam.plb&&PLB.get(C.lam.plb.id);if(p)plDxfLay(p);return true}
+
+/* ---------- la planta digitalizada en Sectorización (06-12-2026, decidido con el dueño: frentes y sectores se trabajan sobre ella) ----------
+   `csDig(lam)`: el modelo de Planos (`plDig`) de la lámina del nivel, solo si la lámina está en la revisión vigente del plano; `f` lleva
+   del plano a la lámina. `csDigMet(D, pts)`: concreto y encofrado de lo que cae dentro de un contorno dibujado en la lámina. */
+function csDig(l){if(!l||!l.plb||typeof PLB==='undefined'||typeof plDig!=='function')return null;const p=PLB.get(l.plb.id);if(!p||!p.dxf||(l.plb.rev||p.rev||1)!==(p.rev||1))return null;const sp=plSpecOf(p);if(!(sp.W>0)||!(l.w>0))return null;const M=plDig(p);return M?{M,f:l.w/sp.W,p}:null}
+const CSDGM=new WeakMap();
+function csDigMet(D,pts){let c=CSDGM.get(D.M);if(!c)CSDGM.set(D.M,c=new Map());const k=pts?pts.join(','):'';let v=c.get(k);if(!v){if(c.size>60)c.clear();v=dxfMetIn(D.M,pts?pts.map(x=>x/D.f):null);c.set(k,v)}return v}
+/** apoyos y vigas de la planta digitalizada encima de la lámina (formato `o.paths` de ambMap) */
+const CSDGP=new WeakMap();
+function csDigPaths(D){let v=CSDGP.get(D.M);if(v&&v.f===D.f)return v.P;const R=x=>Math.round(x*D.f*10)/10;const poly=P=>{let s='';for(let i=0;i+1<P.length;i+=2)s+=(i?'L':'M')+R(P[i])+' '+R(P[i+1]);return s+'Z'};
+  let da='',dv='',dr='';for(const a of D.M.A)da+=poly(a.p);for(const t of D.M.T){if(t.st==='ok')dv+=poly(t.P);else if(t.st==='rev')dr+=poly(t.P)}
+  const P=[{d:dv,c:'#1D4ED8',w:1,op:.9,fill:'#3B82F6',fop:.28},{d:dr,c:'#B45309',w:1,op:.9,fill:'#F59E0B',fop:.3},{d:da,c:'#1E293B',w:1.2,op:.95,fill:'#475569',fop:.55}];CSDGP.set(D.M,{f:D.f,P});return P}
+/** tarjeta del panel de Frentes: lo que el frente tiene en la planta digitalizada */
+function csDigSec(f,lam,C,ref){if(!lam||!lam.plb)return'';const p=typeof PLB!=='undefined'&&PLB.get(lam.plb.id);if(!p)return'';const hd=t=>`<div class="csfsec"><div class="csfsh"><b>De la planta digitalizada</b><span class="mu">${t}</span></div>`;
+  if(!p.dxf)return'';const dgd=typeof pdgDg==='function'&&pdgDg(p);const go=typeof pdgCan==='function'&&pdgCan(p,plSpecOf(p))?` <button type="button" class="ib" data-csz="digopen" data-plb="${esc(p.id)}">Abrir Digitalizar</button>`:'';
+  if(!dgd)return hd(esc(p.cod)+' · sin digitalizar')+`<p class="mu csfemp">Cuando digitalices esta planta en Planos (apoyos, vigas, losas y metrado), cada frente mostrará aquí su concreto y su encofrado, medidos del plano.${go}</p></div>`;
+  if((lam.plb.rev||p.rev||1)!==(p.rev||1))return hd(esc(p.cod)+' · la lámina es de una revisión anterior')+`<p class="mu csfemp">La lámina del nivel quedó en la rev. ${lam.plb.rev}; la planta digitalizada es la rev. ${p.rev||1}. Vincula la revisión nueva en Configuración › Casco › Niveles.</p></div>`;
+  const D=csDig(lam);if(!D)return hd(esc(p.cod)+' · cargando…')+'</div>';const M=D.M;const all=csDigMet(D,null);const m=C&&C.pts&&C.ref===ref?csDigMet(D,C.pts):null;const n2=v=>v.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const falta=[!M.ok.apo&&'Apoyos',!M.ok.vig&&'Vigas',!M.ok.los&&'Losas y huecos',!M.ok.res&&'Resumen y metrado'].filter(Boolean);
+  const tab=x=>`<table class="cstab"><thead><tr><th>Elemento</th><th class="n">Cantidad</th><th class="n">Concreto m³</th><th class="n">Encofrado m²</th></tr></thead><tbody>
+    <tr><td>Columnas y placas</td><td class="n">${x.ver.n} und</td><td class="n">${n2(x.ver.conc)}</td><td class="n">${n2(x.ver.enc)}</td></tr>
+    <tr><td>Vigas</td><td class="n">${n2(x.vig.L)} m</td><td class="n">${n2(x.vig.conc)}</td><td class="n">${n2(x.vig.enc)}</td></tr>
+    <tr><td>Losas</td><td class="n">${n2(x.los.a)} m²</td><td class="n">${n2(x.los.conc)}</td><td class="n">${n2(x.los.enc)}</td></tr></tbody>
+    <tfoot><tr><th>Total</th><th></th><th class="n">${n2(x.conc)}</th><th class="n">${n2(x.enc)}</th></tr></tfoot></table>`;
+  const x=m||all;const av=[];if(!M.hp)av.push('Falta la altura de entrepiso (Digitalizar › Resumen y metrado): columnas y placas no suman.');if(x.vig.sin>0)av.push(`${n2(x.vig.sin)} m de viga sin sección no suman.`);if(x.los.sin>0)av.push(`${n2(x.los.sin)} m² de losa sin espesor no suman concreto.`);
+  if(x.rev)av.push(`${x.rev} elemento(s) por revisar en Digitalizar no están contados.`);if(x.ver.mur)av.push(`${x.ver.mur} muro(s) no se metran.`);if(falta.length)av.push('Pasos de Digitalizar sin confirmar: '+falta.join(', ')+'.');
+  let cov='';if(m){let s=0,ov=0;for(const o of csFrs()){const c=csFrC(o,'E');if(c&&c.pts&&c.ref===ref){s+=csDigMet(D,c.pts).conc;ov++}}const out=Math.round((all.conc-s)*100)/100;const pc=all.conc>0?Math.round(m.conc/all.conc*100):0;
+    cov=`<p class="note">${esc(f.name)} tiene el <b>${pc} %</b> del concreto de la planta (${n2(all.conc)} m³).${out>all.conc*.01?` <b>Fuera de los frentes: ${n2(out)} m³</b>: revisa que los contornos cubran toda la planta.`:out<-all.conc*.01?` <b>Los contornos se enciman</b>: hay ${n2(-out)} m³ contados en dos frentes.`:ov>1?' Los frentes cubren toda la planta ✓':' El frente cubre toda la planta ✓'}</p>`}
+  const vac=x.hor>0?`<p class="note">Vaciado de losa y vigas del nivel: <b>${n2(x.hor)} m³</b>${f.vac>0?` → ${Math.ceil(x.hor/f.vac)} día(s) con ${f.vac} m³/día: son los sectores mínimos por capacidad de vaciado`:' (escribe la capacidad de vaciado y verás cuántos días son)'}.</p>`:'';
+  const hue=x.hue.esc+x.hue.duc+x.hue.vac>0?`<p class="mu csfemp">No suman: escaleras ${n2(x.hue.esc)} m² · ductos ${n2(x.hue.duc)} m² · vacíos ${n2(x.hue.vac)} m².</p>`:'';
+  return hd(`${esc(p.cod)} rev. ${p.rev||1} · ${m?esc(f.name):'toda la planta'}`)+(m?'':'<p class="mu csfemp">El frente aún no tiene contorno: esto es toda la planta.</p>')+tab(x)+cov+vac+hue+(av.length?`<ul class="csdgav">${av.map(t=>`<li>${t}</li>`).join('')}</ul>`:'')+go.replace('class="ib"','class="lnkb"')+'</div>'}
