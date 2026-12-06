@@ -267,7 +267,8 @@ function palFixTxt(f,mpp){const m=v=>pal2(v);switch(f.k){
   case'ejRen':return`Eje ${f.n} renombrado a ${f.a}`;case'ejDel':return`Eje ${f.n} quitado`;
   case'ejSet':return f.how?`Eje ${f.n} ${f.how}`:`Eje ${f.n} movido`;case'ejAdd':return f.lin?`Línea sin nombre nombrada como eje ${f.n}`:`Eje ${f.n} agregado`;
   case'linIgn':return'Línea de la capa de ejes descartada (no es eje)';case'colDel':return`Columna quitada${f.sz?` (${f.sz} m)`:''}`;case'colDelSz':return`Columnas de ${m(f.w)}×${m(f.h)} m quitadas (no son columnas)`;
-  case'colAdd':return`Columna agregada${f.sz?` (${f.sz} m)`:''}`;case'txDel':return`Rótulo «${f.t||''}» quitado`;case'ambRen':return`Ambiente renombrado a «${f.a}»`;case'ambDel':return`Ambiente «${f.n||''}» quitado`;case'ambAdd':return`Ambiente «${f.a||''}» agregado`}return typeof dxfReglaTxt==='function'?dxfReglaTxt(f):f.k}
+  case'colAdd':return`Columna agregada${f.sz?` (${f.sz} m)`:''}`;case'txDel':return`Rótulo «${f.t||''}» quitado`;case'ambRen':return`Ambiente renombrado a «${f.a}»`;case'ambDel':return`Ambiente «${f.n||''}» quitado`;case'ambAdd':return`Ambiente «${f.a||''}» agregado`;
+  case'vgSi':return'Tramo aceptado como viga';case'vgNo':return'Tramo descartado (no es viga)';case'vgSec':return`Sección de viga ${m(f.b)}×${m(f.h)} m escrita a mano`;case'vgAdd':return`Viga trazada por 4 puntos (${m(f.w)} m de ancho)`}return typeof dxfReglaTxt==='function'?dxfReglaTxt(f):f.k}
 async function palSet(p,o,msg){const w=PAL.warn||'';PAL.warn='';try{await plCol(p).doc(p.id).update(plMallaKeep(p,o));if(msg||w)toast([msg,w].filter(Boolean).join(' · '))}catch(e){toast('No se pudo guardar: '+(e.code||e.message||e))}}
 /** agrega una corrección (con quién y cuándo); si el plano estaba listo vuelve a «Por alistar» */
 async function palFixAdd(p,f,msg){const F=palFix(p);const L=[...F.L,{...f,id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()}];const o=palOkAfter(p,{fix:{rev:p.rev||1,L}});
@@ -404,9 +405,10 @@ function palEnd(p,n,mode){const C=PAL.C;if(!C)return;const mpp=p.dxf.mpp;const X
   draw()}
 
 /* ---------- trazar con Medir: contorno, columna, ambiente o eje ---------- */
-const PAL_TR={ctn:['area','Usar como contorno'],hueco:['area','Usar como hueco'],colAdd:['area','Usar como columna'],ambAdd:['area','Usar como ambiente'],ejAdd:['dist','Usar como eje']};
+const PAL_TR={ctn:['area','Usar como contorno'],hueco:['area','Usar como hueco'],colAdd:['area','Usar como columna'],ambAdd:['area','Usar como ambiente'],ejAdd:['dist','Usar como eje'],vgAdd:['area','Usar como viga']};
 function palTraceStart(k){const p=palP();PAL.trace=k;PAL.ctn=k==='ctn';PAL.sel=null;const tv=palTv();if(tv.onTap===palTap)tv.onTap=null;if(!PLM.on)plmToggle();const[tool]=PAL_TR[k];PLM.tool=tool;
   const ct=k==='ctn'&&palCtn(p);PLM.L[tool]=ct?csUnflatPal(ct.P):[];tv.tick();plmBar();
+  if(k==='vgAdd'){toast('Toca las cuatro esquinas de la viga (las dos caras, de inicio a fin; se pega al dibujo) y luego «Usar como viga».');return}
   if(k==='hueco'){toast('Toca cada esquina del hueco (escalera interior, ducto, tragaluz) y luego «Usar como hueco».');return}
   toast(k==='ctn'?(ct?'Arrastra las esquinas para ajustar el contorno y toca «Usar como contorno».':'Toca cada esquina del contorno (se pega al dibujo) y luego «Usar como contorno».'):k==='ejAdd'?'Toca los dos extremos del eje (se pega al dibujo) y luego «Usar como eje».':'Toca cada esquina (se pega al dibujo) y luego «'+PAL_TR[k][1]+'».')}
 const csUnflatPal=P=>{const o=[];for(let i=0;i+1<P.length;i+=2)o.push({x:P[i],y:P[i+1]});return o};
@@ -417,6 +419,7 @@ async function palCtnSave(){const p=palP();if(!p||!plAlEd(p)||!PAL.trace)return;
   PAL.trace='';PAL.ctn=false;plmToggle();const mpp=p.dxf.mpp;
   if(k==='ctn'){const ct=palCtn(p);await palCtnPut(p,P,palHoles(ct))}
   else if(k==='hueco'){const ct=palCtn(p);if(!ct){toast('Primero traza el contorno.');return}await palCtnPut(p,ct.P,[...palHoles(ct),{p:P}],'Hueco agregado: su área se resta del contorno.')}
+  else if(k==='vgAdd'){if(typeof pdgVgAdd==='function')await pdgVgAdd(p,P)}
   else if(k==='colAdd'){const z=dxfSz(P,mpp);await palFixAdd(p,{k:'colAdd',p:P,sz:`${pal2(z[0])}×${pal2(z[1])}`},'Columna agregada')}
   else if(k==='ambAdd'){const n=await uiAsk({title:'Nombre del ambiente',input:{label:'Nombre',required:false,value:''},ok:'Guardar'});if(n==null)return;await palFixAdd(p,{k:'ambAdd',p:P,a:String(n||'').trim().slice(0,60)},'Ambiente agregado')}
   else if(k==='ejAdd'){const names=new Set(PAL.C.R.ej.map(e=>e.n));const n=await uiAsk({title:'Nombre del eje nuevo',input:{label:'Nombre',required:true,value:''},ok:'Guardar'});const u=String(n||'').trim().toUpperCase().slice(0,4);if(!u)return;if(names.has(u)){toast(`Ya hay un eje ${u}.`);return}
