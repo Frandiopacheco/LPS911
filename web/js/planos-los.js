@@ -17,6 +17,7 @@
    No es de Casco: vive en Planos y puede pasar a la obra sin `casco*.js`. */
 
 const DXF_LS={res:0.05,max:6e6,min:0.05,sliver:0.12,chica:1,paso:0.8,esc:3};
+const DXF_LS_ARM={mac:'maciza',ah:'aligerada, viguetas ↔',av:'aligerada, viguetas ↕'};
 const DXF_LS_TP={los:'paño de losa',esc:'escalera',duc:'ducto',vac:'vacío o tragaluz',no:'no cuenta'};
 /** zonas cerradas de la planta → {x0,y0,c (px por celda),W,H,res,zc:Int32Array (zona + 1 de cada celda; 0 = ninguna),
     Z:[{i,a (m²),x,y (punto de adentro, px),bb:[x0,y0,x1,y1] px,n (componentes juntadas),box?,dead?}]}; boxes = correcciones `lsBox` */
@@ -94,8 +95,10 @@ function dxfLosas(geo,opt){const o=opt||{};const Z=geo.Z.filter(z=>!z.dead).map(
     const tp=/ESCALERA/i.test(s)?'esc':/\bDUCTO|MONTANTE/i.test(s)?'duc':/VAC[IÍ]O|TRAGALUZ|DOBLE ALTURA/i.test(s)?'vac':'';if(tp&&z.g!=='fuera'&&!z.add){z.tp=tp;z.sug='';z.st='ok';z.g='hue';z.txt=s.slice(0,40)}
     let m=/N\.?\s*F\.?\s*P\.?\s*[=:]?\s*([+\-±]?\s*\d+(?:[.,]\d+)?)/i.exec(s);if(m)z.nfp=(/^\s*[+\-±]/.test(m[1])?'':'+')+m[1].replace(/\s+/g,'');
     m=/\bh\s*\.?\s*=\s*([.,]?\d+(?:[.,]\d+)?)/i.exec(s);if(m){const h=parseFloat(m[1].replace(',','.').replace(/^\./,'0.'));if(h>=0.05&&h<=1.5)z.h=h}}
+  /* tipo de losa de cada paño (para las juntas de Sectorización, E.060 6.4.4): 'mac' maciza, 'ah' aligerada con viguetas horizontales en el plano, 'av' verticales; '' = falta decirlo. Sola: la nota general del plano si dice MACIZA */
+  const a0=o.arm0==='maciza'?'mac':'';for(const z of Z)z.arm=a0;
   for(const f of o.fixL||[]){if(!f||typeof f.k!=='string'||!f.k.startsWith('ls')||typeof f.x!=='number')continue;const zi=dxfLosaAt(geo,f.x,f.y);if(zi<0)continue;const z=ZI[zi];if(!z)continue;
-    if(f.k==='lsTp'&&DXF_LS_TP[f.tp]){z.tp=f.tp;z.st='ok';z.man=1;z.g=f.tp==='no'?'no':'man'}else if(f.k==='lsH'&&f.h>0){z.h=+f.h;z.hman=1}else if(f.k==='lsNfp'&&f.n){z.nfp=String(f.n);z.nman=1}}
+    if(f.k==='lsTp'&&DXF_LS_TP[f.tp]){z.tp=f.tp;z.st='ok';z.man=1;z.g=f.tp==='no'?'no':'man'}else if(f.k==='lsH'&&f.h>0){z.h=+f.h;z.hman=1}else if(f.k==='lsNfp'&&f.n){z.nfp=String(f.n);z.nman=1}else if(f.k==='lsArm'&&DXF_LS_ARM[f.a]){z.arm=f.a;z.aman=1}}
   const band=1/((geo.res/geo.c)||1);Z.sort((p,q)=>Math.round(p.y/band)-Math.round(q.y/band)||p.x-q.x);return{Z}}
 /** totales: paños de losa (área, concreto, m² sin espesor) y huecos por tipo */
 function pdgLsTot(Z){const t={n:0,a:0,vol:0,sin:0,esc:0,duc:0,vac:0};for(const z of Z){if(z.st!=='ok')continue;if(z.tp==='los'){t.n++;t.a+=z.a;if(z.h)t.vol+=z.a*z.h;else t.sin+=z.a}else if(t[z.tp]!=null)t[z.tp]+=z.a}return t}
@@ -107,25 +110,28 @@ const PLS_COL={los:[37,99,235,90],esc:[124,58,237,110],duc:[13,148,136,120],vac:
 const pdgLsSel=()=>PDG.LS&&PDG.lsel?PDG.LS.Z.find(z=>z.k===PDG.lsel)||null:null;
 const pdgLsMulti=()=>PDG.LS&&PDG.lm&&PDG.lm.size?PDG.LS.Z.filter(z=>PDG.lm.has(z.k)):[];
 const pdgLsVis=z=>z.tp!=='no'||PDG.vdes||PDG.grp===z.g||z.k===PDG.lsel||(PDG.lm&&PDG.lm.has(z.k));
-const pdgLsOld=(p,dg)=>!!(dg&&dg.los&&(dg.los.fx||'')!==palFix(p).L.map(f=>f.id).join(','));
+const pdgLsSig=p=>palFix(p).L.filter(f=>f.k!=='lsArm').map(f=>f.id).join(',');   /* decir el tipo de losa de un paño (lsArm) no pide revisar las zonas de nuevo */
+const pdgLsOld=(p,dg)=>!!(dg&&dg.los&&(dg.los.fx||'')!==pdgLsSig(p)&&(dg.los.fx||'')!==palFix(p).L.map(f=>f.id).join(','));
 /** zonas del plano: la cuadrícula se rehace solo si cambió la geometría (no con cada decisión de losas) */
 function pdgLsCalc(p){if(!PDG.VG||!PDG.R){PDG.LS=null;return}const fx=palFix(p);const gk=PDG.key.split('|').slice(0,3).join('|')+'|'+fx.L.filter(f=>!String(f.k).startsWith('ls')||f.k==='lsBox'||f.k==='lsAdd').map(f=>f.id).join(',');   /* de las decisiones de losas, solo el borde ajustado (lsBox) y las zonas trazadas (lsAdd) cambian la cuadrícula */
   if(PDG.lgk!==gk||!PDG.LG){PDG.lgk=gk;PDG.LG=dxfLosaGeo(PDG.R,PDG.A,PDG.VG.T,p.dxf.mpp,fx.L.filter(f=>f.k==='lsBox'||f.k==='lsAdd'));PDG.lsk=''}
   const dg=pdgDg(p);const D=PDG.D||{};const lo=(dg&&dg.losa&&dg.losa[0])||(D.losa&&D.losa[0])||null;const nf=(dg&&dg.nfp&&dg.nfp[0])||(D.nfp&&D.nfp[0])||'';const ct=palCtn(p);
-  const sk=gk+'|'+fx.L.map(f=>f.id).join(',')+'|'+(lo?lo.h:'')+'|'+nf+'|'+(ct?JSON.stringify([ct.P,ct.H||[]]):'');
-  if(PDG.lsk===sk&&PDG.LS)return;PDG.lsk=sk;PDG.LS=dxfLosas(PDG.LG,{tx:dxfTexts(PDG.G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,fixL:fx.L});PDG.lmk='';
+  const sk=gk+'|'+fx.L.map(f=>f.id).join(',')+'|'+(lo?lo.h+(lo.tipo||''):'')+'|'+nf+'|'+(ct?JSON.stringify([ct.P,ct.H||[]]):'');
+  if(PDG.lsk===sk&&PDG.LS)return;PDG.lsk=sk;PDG.LS=dxfLosas(PDG.LG,{tx:dxfTexts(PDG.G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,arm0:lo?lo.tipo:'',fixL:fx.L});PDG.lmk='';
   if(PDG.lkeep){const zi=dxfLosaAt(PDG.LG,PDG.lkeep.x,PDG.lkeep.y);const z=PDG.LS.Z.find(q=>q.i===zi);if(z)PDG.lsel=z.k;PDG.lkeep=null}}
 function pdgS5(p,ed,dg){const LS=PDG.LS;if(!LS)return'<h4>5 · Losas y huecos</h4><p class="mu">Sin geometría.</p>';const Z=LS.Z;const n=g=>Z.filter(z=>z.g===g).length;const nRev=Z.filter(z=>z.st==='rev').length;const tot=pdgLsTot(Z);
   const s=pdgLsSel();const ls=dg&&dg.los;const old=pdgLsOld(p,dg);const MS=pdgLsMulti();
   const tpB=(pre,cur)=>[['los','Losa'],['esc','Escalera'],['duc','Ducto'],['vac','Vacío o tragaluz'],['no','No cuenta']].map(([k,t])=>`<button type="button" class="ib${cur===k?' pri':''}" data-pdg="${pre}${k}">${t}</button>`).join('');
-  const card=MS.length?`<div class="pdgcard"><h5>${MS.length} zona${MS.length>1?'s':''} elegida${MS.length>1?'s':''}</h5><p class="mu pdghint">${pal2(MS.reduce((a,z)=>a+z.a,0))} m² en total. Sigue con <kbd>Ctrl</kbd>+clic para sumar o quitar.</p>${ed?`<div class="palac">${tpB('ls:m:','')}</div>`:''}<div class="palac"><button type="button" class="ib" data-pdg="ls:mx" title="Esc">Quitar selección</button></div></div>`
+  const armB=(pre,cur)=>Object.keys(DXF_LS_ARM).map(k=>`<button type="button" class="ib${cur===k?' pri':''}" data-pdg="${pre}${k}" title="${k==='mac'?'Losa maciza':'Losa aligerada: hacia dónde van las viguetas en el plano'}">${k==='mac'?'Maciza':k==='ah'?'Aligerada ↔':'Aligerada ↕'}</button>`).join('');const nArm=Z.filter(z=>z.tp==='los'&&z.st==='ok'&&!z.arm).length;
+  const askArm=ed&&nArm?`<div class="callout" id="pdgarm"><b>¿La losa es maciza o aligerada?</b> ${nArm} paño${nArm>1?'s':''} no lo dice${nArm>1?'n':''}. Sectorización lo usa para revisar las juntas.<div class="palac"><button type="button" class="ib" data-pdg="ls:ag:mac">Todos macizos</button><button type="button" class="ib" data-pdg="ls:ag:ah">Todos aligerados ↔</button><button type="button" class="ib" data-pdg="ls:ag:av">Todos aligerados ↕</button></div><span class="mu">La flecha es la dirección de las viguetas en el plano. Si hay de varios tipos, elige los paños con Ctrl+clic y márcalos.</span></div>`:'';
+  const card=MS.length?`<div class="pdgcard"><h5>${MS.length} zona${MS.length>1?'s':''} elegida${MS.length>1?'s':''}</h5><p class="mu pdghint">${pal2(MS.reduce((a,z)=>a+z.a,0))} m² en total. Sigue con <kbd>Ctrl</kbd>+clic para sumar o quitar.</p>${ed?`<div class="palac">${tpB('ls:m:','')}</div>${MS.some(z=>z.tp==='los')?`<div class="palac">${armB('ls:am:','')}</div>`:''}`:''}<div class="palac"><button type="button" class="ib" data-pdg="ls:mx" title="Esc">Quitar selección</button></div></div>`
     :s?`<div class="pdgcard"><h5>${s.tp?DXF_LS_TP[s.tp][0].toUpperCase()+DXF_LS_TP[s.tp].slice(1):'Zona por revisar'}</h5><dl><dt>Estado</dt><dd><b>${s.st==='rev'?'por revisar':s.man?'decidida por ti':'lista'}</b>${s.st==='rev'?`<br><span class="mu">${s.g==='esc'?`${s.n} pasos juntos: parece una escalera`:'zona chica: di qué es'}</span>`:s.txt?`<br><span class="mu">${esc(s.txt)}</span>`:''}</dd>
-       <dt>Área</dt><dd>${pal2(s.a)} m²</dd>${s.tp==='los'?`<dt>Espesor</dt><dd>${s.h?pal2(s.h)+' m'+(s.hman?' <span class="mu">(a mano)</span>':''):'<span class="pdgfal">falta</span>'}</dd><dt>Nivel</dt><dd>${s.nfp?'NFP '+esc(s.nfp)+(s.nman?' <span class="mu">(a mano)</span>':''):'<span class="mu">—</span>'}</dd><dt>Concreto</dt><dd>${s.h?pal2(s.a*s.h)+' m³':'—'}</dd>`:''}</dl>
-       ${ed?`<div class="palac">${tpB('ls:t:',s.tp||s.sug)}</div><div class="palac">${s.tp==='los'?'<button type="button" class="ib" data-pdg="ls:h">Espesor…</button><button type="button" class="ib" data-pdg="ls:nfp">Nivel…</button>':''}${s.add?'<button type="button" class="ib" data-pdg="ls:del">Quitar esta zona</button>':s.man||s.hman||s.nman||s.box?'<button type="button" class="ib" data-pdg="ls:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}</div><p class="mu pdghint">${s.box?'Borde ajustado por ti. ':''}Arrastra los círculos de los bordes para ampliarla o reducirla: se pegan al dibujo (con <kbd>Alt</kbd>, libre). Lo que cubra pasa a esta zona; si se traga a otra, esa desaparece.</p>`:''}</div>`
+       <dt>Área</dt><dd>${pal2(s.a)} m²</dd>${s.tp==='los'?`<dt>Espesor</dt><dd>${s.h?pal2(s.h)+' m'+(s.hman?' <span class="mu">(a mano)</span>':''):'<span class="pdgfal">falta</span>'}</dd><dt>Nivel</dt><dd>${s.nfp?'NFP '+esc(s.nfp)+(s.nman?' <span class="mu">(a mano)</span>':''):'<span class="mu">—</span>'}</dd><dt>Concreto</dt><dd>${s.h?pal2(s.a*s.h)+' m³':'—'}</dd><dt>Tipo</dt><dd>${s.arm?esc(DXF_LS_ARM[s.arm])+(s.aman?' <span class="mu">(a mano)</span>':''):'<span class="pdgfal">falta: maciza o aligerada</span>'}</dd>`:''}</dl>
+       ${ed?`<div class="palac">${tpB('ls:t:',s.tp||s.sug)}</div><div class="palac">${s.tp==='los'?'<button type="button" class="ib" data-pdg="ls:h">Espesor…</button><button type="button" class="ib" data-pdg="ls:nfp">Nivel…</button>':''}${s.tp==='los'?armB('ls:a:',s.arm):''}${s.add?'<button type="button" class="ib" data-pdg="ls:del">Quitar esta zona</button>':s.man||s.hman||s.nman||s.aman||s.box?'<button type="button" class="ib" data-pdg="ls:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}</div><p class="mu pdghint">${s.box?'Borde ajustado por ti. ':''}Arrastra los círculos de los bordes para ampliarla o reducirla: se pegan al dibujo (con <kbd>Alt</kbd>, libre). Lo que cubra pasa a esta zona; si se traga a otra, esa desaparece.</p>`:''}</div>`
     :`<p class="mu pdghint">Toca una zona en el plano para ver sus datos. ${ed?'Con «Siguiente dudosa» recorres las que hay que revisar: <kbd>Enter</kbd> acepta lo sugerido, <kbd>Supr</kbd> la deja en «no cuenta», <kbd>→</kbd> pasa a la siguiente. Con <kbd>Ctrl</kbd>+clic eliges varias.':''}</p>`;
   const g=PLS_G.find(x=>x[0]===PDG.grp);const gn=g?n(g[0]):0;const bulk=ed&&g&&gn&&(g[0]==='esc'||g[0]==='chica')?`<p class="mu pdghint">Las ${gn} de este grupo son:</p><div class="palac">${tpB('ls:g:','')}</div>`:'';
   return`<h4>5 · Losas y huecos</h4><div class="pdgst1 ${old?'warn':ls?'ok':nRev?'warn':'info'}">${old?`<b>Las zonas cambiaron desde la revisión</b> (hubo correcciones). Revísalas de nuevo. Antes: ${esc(ls.byN||ls.by||'')} · ${esc(fmtD(ldt(ls.t)))}`:ls?`<b>✓ Revisado</b> · ${esc(ls.byN||ls.by||'')} · ${esc(fmtD(ldt(ls.t)))}`:`<b>${tot.n} paño${tot.n===1?'':'s'} de losa</b> (${pal2(tot.a)} m²)${nRev?` y <b>${nRev} zonas por revisar</b>`:''}.`}</div>
-   ${card}
+   ${askArm}${card}
    <div class="pdgg" role="list">${PLS_G.filter(x=>n(x[0])).map(x=>`<button type="button" role="listitem" class="pdggr ${x[3]}${PDG.grp===x[0]?' on':''}" data-pdg="grp:${x[0]}" aria-pressed="${PDG.grp===x[0]}"><span class="pdgcn">${n(x[0])}</span><span><b>${x[1]}</b>${x[2]?`<small class="mu">${x[2]}</small>`:''}</span></button>`).join('')}</div>
    ${bulk}
    <h4>Totales</h4><p class="pdgp">Losa: <b>${pal2(tot.a)} m²</b> en ${tot.n} paño${tot.n===1?'':'s'} · concreto ≈ <b>${pal2(tot.vol)} m³</b>${tot.sin>0.005?` (${pal2(tot.sin)} m² sin espesor)`:''} · encofrado de fondo ≈ <b>${pal2(tot.a)} m²</b>.${tot.esc+tot.duc+tot.vac>0.005?`<br>Huecos: escaleras ${pal2(tot.esc)} m² · ductos ${pal2(tot.duc)} m² · vacíos ${pal2(tot.vac)} m².`:''}</p>
@@ -149,7 +155,7 @@ function pdgLsDraw(g,s,z){const geo=PDG.LG,LS=PDG.LS;if(!geo||!LS)return;const c
   g.font='600 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   for(const q of LS.Z){if(!pdgLsVis(q)||q.tp==='no')continue;const w=(q.bb[2]-q.bb[0])*z,h=(q.bb[3]-q.bb[1])*z;const hi=q.k===PDG.lsel||(PDG.lm&&PDG.lm.has(q.k));
     if(hi){const a=s(q.bb[0],q.bb[1]),b=s(q.bb[2],q.bb[3]);g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#A16207';g.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.setLineDash([])}
-    if(w<54||h<20)continue;const c=s(q.x,q.y);const tx=pal2(q.a)+' m²';g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(tx,c.x,c.y);g.fillStyle=q.st==='rev'?'#92400E':'#1E3A8A';g.fillText(tx,c.x,c.y)}
+    if(w<54||h<20)continue;const c=s(q.x,q.y);const tx=pal2(q.a)+' m²'+(q.tp==='los'&&q.arm==='ah'?' ↔':q.tp==='los'&&q.arm==='av'?' ↕':'');g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(tx,c.x,c.y);g.fillStyle=q.st==='rev'?'#92400E':'#1E3A8A';g.fillText(tx,c.x,c.y)}
   /* controles de los cuatro bordes de la zona elegida; mientras se arrastra, el rectángulo como quedaría */
   const t=pdgLsSel(),p=pdgP();if(!t||!p||!plAlEd(p)||PLM.on||pdgLsMulti().length)return;const D=PDG.ldrag&&PDG.ldrag.k===t.k?PDG.ldrag:null;const b=D?D.b:t.bb;
   if(D&&D.mv){const a=s(b[0],b[1]),e=s(b[2],b[3]);g.fillStyle='rgba(234,88,12,.2)';g.fillRect(a.x,a.y,e.x-a.x,e.y-a.y);g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#EA580C';g.strokeRect(a.x,a.y,e.x-a.x,e.y-a.y);g.setLineDash([])}
@@ -185,11 +191,13 @@ async function pdgLsClick(k,p,b){const ed=plAlEd(p);const LS=PDG.LS;if(!LS)retur
   if(k==='ls:mx'){PDG.lm.clear();pdgRender();return}
   if(k==='ls:next'){const z=pdgLsAfter();if(z)pdgLsGo(z);else toast('No quedan zonas por revisar.');pdgRender();return}
   if(k==='ok5'){if(!ed)return;const dg=pdgDg(p);if(!dg){toast('Primero confirma los datos generales (paso 1).');return}if(LS.Z.some(z=>z.st==='rev')){toast('Todavía quedan zonas por revisar.');return}
-    const n={};for(const z of LS.Z)n[z.tp]=(n[z.tp]||0)+1;const tot=pdgLsTot(LS.Z);await palSet(p,{'dg.los':{by:me.email,byN:me.name||me.email,t:NOW(),n,a:Math.round(tot.a*100)/100,v:Math.round(tot.vol*100)/100,fx:palFix(p).L.map(f=>f.id).join(',')}},'Losas y huecos revisados.');return}
+    const n={};for(const z of LS.Z)n[z.tp]=(n[z.tp]||0)+1;const tot=pdgLsTot(LS.Z);await palSet(p,{'dg.los':{by:me.email,byN:me.name||me.email,t:NOW(),n,a:Math.round(tot.a*100)/100,v:Math.round(tot.vol*100)/100,fx:pdgLsSig(p)}},'Losas y huecos revisados.');return}
   if(!ed)return;
   if(k.startsWith('ls:t:')||k.startsWith('ls:m:')||k.startsWith('ls:g:')){const tp=k.slice(5);if(!DXF_LS_TP[tp])return;const zs=k[3]==='t'?(s?[s]:[]):k[3]==='m'?pdgLsMulti():LS.Z.filter(z=>z.g===PDG.grp);if(!zs.length)return;
     const nx=k[3]==='t'&&s.st==='rev'?pdgLsAfter([s]):null;if(k[3]==='m')PDG.lm.clear();
     await pdgLsPut(p,zs,'lsTp',{tp},zs.length>1?`${zs.length} zonas: ${DXF_LS_TP[tp]}.`:`Zona: ${DXF_LS_TP[tp]}.`);if(nx)pdgLsGo(nx);else if(tp==='no'&&!PDG.vdes&&k[3]==='t')PDG.lsel='';pdgRender();return}
+  if(k.startsWith('ls:a:')||k.startsWith('ls:am:')||k.startsWith('ls:ag:')){const[,w,a]=k.split(':');if(!DXF_LS_ARM[a])return;const zs=(w==='a'?(s?[s]:[]):w==='am'?pdgLsMulti():LS.Z.filter(z=>z.st==='ok'&&!z.arm)).filter(z=>z.tp==='los');if(!zs.length)return;if(w==='am')PDG.lm.clear();
+    await pdgLsPut(p,zs,'lsArm',{a},zs.length>1?`${zs.length} paños: losa ${DXF_LS_ARM[a]}.`:`Losa ${DXF_LS_ARM[a]}.`);pdgRender();return}
   if(k.startsWith('ls:add:')){const tp=k.slice(7);if(!DXF_LS_TP[tp])return;PDG.ladd=tp;PDG.lsel='';PDG.lm.clear();palTraceStart('lsAdd');return}
   if(k==='ls:del'){if(!s||!s.add)return;const geo=PDG.LG;const L=palFix(p).L.filter(f=>f.id!==s.fid&&!(String(f.k).startsWith('ls')&&typeof f.x==='number'&&dxfLosaAt(geo,f.x,f.y)===s.i));PDG.lsel='';await palSet(p,{fix:{rev:p.rev||1,L}},'Zona quitada.');return}
   if(k==='ls:rst'){if(!s)return;await pdgLsPut(p,[s],'',null,'Vuelve a lo que la app leyó.');return}

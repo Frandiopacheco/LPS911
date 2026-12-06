@@ -137,6 +137,14 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   /* E.060 6.4.5: una junta paralela a una viga, a menos de 2 anchos de su cara, se cuenta como «muy cerca» */
   const q = await page.evaluate(() => { const M = { mpp: 0.01, A: [], T: [{ st: 'ok', a: [100, 0], b: [100, 500], sec: { b: 0.3, h: 0.6 } }] }; return [csaQ(M, null, true, 130).cer, csaQ(M, null, true, 200).cer, csaQ(M, null, false, 250).cer]; });
   expect(q).toEqual([1, 0, 0]);
+  /* E.060 6.4.4 en losas, placas y voladizos: la maciza se revisa siempre; la aligerada solo si la junta corta las viguetas; sin tipo no se revisa y se cuenta aparte */
+  const q2 = await page.evaluate(() => { const zc = new Int32Array(60 * 30).fill(1); const geo = { x0: 0, y0: 0, c: 10, W: 60, H: 30, res: 0.05, zc, Z: [{ i: 0, a: 20, x: 300, y: 150, bb: [0, 0, 600, 300], n: 1 }] };
+    const mk = (arm, extra) => ({ mpp: 0.01, A: [], T: [], geo, Z: [{ i: 0, st: 'ok', tp: 'los', bb: [0, 0, 600, 300], arm }], ...(extra || {}) }); const f = (M, v, s) => { const r = csaQ(M, null, v, s, null, true); return [r.lg, r.lb, r.sd, r.apo, r.vol, r.viol, r.F.length].join(); };
+    const pla = { cls: 'pla', p: [280, 100, 320, 100, 320, 200, 280, 200] }; const vol = { st: 'ok', vol: 1, a: [0, 150], b: [600, 150], P: [0, 140, 600, 140, 600, 160, 0, 160] };
+    const L0 = dxfLosas(JSON.parse(JSON.stringify({ ...geo, zc: [] })) && { ...geo, Z: [{ ...geo.Z[0] }] }, { arm0: 'maciza', fixL: [] }).Z[0].arm; const L1 = dxfLosas({ ...geo, Z: [{ ...geo.Z[0] }] }, { arm0: 'aligerada', fixL: [{ k: 'lsArm', x: 300, y: 150, a: 'av', id: 'f1' }] }).Z[0].arm; const L2 = dxfLosas({ ...geo, Z: [{ ...geo.Z[0] }] }, { fixL: [] }).Z[0].arm;
+    return { mc: f(mk('mac'), true, 300), mb: f(mk('mac'), true, 60), ahc: f(mk('ah'), true, 60), ahp: f(mk('ah'), false, 30), avp: f(mk('av'), true, 60), sd: f(mk(''), true, 60), pla: f(mk('mac', { A: [pla] }), true, 300), vol: f(mk('mac', { T: [vol] }), true, 300), L0, L1, L2 }; });
+  expect(q2).toEqual({ mc: '1,0,0,0,0,0,0', mb: '0,1,0,0,0,1,1', ahc: '0,1,0,0,0,1,1', ahp: '0,0,0,0,0,0,0', avp: '0,0,0,0,0,0,0', sd: '0,0,1,0,0,0,0', pla: '1,0,0,1,0,1,1', vol: '1,0,0,0,1,1,1', L0: 'mac', L1: 'av', L2: '' });
+  await expect(page.locator('[data-csaj="0"] .csaver')).toHaveText(/Cumple 6\.4\.4 y 6\.4\.5|Consultar al proyectista/);
   /* por vaciado: la capacidad manda el número de sectores */
   await page.locator('[data-csa="crit:cap"]').click();
   const cap = Math.max(0.5, Math.round(r.tot / 2 * 10) / 10 + 0.3);
