@@ -6,7 +6,7 @@ El modelo principal de la conversación es fijo (lo elige el usuario; se recomie
 
 | Subagente | Modelo | Para qué |
 | --- | --- | --- |
-| `asesor` | alto, esfuerzo alto | Decidir el enfoque de una tarea compleja y revisar el cambio terminado. Solo lectura. |
+| `asesor` | el más alto (Fable 5.2), esfuerzo extra alto | Decidir el enfoque de una tarea compleja y revisar el cambio terminado. Solo lectura. |
 | `buscador` | económico, esfuerzo bajo | Buscar y verificar en el código. Solo lectura. |
 
 ## Clasificar cada pedido al empezar
