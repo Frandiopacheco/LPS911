@@ -26,24 +26,24 @@ function csDigOver(lam,sec,cats,met){const D=lam&&typeof csDig==='function'?csDi
 
 /* ---------- propuesta automática (puras: trabajan en px del plano) ---------- */
 /** concreto y encofrado horizontales (losa + vigas) por franja de la cuadrícula a lo largo del avance, dentro del polígono P */
-function csaProf(M,P,vert){const g=M.geo;const n=g&&g.W?(vert?g.W:g.H):0;const conc=new Float64Array(n),enc=new Float64Array(n);if(!n)return{conc,enc,o:0,c:1,n:0};
+function csaProf(M,P,vert){const g=M.geo;const n=g&&g.W?(vert?g.W:g.H):0;const conc=new Float64Array(n),enc=new Float64Array(n),ar=new Float64Array(n);if(!n)return{conc,enc,ar,o:0,c:1,n:0};
   const ZI=[];for(const z of M.Z)if(z.st==='ok'&&z.tp==='los')ZI[z.i]=z;const ca=(g.c*M.mpp)*(g.c*M.mpp);const np=P.length/2;
   for(let j=0;j<g.H;j++){const y=g.y0+(j+.5)*g.c;const X=[];for(let i=0,k=np-1;i<np;k=i++){const yi=P[2*i+1],yk=P[2*k+1];if((yi>y)!==(yk>y))X.push(P[2*i]+(y-yi)*(P[2*k]-P[2*i])/(yk-yi))}X.sort((a,b)=>a-b);
-    for(let q=0;q+1<X.length;q+=2){const a=Math.max(0,Math.ceil((X[q]-g.x0)/g.c-.5)),b=Math.min(g.W-1,Math.floor((X[q+1]-g.x0)/g.c-.5));for(let i=a;i<=b;i++){const z=ZI[g.zc[j*g.W+i]-1];if(!z)continue;const k=vert?i:j;enc[k]+=ca;if(z.h)conc[k]+=ca*z.h}}}
-  const N=40;for(const t of M.T){if(t.st!=='ok'||!t.sec||!t.sec.h)continue;const vc=t.sec.b*t.sec.h*t.L/N,ve=(t.sec.b+2*Math.max(0,t.sec.h-M.e0))*t.L/N;
-    for(let i=0;i<N;i++){const s=(i+.5)/N,x=t.a[0]+(t.b[0]-t.a[0])*s,y=t.a[1]+(t.b[1]-t.a[1])*s;if(!dxfPip(P,x,y))continue;const k=Math.floor(((vert?x:y)-(vert?g.x0:g.y0))/g.c);if(k>=0&&k<n){conc[k]+=vc;enc[k]+=ve}}}
-  return{conc,enc,o:vert?g.x0:g.y0,c:g.c,n}}
+    for(let q=0;q+1<X.length;q+=2){const a=Math.max(0,Math.ceil((X[q]-g.x0)/g.c-.5)),b=Math.min(g.W-1,Math.floor((X[q+1]-g.x0)/g.c-.5));for(let i=a;i<=b;i++){const z=ZI[g.zc[j*g.W+i]-1];if(!z)continue;const k=vert?i:j;enc[k]+=ca;ar[k]+=ca;if(z.h)conc[k]+=ca*z.h}}}
+  const N=40;for(const t of M.T){if(t.st!=='ok'||!t.sec||!t.sec.h)continue;const vc=t.sec.b*t.sec.h*t.L/N,ve=(t.sec.b+2*Math.max(0,t.sec.h-M.e0))*t.L/N,va=t.sec.b*t.L/N;
+    for(let i=0;i<N;i++){const s=(i+.5)/N,x=t.a[0]+(t.b[0]-t.a[0])*s,y=t.a[1]+(t.b[1]-t.a[1])*s;if(!dxfPip(P,x,y))continue;const k=Math.floor(((vert?x:y)-(vert?g.x0:g.y0))/g.c);if(k>=0&&k<n){conc[k]+=vc;enc[k]+=ve;ar[k]+=va}}}
+  return{conc,enc,ar,o:vert?g.x0:g.y0,c:g.c,n}}
 /** calidad de una junta en la posición s: vigas que cruza en su tercio central (good), fuera de él (bad) y columnas que pisa (apo) */
-function csaQ(M,P,vert,s){let good=0,bad=0,apo=0;const e=0.02;
+function csaQ(M,P,vert,s,rg){let good=0,bad=0,apo=0;const e=0.02;const inR=v=>!rg||(v>=rg[0]&&v<=rg[1]);
   for(const t of M.T){if(t.st!=='ok'&&t.st!=='rev')continue;const a=vert?t.a[0]:t.a[1],b=vert?t.b[0]:t.b[1];if(Math.abs(b-a)<Math.abs(vert?t.b[1]-t.a[1]:t.b[0]-t.a[0]))continue;   /* viga paralela a la junta */
-    const lo=Math.min(a,b),hi=Math.max(a,b);if(s<=lo||s>=hi)continue;const r=(s-a)/(b-a);const x=t.a[0]+(t.b[0]-t.a[0])*r,y=t.a[1]+(t.b[1]-t.a[1])*r;if(P&&!dxfPip(P,x,y))continue;
+    const lo=Math.min(a,b),hi=Math.max(a,b);if(s<=lo||s>=hi)continue;const r=(s-a)/(b-a);const x=t.a[0]+(t.b[0]-t.a[0])*r,y=t.a[1]+(t.b[1]-t.a[1])*r;if(P&&!dxfPip(P,x,y))continue;if(!inR(vert?y:x))continue;
     const q=(s-lo)/(hi-lo);if(q>=1/3-e&&q<=2/3+e)good++;else bad++}
   for(const A of M.A){if(A.cls!=='col')continue;let lo=Infinity,hi=-Infinity,cx=0,cy=0;const n=A.p.length/2;for(let i=0;i<n;i++){const v=A.p[2*i+(vert?0:1)];if(v<lo)lo=v;if(v>hi)hi=v;cx+=A.p[2*i];cy+=A.p[2*i+1]}
-    if(s>lo&&s<hi&&(!P||dxfPip(P,cx/n,cy/n)))apo++}
+    if(s>lo&&s<hi&&inR(vert?cy/n:cx/n)&&(!P||dxfPip(P,cx/n,cy/n)))apo++}
   const t=good+bad+apo;return{good,bad,apo,q:t?(good-bad-2*apo)/t:0}}
 /** N−1 cortes (px del plano) que reparten el peso en N partes parejas, cada uno corrido a la mejor posición cercana */
-function csaCuts(M,P,vert,N,by,pr0){const pr=pr0||csaProf(M,P,vert);if(!pr.n||N<2)return{cuts:[],pr};let tc=0,te=0;for(let i=0;i<pr.n;i++){tc+=pr.conc[i];te+=pr.enc[i]}
-  const w=new Float64Array(pr.n);let tot=0,i0=-1,i1=-1;for(let i=0;i<pr.n;i++){w[i]=by==='conc'?pr.conc[i]:by==='enc'?pr.enc[i]:(tc?pr.conc[i]/tc:0)+(te?pr.enc[i]/te:0);if(w[i]>0){if(i0<0)i0=i;i1=i}tot+=w[i]}
+function csaW(pr,by){let tc=0,te=0;for(let i=0;i<pr.n;i++){tc+=pr.conc[i];te+=pr.enc[i]}const w=new Float64Array(pr.n);let tot=0;for(let i=0;i<pr.n;i++){w[i]=by==='conc'?pr.conc[i]:by==='enc'?pr.enc[i]:by==='area'?pr.ar[i]:(tc?pr.conc[i]/tc:0)+(te?pr.enc[i]/te:0);tot+=w[i]}return{w,tot}}
+function csaCuts(M,P,vert,N,by,pr0){const pr=pr0||csaProf(M,P,vert);if(!pr.n||N<2)return{cuts:[],pr};const{w,tot}=csaW(pr,by);let i0=-1,i1=-1;for(let i=0;i<pr.n;i++)if(w[i]>0){if(i0<0)i0=i;i1=i}
   if(!(tot>0))return{cuts:[],pr};const win=Math.max(4,Math.round(.3*(i1-i0+1)/N));const cuts=[];let acc=0,i=i0,prev=i0;
   for(let k=1;k<N;k++){const tgt=tot*k/N;while(i<=i1&&acc+w[i]<tgt){acc+=w[i];i++}const ideal=i;let best=ideal,bs=-1e9;
     for(let c=Math.max(prev+4,ideal-win);c<=Math.min(i1-3,ideal+win);c+=2){const sc=csaQ(M,P,vert,pr.o+c*pr.c).q-.35*Math.abs(c-ideal)/win;if(sc>bs){bs=sc;best=c}}
@@ -51,10 +51,23 @@ function csaCuts(M,P,vert,N,by,pr0){const pr=pr0||csaProf(M,P,vert);if(!pr.n||N<
   return{cuts,pr}}
 /** concreto horizontal de cada tramo entre cortes (para la capacidad de vaciado) */
 function csaLoads(pr,cuts){const L=new Array(cuts.length+1).fill(0);for(let i=0;i<pr.n;i++){const s=pr.o+(i+.5)*pr.c;let k=0;while(k<cuts.length&&s>cuts[k])k++;L[k]+=pr.conc[i]}return L}
-/** propuesta completa: {cuts, N, max, tot}; crit 'cap' busca el menor N cuyo sector más cargado no pasa de `vac` m³ */
-function csaAuto(M,P,o){const vert=o.dir!=='h';const pr=csaProf(M,P,vert);let tot=0;for(let i=0;i<pr.n;i++)tot+=pr.conc[i];if(!pr.n)return null;
-  const run=N=>{const c=csaCuts(M,P,vert,N,o.by,pr).cuts;const L=csaLoads(pr,c);return{cuts:c,N:c.length+1,max:Math.max(...L),tot}};
+/** recorta el polígono (plano, px) a lo ≤ coordenada ≤ hi en el eje ax (0 = x, 1 = y) */
+function csaClip(P,ax,lo,hi){const half=(Q,c,keepGE)=>{const out=[];const n=Q.length/2;for(let i=0;i<n;i++){const k=(i+1)%n;const a=[Q[2*i],Q[2*i+1]],b=[Q[2*k],Q[2*k+1]];const ia=keepGE?a[ax]>=c:a[ax]<=c,ib=keepGE?b[ax]>=c:b[ax]<=c;
+      if(ia)out.push(a[0],a[1]);if(ia!==ib){const t=(c-a[ax])/(b[ax]-a[ax]);out.push(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)}}return out};
+  let Q=P;if(isFinite(lo))Q=half(Q,lo,true);if(isFinite(hi)&&Q.length>=6)Q=half(Q,hi,false);return Q}
+/** propuesta completa: {bands:[{lo,hi,cuts}], bc (cortes entre franjas), mainV, N, max, tot}. crit 'cap': el menor N cuyo sector más
+    cargado no pasa de `vac` m³; 'area': N = área en planta ÷ `am` m²; 'n': N dado. dir 'b' (ambos sentidos): con 4 sectores o más, dos
+    franjas a lo largo del lado mayor y cada una partida por juntas perpendiculares. */
+function csaAuto(M,P,o){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(let i=0;i+1<P.length;i+=2){x0=Math.min(x0,P[i]);x1=Math.max(x1,P[i]);y0=Math.min(y0,P[i+1]);y1=Math.max(y1,P[i+1])}
+  const mainV=o.dir==='b'?(x1-x0>=y1-y0):o.dir!=='h';const pr=csaProf(M,P,mainV);if(!pr.n)return null;let tot=0,totA=0;for(let i=0;i<pr.n;i++){tot+=pr.conc[i];totA+=pr.ar[i]}
+  const one=N=>{const c=csaCuts(M,P,mainV,N,o.by,pr).cuts;return{bands:[{lo:-Infinity,hi:Infinity,cuts:c}],bc:[],mainV,N:c.length+1,max:Math.max(...csaLoads(pr,c)),tot,totA}};
+  const run=N=>{if(o.dir!=='b'||N<4)return one(N);const bc=csaCuts(M,P,!mainV,2,o.by).cuts;if(!bc.length)return one(N);const lim=[-Infinity,...bc,Infinity];const B=[];
+    for(let r=0;r+1<lim.length;r++){const Pr=csaClip(P,mainV?1:0,lim[r],lim[r+1]);if(Pr.length<6)continue;const p=csaProf(M,Pr,mainV);const w=csaW(p,o.by).tot;if(w>0)B.push({lo:lim[r],hi:lim[r+1],Pr,p,w,n:1})}
+    if(B.length<2)return one(N);const W=B.reduce((a,b)=>a+b.w,0);for(const b of B)b.n=Math.max(1,Math.round(N*b.w/W));
+    let sum=B.reduce((a,b)=>a+b.n,0);while(sum>N){const b=B.filter(x=>x.n>1).sort((p,q)=>p.w/p.n-q.w/q.n)[0];if(!b)break;b.n--;sum--}while(sum<N){const b=B.slice().sort((p,q)=>q.w/q.n-p.w/p.n)[0];b.n++;sum++}
+    let mx=0,n=0;const bands=B.map(b=>{const c=csaCuts(M,b.Pr,mainV,b.n,o.by,b.p).cuts;mx=Math.max(mx,...csaLoads(b.p,c));n+=c.length+1;return{lo:b.lo,hi:b.hi,cuts:c}});return{bands,bc,mainV,N:n,max:mx,tot,totA}};
   if(o.crit==='cap'&&o.vac>0){let N=Math.max(1,Math.ceil(tot/o.vac-1e-9)),R=run(N);for(let k=0;k<10&&R.max>o.vac*1.001;k++)R=run(++N);return R}
+  if(o.crit==='area'&&o.am>0)return run(Math.max(1,Math.min(40,Math.round(totA/o.am))));
   return run(Math.max(1,Math.min(40,Math.round(+o.n)||1)))}
 
 /* ---------- pantalla ---------- */
@@ -65,14 +78,24 @@ function csaCtx(){const f=csSzFr();const C=csFrC(f,'E');const API=window.__plano
   return{f,C,ref,lam,D:lam&&typeof csDig==='function'?csDig(lam):null}}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);
 function csaOpt(v,f,C){const a=(v&&v.auto)||{};const bb=C&&C.pts?csgBB(csUnflat(C.pts)):{w:1,h:0};
-  return{crit:a.crit==='n'||a.crit==='cap'?a.crit:(f&&f.vac>0?'cap':'n'),n:a.n>0?+a.n:((v&&v.jun)||[]).length?v.jun.length+1:4,dir:a.dir==='h'||a.dir==='v'?a.dir:(bb.w>=bb.h?'v':'h'),by:['conc','enc','amb'].includes(a.by)?a.by:'amb'}}
+  return{am:a.am>0?+a.am:200,crit:['n','cap','area'].includes(a.crit)?a.crit:(f&&f.vac>0?'cap':'n'),n:a.n>0?+a.n:((v&&v.jun)||[]).length?v.jun.length+1:4,dir:['h','v','b'].includes(a.dir)?a.dir:(bb.w>=bb.h?'v':'h'),by:['conc','enc','amb','area'].includes(a.by)?a.by:'amb'}}
 const csaJun=(D,C,vert,s)=>{const bb=csgBB(csUnflat(C.pts));const c=Math.round(s*D.f*10)/10;return vert?[c,bb.y-2,c,bb.y+bb.h+2]:[bb.x-2,c,bb.x+bb.w+2,c]};
+/** mueve la junta i a la coordenada c (lámina) sin cambiar su largo; las juntas perpendiculares que terminaban en ella la siguen */
+function csaMove(J,i,c){const j=J[i],vt=csaVert(j),old=vt?j[0]:j[1];c=Math.round(c*10)/10;return J.map((q,k)=>{if(k===i)return vt?[c,j[1],c,j[3]]:[j[0],c,j[2],c];if(csaVert(q)===vt)return q;const n=q.slice();
+    if(vt){if(Math.abs(n[0]-old)<3)n[0]=c;if(Math.abs(n[2]-old)<3)n[2]=c}else{if(Math.abs(n[1]-old)<3)n[1]=c;if(Math.abs(n[3]-old)<3)n[3]=c}return n})}
+const csaRg=(j,f)=>{const vt=csaVert(j);const a=(vt?j[1]:j[0])/f,b=(vt?j[3]:j[2])/f;return[Math.min(a,b),Math.max(a,b)]};
 /** propone (o vuelve a proponer) los sectores del frente con las opciones dadas */
 function csaPropose(chg){const X=csaCtx(),f=X.f,C=X.C,D=X.D;if(!f||!C||!C.pts||!D||!csEd())return;if(!CSZ.v||CSZ.v.fr!==f.id)csSzCur(f);const o={...csaOpt(CSZ.v,f,C),...(chg||{})};
-  if(o.crit==='cap'&&!(f.vac>0)){if(!CSZ.v||CSZ.v.fr!==f.id){csSzNew(f);CSZ.v.n='Propuesta'}csSzEdit(x=>{x.auto={crit:'cap',n:o.n,dir:o.dir,by:o.by}});toast('Escribe la capacidad de vaciado del frente (m³/día).');return}
-  const R=csaAuto(D.M,C.pts.map(v=>v/D.f),{...o,vac:+f.vac||0});if(!R){toast('La planta no tiene losas ni vigas digitalizadas dentro del frente.');return}
-  const jun=R.cuts.map(s=>csaJun(D,C,o.dir!=='h',s));if(!CSZ.v||CSZ.v.fr!==f.id){csSzNew(f);CSZ.v.n='Propuesta'}
-  CSZ.sel=null;csSzEdit(x=>{x.mode='j';x.shp=[];x.jun=jun;x.ord=null;x.auto={crit:o.crit,n:R.N,dir:o.dir,by:o.by}});
+  if(o.crit==='cap'&&!(f.vac>0)){if(!CSZ.v||CSZ.v.fr!==f.id){csSzNew(f);CSZ.v.n='Propuesta'}csSzEdit(x=>{x.auto={crit:'cap',n:o.n,dir:o.dir,by:o.by,am:o.am}});toast('Escribe la capacidad de vaciado del frente (m³/día).');return}
+  const R=csaAuto(D.M,C.pts.map(v=>v/D.f),{...o,vac:+f.vac||0});if(R&&o.crit==='area'&&!(R.totA>0)){toast('La planta no tiene losas digitalizadas dentro del frente.');return}if(!R){toast('La planta no tiene losas ni vigas digitalizadas dentro del frente.');return}
+  /* juntas en la lámina: primero las que separan franjas (de lado a lado), luego las de cada franja (solo dentro de ella) */
+  const bb=csgBB(csUnflat(C.pts)),mv=R.mainV,r1=x=>Math.round(x*10)/10;const jun=R.bc.map(s=>csaJun(D,C,!mv,s));
+  for(const b of R.bands){const lo=isFinite(b.lo)?r1(b.lo*D.f):(mv?bb.y:bb.x)-2,hi=isFinite(b.hi)?r1(b.hi*D.f):(mv?bb.y+bb.h:bb.x+bb.w)+2;for(const s of b.cuts){const c=r1(s*D.f);jun.push(mv?[c,lo,c,hi]:[lo,c,hi,c])}}
+  if(!CSZ.v||CSZ.v.fr!==f.id){csSzNew(f);CSZ.v.n='Propuesta'}
+  /* orden del tren con franjas: ida por la primera y vuelta por la segunda */
+  let ord=null;if(R.bc.length){const L=csSzSectors({...CSZ.v,mode:'j',jun,ord:null,rev:false},f).map((q,i)=>{const c=csgCen(q.P);const t=(mv?c.y:c.x)/D.f;let r=0;while(r<R.bc.length&&t>R.bc[r])r++;return{i,r,u:mv?c.x:c.y}});
+    L.sort((p,q)=>p.r-q.r||(p.r%2?q.u-p.u:p.u-q.u));ord=L.map(x=>x.i)}
+  CSZ.sel=null;csSzEdit(x=>{x.mode='j';x.shp=[];x.jun=jun;x.ord=ord;x.rev=false;x.auto={crit:o.crit,n:R.N,dir:o.dir,by:o.by,am:o.am}});
   if(o.crit==='cap'&&R.max>f.vac*1.001)toast(`No se encontró un reparto donde cada vaciado quepa en ${f.vac} m³/día: revisa las juntas.`)}
 /** primer frente: toda la planta, con el contorno verificado al alistar */
 async function csaStart(){const X=csaCtx();if(!X.D||!X.lam||!csEd())return;const ct=X.D.M.ctn;if(!ct||!Array.isArray(ct.P)||ct.P.length<6){toast('La planta no tiene contorno verificado: márcalo en Planos › Alistar.');return}
@@ -112,19 +135,19 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   if(!f)side=`<div class="csfsec"><p><b>Primero, el frente de trabajo.</b> Un frente avanza con su propio tren y sus cuadrillas. Se empieza con uno que cubre toda la planta; si la obra tiene torres o bloques separados por junta, después lo partes.</p>${ed?'<button type="button" class="ib pri" data-csa="start">Empezar: un frente con toda la planta</button>':''}</div>`+csDigSec(null,lam,null,X.ref).replace('El frente aún no tiene contorno: esto','Esto');
   else if(!C||!C.pts)side=`<div class="csfsec"><p><b>${esc(f.name)} no tiene contorno en esta planta.</b></p>${ed&&D.M.ctn?'<button type="button" class="ib pri" data-csz="frctn">Usar el contorno de la planta</button>':''}</div>`;
   else{const seg=(k,L)=>`<span class="seg" role="group">${L.map(([val,t,tt])=>`<button type="button" data-csa="${k}:${val}" class="${o[k]===val?'on':''}"${tt?` title="${tt}"`:''}${dis}>${t}</button>`).join('')}</span>`;
-    const W=E&&E.dig?E.dig.map(m=>o.by==='conc'?m.hor:o.by==='enc'?m.vig.enc+m.los.enc:0):[];if(E&&E.dig&&o.by==='amb'){const tc=E.dig.reduce((s,m)=>s+m.hor,0),te=E.dig.reduce((s,m)=>s+m.vig.enc+m.los.enc,0);E.dig.forEach((m,i)=>{W[i]=(tc?m.hor/tc:0)+(te?(m.vig.enc+m.los.enc)/te:0)})}
+    const arS=m=>m.los.a+m.vig.fon;const W=E&&E.dig?E.dig.map(m=>o.by==='conc'?m.hor:o.by==='enc'?m.vig.enc+m.los.enc:o.by==='area'?arS(m):0):[];if(E&&E.dig&&o.by==='amb'){const tc=E.dig.reduce((s,m)=>s+m.hor,0),te=E.dig.reduce((s,m)=>s+m.vig.enc+m.los.enc,0);E.dig.forEach((m,i)=>{W[i]=(tc?m.hor/tc:0)+(te?(m.vig.enc+m.los.enc)/te:0)})}
     const avg=W.length?W.reduce((a,b)=>a+b,0)/W.length:0;const dev=W.map(x=>avg?(x-avg)/avg:0);const pc=x=>(x>=0?'+':'')+Math.round(x*100)+' %';const selS=CSZ.sel&&CSZ.sel.k==='s'?CSZ.sel.i:-1,selJ=CSZ.sel&&CSZ.sel.k==='j'?CSZ.sel.i:-1;
     const P=C.pts.map(x=>x/D.f);
     side=`<div class="csfsec"><div class="csfsh"><b>Propuesta de sectores</b><span class="mu">${esc(f.name)}</span></div>
-      <div class="csaop"><label>Criterio</label>${seg('crit',[['cap','Por vaciado','El menor número de sectores donde cada vaciado de losa y vigas cabe en la capacidad diaria'],['n','N.º de sectores','Tú dices cuántos; la app los equilibra']])}
-        ${o.crit==='cap'?`<label class="cssml">Capacidad <input class="tin csain" type="number" min="0" step="any" data-csa="vac" value="${f.vac??''}" placeholder="m³/día"${dis}> m³/día</label>`:`<label class="cssml">Sectores <input class="tin csain" type="number" min="1" max="40" step="1" data-csa="n" value="${o.n}"${dis}></label>`}</div>
-      <div class="csaop"><label>Juntas</label>${seg('dir',[['v','┃ Verticales','El tren avanza de izquierda a derecha en el plano'],['h','━ Horizontales','El tren avanza de arriba hacia abajo en el plano']])}${v&&ed&&J.length?'<button type="button" class="ib" data-csz="rev" title="Invierte el orden del tren">⇄ Invertir orden</button>':''}</div>
-      <div class="csaop"><label>Equilibrar</label>${seg('by',[['conc','Concreto','Concreto de losa y vigas de cada sector'],['enc','Encofrado','Encofrado de losa y vigas de cada sector'],['amb','Ambos','Concreto y encofrado, con el mismo peso']])}</div>
+      <div class="csaop"><label>Criterio</label>${seg('crit',[['cap','Por vaciado','El menor número de sectores donde cada vaciado de losa y vigas cabe en la capacidad diaria'],['area','Por área','Sectores de un área en planta parecida a la que indiques (losa y vigas)'],['n','N.º de sectores','Tú dices cuántos; la app los equilibra']])}
+        ${o.crit==='cap'?`<label class="cssml">Capacidad <input class="tin csain" type="number" min="0" step="any" data-csa="vac" value="${f.vac??''}" placeholder="m³/día"${dis}> m³/día</label>`:o.crit==='area'?`<label class="cssml">Área por sector <input class="tin csain" type="number" min="10" step="10" data-csa="am" value="${o.am}"${dis}> m²</label>`:`<label class="cssml">Sectores <input class="tin csain" type="number" min="1" max="40" step="1" data-csa="n" value="${o.n}"${dis}></label>`}</div>
+      <div class="csaop"><label>Juntas</label>${seg('dir',[['v','┃ Verticales','El tren avanza de izquierda a derecha en el plano'],['h','━ Horizontales','El tren avanza de arriba hacia abajo en el plano'],['b','╋ Ambas','Dos franjas a lo largo del lado mayor, cada una con sus juntas: el tren va por una y vuelve por la otra (con 4 sectores o más)']])}${v&&ed&&J.length?'<button type="button" class="ib" data-csz="rev" title="Invierte el orden del tren">⇄ Invertir orden</button>':''}</div>
+      <div class="csaop"><label>Equilibrar</label>${seg('by',[['conc','Concreto','Concreto de losa y vigas de cada sector'],['enc','Encofrado','Encofrado de losa y vigas de cada sector'],['amb','Ambos','Concreto y encofrado, con el mismo peso'],['area','Área','Área en planta de losa y vigas']])}</div>
       ${ed?`<button type="button" class="ib${v&&J.length?'':' pri'}" data-csa="prop">${v&&(J.length||v.auto)?'Proponer de nuevo':'Proponer sectores'}</button>${v&&J.length?' <span class="note">Vuelve a calcular las juntas (pierdes los ajustes a mano; hay Deshacer).</span>':''}`:''}</div>`;
-    if(E&&E.dig){side+=`<div class="csfsec"><div class="csfsh"><b>Sectores</b><span class="mu">${E.n} · del plano</span></div><table class="t csfst cstab"><thead><tr><th></th><th>Sector</th><th class="n" title="Columnas y placas">Col.</th><th class="n" title="Concreto de columnas y placas">m³ vert.</th><th class="n" title="Concreto de losa y vigas: lo que se vacía junto">m³ techo</th><th class="n" title="Encofrado de losa y vigas">Encof.</th><th class="n">Bal.</th></tr></thead><tbody>
-        ${E.sec.map((s,i)=>{const m=E.dig[i];const over=f.vac>0&&m.hor>f.vac*1.001;return`<tr class="${i===selS?'on':''}" data-cszs="${i}"><td><i class="csdot" style="--c:${CS_SCOL[i%CS_SCOL.length]}"></i></td><td><b>${esc(s.n)}</b></td><td class="n">${m.ver.n}</td><td class="n">${n2(m.ver.conc)}</td><td class="n${over?' csszbad':''}"${over?` title="Pasa la capacidad de vaciado (${f.vac} m³/día)"`:''}>${n2(m.hor)}</td><td class="n">${n2(m.vig.enc+m.los.enc)}</td><td class="n">${E.n>1?`<span class="csbal ${csBalCls(dev[i])}">${pc(dev[i])}</span>`:''}</td></tr>`}).join('')}</tbody>
-        <tfoot><tr><th></th><th>Total</th><th class="n">${E.dig.reduce((s,m)=>s+m.ver.n,0)}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.ver.conc,0))}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.hor,0))}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.vig.enc+m.los.enc,0))}</th><th></th></tr></tfoot></table></div>`;
-      if(J.length)side+=`<div class="csfsec"><div class="csfsh"><b>Juntas</b><span class="mu">en el tercio central de las vigas que cruzan</span></div><table class="t csfst cstab"><tbody>${J.map((j,i)=>{const vt=csaVert(j);const q=csaQ(D.M,P,vt,(vt?j[0]:j[1])/D.f);const st=q.apo||q.bad>q.good?'bad':q.bad?'warn':'good';
+    if(E&&E.dig){side+=`<div class="csfsec"><div class="csfsh"><b>Sectores</b><span class="mu">${E.n} · del plano</span></div><table class="t csfst cstab"><thead><tr><th></th><th>Sector</th><th class="n" title="Área en planta de losa y vigas">m²</th><th class="n" title="Concreto de columnas y placas">m³ vert.</th><th class="n" title="Concreto de losa y vigas: lo que se vacía junto">m³ techo</th><th class="n" title="Encofrado de losa y vigas">Encof.</th><th class="n">Bal.</th></tr></thead><tbody>
+        ${E.sec.map((s,i)=>{const m=E.dig[i];const over=f.vac>0&&m.hor>f.vac*1.001;return`<tr class="${i===selS?'on':''}" data-cszs="${i}"><td><i class="csdot" style="--c:${CS_SCOL[i%CS_SCOL.length]}"></i></td><td><b>${esc(s.n)}</b></td><td class="n">${n2(arS(m))}</td><td class="n">${n2(m.ver.conc)}</td><td class="n${over?' csszbad':''}"${over?` title="Pasa la capacidad de vaciado (${f.vac} m³/día)"`:''}>${n2(m.hor)}</td><td class="n">${n2(m.vig.enc+m.los.enc)}</td><td class="n">${E.n>1?`<span class="csbal ${csBalCls(dev[i])}">${pc(dev[i])}</span>`:''}</td></tr>`}).join('')}</tbody>
+        <tfoot><tr><th></th><th>Total</th><th class="n">${n2(E.dig.reduce((s,m)=>s+arS(m),0))}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.ver.conc,0))}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.hor,0))}</th><th class="n">${n2(E.dig.reduce((s,m)=>s+m.vig.enc+m.los.enc,0))}</th><th></th></tr></tfoot></table></div>`;
+      if(J.length)side+=`<div class="csfsec"><div class="csfsh"><b>Juntas</b><span class="mu">en el tercio central de las vigas que cruzan</span></div><table class="t csfst cstab"><tbody>${J.map((j,i)=>{const vt=csaVert(j);const q=csaQ(D.M,P,vt,(vt?j[0]:j[1])/D.f,csaRg(j,D.f));const st=q.apo||q.bad>q.good?'bad':q.bad?'warn':'good';
         return`<tr class="${i===selJ?'on':''}" data-csaj="${i}"><td><i class="csszd ${st}"></i></td><td><b>J${i+1}</b></td><td>${q.good+q.bad?`${q.good} de ${q.good+q.bad} viga(s) en su tercio central`:'no cruza vigas'}${q.apo?` · <b>pisa ${q.apo} columna(s)</b>`:''}</td>${ed?`<td class="csszmv c"><button type="button" class="ab" data-csa="jm:${i}:-1" title="Mover 25 cm" aria-label="Mover la junta ${i+1} hacia atrás">◀</button><button type="button" class="ab" data-csa="jm:${i}:1" title="Mover 25 cm" aria-label="Mover la junta ${i+1} hacia adelante">▶</button><button type="button" class="ab" data-csa="jx:${i}" title="Quitar la junta: los dos sectores se unen" aria-label="Quitar la junta ${i+1}">×</button></td>`:''}</tr>`}).join('')}</tbody></table></div>`;
       side+=csSemTable(E);
       const real=E.cats.filter(c=>csaCatK(c));
@@ -145,7 +168,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));const selJ=ed&&!CSA.split&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;
   const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),draw:CSA.split&&ed?'poly':null,tmp:CSA.split?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:null,
     onEdit:pts=>{const i=selJ,vt=csaVert(J[i]);const Q=csUnflat(pts);const s0=(vt?(Q[0].x+Q[1].x)/2:(Q[0].y+Q[1].y)/2)/D.f;const P=C.pts.map(x=>x/D.f);const st=.05/D.M.mpp;let best=s0,bs=-1e9;
-      for(let k=-12;k<=12;k++){const s=s0+k*st;const sc=csaQ(D.M,P,vt,s).q-.02*Math.abs(k);if(sc>bs){bs=sc;best=s}}const j=csaJun(D,C,vt,best);csSzEdit(x=>{x.jun=x.jun.slice();x.jun[i]=j})},
+      const rg=csaRg(J[i],D.f);for(let k=-12;k<=12;k++){const s=s0+k*st;const sc=csaQ(D.M,P,vt,s,rg).q-.02*Math.abs(k);if(sc>bs){bs=sc;best=s}}csSzEdit(x=>{x.jun=csaMove(x.jun,i,best*D.f)})},
     onPoly:pt=>{CSZ.tmp=[...CSZ.tmp,pt];if(CSA.split&&CSZ.tmp.length===2){const[a,b]=CSZ.tmp;CSZ.tmp=[];CSA.split=false;csaSplit(a,b);return}csaDraw()},onPolyClose:()=>{CSZ.tmp=[];csaDraw()},
     onPick:(hit,w)=>{const z=host._v&&host._v.z||1;let best=-1,bd=14/z;J.forEach((j,i)=>{const d=csgDS(w,{x:j[0],y:j[1]},{x:j[2],y:j[3]});if(d<bd){bd=d;best=i}});
       if(best>=0)CSZ.sel={k:'j',i:best};else if(hit&&/^s\d+$/.test(hit))CSZ.sel={k:'s',i:+hit.slice(1)};else if(hit&&hit.startsWith('f:')&&hit.slice(2)!==CSZ.fr){CSZ.fr=hit.slice(2);CSZ.v=null;CSZ.vid='';CSZ.sel=null}else CSZ.sel=null;csaDraw()}};
@@ -154,7 +177,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   hint.innerHTML=esc(t);hint.hidden=!t}
 
 function csaClick(e){const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return false;const t=e.target;const jr=t.closest('[data-csaj]');const b=t.closest('[data-csa]');
-  if(!b){if(jr&&!t.closest('button')){CSZ.sel={k:'j',i:+jr.dataset.csaj};csaDraw();return true}return false}if(b.tagName==='INPUT')return false;const[k,a,c]=b.dataset.csa.split(':');
+  if(!b){if(jr&&!t.closest('button')){CSZ.sel={k:'j',i:+jr.dataset.csaj};csaDraw();return true}const sr=t.closest('[data-cszs]');if(sr){CSZ.sel={k:'s',i:+sr.dataset.cszs};csaDraw();return true}return false}if(b.tagName==='INPUT')return false;const[k,a,c]=b.dataset.csa.split(':');
   if(k==='use'){const API=window.__plano;if(!API||!API.lamFromPlb||CSA.busy||!csEd())return true;CSA.busy=true;csaDraw();toast('Vinculando la planta…');
     API.lamFromPlb(c,a,{quiet:true}).then(()=>toast('Planta vinculada al nivel')).catch(err=>toast('No se pudo vincular: '+(err&&err.message||err))).finally(()=>{CSA.busy=false;csSzDraw()});return true}
   if(k==='moveref'){const f=csSzFr();if(!f||!csEd())return true;uiAsk({title:`Pasar ${f.name} a la planta digitalizada`,text:'Se quita el contorno que el frente tiene sobre la otra planta. Los sectores ya aplicados a los niveles no cambian.',ok:'Pasar',cancel:'Volver',tone:'warn'}).then(ok=>{if(!ok)return;CSZ.v=null;CSZ.vid='';csFrSet({cE:null})});return true}
@@ -163,9 +186,10 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
   else if(k==='alb'){U.csSzV='sec';CSZ.fg='A';CSZ.v=null;CSZ.vid='';saveUI();render()}
   else if(k==='jm'||k==='jx'){const X=csaCtx(),v=CSZ.v,i=+a;if(!v||!X.D||!(v.jun||[])[i])return true;
     if(k==='jx'){CSZ.sel=null;csSzEdit(x=>{x.jun=x.jun.filter((_,q)=>q!==i);x.ord=null;if(x.auto)x.auto={...x.auto,crit:'n',n:x.jun.length+1}})}
-    else{const j=v.jun[i],vt=csaVert(j);const s=(vt?j[0]:j[1])/X.D.f+(+c)*.25/X.D.M.mpp;const nj=csaJun(X.D,X.C,vt,s);CSZ.sel={k:'j',i};csSzEdit(x=>{x.jun=x.jun.slice();x.jun[i]=nj})}}
+    else{const j=v.jun[i],vt=csaVert(j);const s=(vt?j[0]:j[1])/X.D.f+(+c)*.25/X.D.M.mpp;CSZ.sel={k:'j',i};csSzEdit(x=>{x.jun=csaMove(x.jun,i,s*X.D.f)})}}
   return true}
 function csaChange(e){const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return false;const t=e.target;if(t.tagName==='DETAILS')return false;const k=t.dataset&&t.dataset.csa;if(!k)return false;
+  if(k==='am'){csaPropose({crit:'area',am:Math.max(10,+t.value||200)});return true}
   if(k==='n'){csaPropose({crit:'n',n:Math.max(1,Math.min(40,Math.round(+t.value)||1))});return true}
   if(k==='vac'){const f=csSzFr();if(!f)return true;const val=t.value===''?null:Math.max(0,+t.value);csFrSet({vac:val});if(val>0)csaPropose({crit:'cap'});return true}
   return false}

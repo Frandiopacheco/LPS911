@@ -115,6 +115,24 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(r.n).toBe(3); expect(r.auto).toMatchObject({ crit: 'n', n: 3 });
   expect(r.hor[0] + r.hor[1] + r.hor[2]).toBeCloseTo(r.tot, 0);
   await expect(page.locator('#csszside')).toContainText('Juntas'); await expect(page.locator('#csszside')).toContainText('del plano');
+  /* clic en un sector de la tabla: se queda en Sectorizar */
+  await page.locator('#csszside [data-cszs="1"]').click();
+  await expect(page.locator('#cssz')).toHaveAttribute('data-v', 'pl'); await expect(page.locator('[data-csa="prop"]')).toBeVisible();
+  /* por área en planta y pura: dos franjas con juntas dentro de cada una */
+  const ar = await page.evaluate(() => { const f = csSzFr(); const E = csSzEval(CSZ.v, f); return E.dig.reduce((s, m) => s + m.los.a + m.vig.fon, 0); });
+  await page.locator('[data-csa="crit:area"]').click();
+  await expect(page.locator('[data-csa="am"]')).toHaveValue('200');
+  await page.evaluate(a => csaPropose({ crit: 'area', am: a / 2 }), ar);   /* la planta de ejemplo es muy chica para escribirlo en la casilla (mínimo 10 m²) */
+  await expect.poll(() => page.evaluate(() => CSZ.v.auto && CSZ.v.auto.crit)).toBe('area');
+  expect(await page.evaluate(() => csSzEval(CSZ.v, csSzFr()).n)).toBe(2);
+  const b = await page.evaluate(() => { const rc = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1]; const W = 400, H = 200, c = 5; const zc = new Int32Array(W * H).fill(1);
+    const M = { mpp: 0.01, e0: 0.2, A: [], T: [], Z: [{ i: 0, st: 'ok', tp: 'los', h: 0.2, a: 200 }], geo: { x0: 0, y0: 0, c, W, H, zc } };
+    const R = csaAuto(M, rc(0, 0, W * c, H * c), { dir: 'b', crit: 'n', n: 6, by: 'area' }); const C = csaClip(rc(0, 0, 100, 100), 1, 20, 60);
+    return { N: R.N, bc: R.bc.map(Math.round), cuts: R.bands.map(x => x.cuts.map(Math.round)), mainV: R.mainV, clipY: [Math.min(...C.filter((_, i) => i % 2)), Math.max(...C.filter((_, i) => i % 2))] }; });
+  /* las juntas de cada franja llegan solo hasta la junta entre franjas: 6 sectores, no 6 tiras partidas de más */
+  expect(await page.evaluate(() => csgPieces(csUnflat([0, 0, 2000, 0, 2000, 1000, 0, 1000]), [[-2, 500, 2002, 500], [667, -2, 667, 500], [1400, -2, 1400, 500], [600, 500, 600, 1002], [1333, 500, 1333, 1002]]).length)).toBe(6);
+  expect(b.mainV).toBe(true); expect(b.N).toBe(6); expect(b.bc.length).toBe(1); expect(Math.abs(b.bc[0] - 500)).toBeLessThanOrEqual(10);
+  expect(b.cuts.map(c => c.length)).toEqual([2, 2]); expect(Math.abs(b.cuts[0][0] - 667)).toBeLessThanOrEqual(15); expect(b.clipY).toEqual([20, 60]);
   /* por vaciado: la capacidad manda el número de sectores */
   await page.locator('[data-csa="crit:cap"]').click();
   const cap = Math.max(0.5, Math.round(r.tot / 2 * 10) / 10 + 0.3);
