@@ -106,7 +106,7 @@ function pdgClose(quiet){if(!PDG.on)return;if(PLM.on){PLM.on=false;PLM.L=plmNew(
   if(!quiet&&b&&PLB.has(b.id)){closePop();plOpen(b.id,b.list||undefined,b.opt||undefined);if(v)requestAnimationFrame(()=>{if(PLV&&PLV.tv&&PLV.id===b.id&&!PDG.on)PLV.tv.setView(v)})}}   /* plTiles encuadra en el cuadro siguiente: el encuadre guardado va después */
 /** al salir de trazar (Medir): los toques vuelven a elegir */
 /** arrastrar los extremos de una viga (planos-vig.js): Medir se lleva estos ganchos mientras traza */
-function pdgVgHooks(){if(PDG.tv&&typeof pdgVgDown==='function'){PDG.tv.onDown=pdgVgDown;PDG.tv.onDrag=pdgVgMove;PDG.tv.onUp=pdgVgUp}}
+function pdgVgHooks(){if(PDG.tv&&typeof pdgVgDown==='function'){const ls=typeof pdgLsDown==='function';PDG.tv.onDown=(x,y)=>pdgVgDown(x,y)||(ls&&pdgLsDown(x,y));PDG.tv.onDrag=(x,y,e)=>{pdgVgMove(x,y,e);if(ls)pdgLsMove(x,y,e)};PDG.tv.onUp=()=>{pdgVgUp();if(ls)pdgLsUp()}}}
 function pdgHook(){if(!PDG.on||!PDG.tv||PLM.on)return;PDG.tv.onTap=pdgTap;pdgVgHooks();PAL.trace='';PAL.ctn=false;pdgRender()}
 /** al llegar cambios de la base: solo el panel, sin tocar el visor */
 function pdgSync(){if(!PDG.on)return;const p=pdgP();if(!p){pdgClose(true);return}

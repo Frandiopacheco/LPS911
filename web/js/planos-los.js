@@ -11,17 +11,17 @@
      VACÍO…) o un hueco del contorno (`ctn.H`) → ese tipo; fuera del contorno → no cuenta; chica → por revisar (se sugiere ducto); pasos de
      escalera → por revisar (se sugiere escalera). Espesor: el de la nota general del plano (`dg.losa`) salvo «h=…» escrito adentro; nivel: el
      NFP escrito adentro o el primero del título.
-   - Decisiones en `plb.fix.L` (como todo en Digitalizar; no desalistan el plano): `lsTp {x,y,tp}`, `lsH {x,y,h}`, `lsNfp {x,y,n}`, ancladas
-     a un punto de adentro de la zona.
+   - Decisiones en `plb.fix.L` (como todo en Digitalizar; no desalistan el plano): `lsTp {x,y,tp}`, `lsH {x,y,h}`, `lsNfp {x,y,n}` y `lsBox {x,y,b:[x0,y0,x1,y1]}`
+     (borde ajustado arrastrando los controles de la zona elegida), ancladas a un punto de adentro de la zona.
    - «Losas revisadas» guarda `dg.los {by, byN, t, n, a, fx}`; si después cambian las correcciones, pide revisar de nuevo.
    No es de Casco: vive en Planos y puede pasar a la obra sin `casco*.js`. */
 
 const DXF_LS={res:0.05,max:6e6,min:0.05,sliver:0.12,chica:1,paso:0.8,esc:3};
 const DXF_LS_TP={los:'paño de losa',esc:'escalera',duc:'ducto',vac:'vacío o tragaluz',no:'no cuenta'};
-/** zonas cerradas de la planta → {x0,y0,c (px por celda),W,H,res,lab:Int32Array (componente de cada celda, 0 = bloqueada),map:Int32Array (componente → zona+1),
-    Z:[{i,a (m²),x,y (punto de adentro, px),bb:[x0,y0,x1,y1] px,n (componentes juntadas)}]} */
-function dxfLosaGeo(R,A,T,mpp){const P=[];for(const e of R.ej||[])P.push(e.p[0],e.p[1],e.p[2],e.p[3]);for(const a of A||[])P.push(a.bb[0],a.bb[1],a.bb[2],a.bb[3]);for(const t of T||[])for(const v of t.P)P.push(v);
-  const ln=R.ln||[];for(let i=0;i<ln.length;i++)P.push(ln[i]);if(P.length<4)return{x0:0,y0:0,c:1,W:0,H:0,res:DXF_LS.res,lab:new Int32Array(0),map:new Int32Array(1),Z:[]};
+/** zonas cerradas de la planta → {x0,y0,c (px por celda),W,H,res,zc:Int32Array (zona + 1 de cada celda; 0 = ninguna),
+    Z:[{i,a (m²),x,y (punto de adentro, px),bb:[x0,y0,x1,y1] px,n (componentes juntadas),box?,dead?}]}; boxes = correcciones `lsBox` */
+function dxfLosaGeo(R,A,T,mpp,boxes){const P=[];for(const e of R.ej||[])P.push(e.p[0],e.p[1],e.p[2],e.p[3]);for(const a of A||[])P.push(a.bb[0],a.bb[1],a.bb[2],a.bb[3]);for(const t of T||[])for(const v of t.P)P.push(v);
+  const ln=R.ln||[];for(let i=0;i<ln.length;i++)P.push(ln[i]);if(P.length<4)return{x0:0,y0:0,c:1,W:0,H:0,res:DXF_LS.res,zc:new Int32Array(0),Z:[]};
   let bx0=Infinity,by0=Infinity,bx1=-Infinity,by1=-Infinity;for(let i=0;i+1<P.length;i+=2){if(P[i]<bx0)bx0=P[i];if(P[i]>bx1)bx1=P[i];if(P[i+1]<by0)by0=P[i+1];if(P[i+1]>by1)by1=P[i+1]}
   let res=DXF_LS.res;while(((bx1-bx0)*mpp/res+4)*((by1-by0)*mpp/res+4)>DXF_LS.max)res*=2;const c=res/mpp;const x0=bx0-2*c,y0=by0-2*c;const W=Math.ceil((bx1-bx0)/c)+4,H=Math.ceil((by1-by0)/c)+4;
   const G=new Uint8Array(W*H);
@@ -48,31 +48,47 @@ function dxfLosaGeo(R,A,T,mpp){const P=[];for(const e of R.ej||[])P.push(e.p[0],
   const par=C.map((o,i)=>i);const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};const chica=i=>i>0&&vale(C[i])&&C[i].n*r2<DXF_LS.paso;
   for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const q=j*W+i;if(G[q]!==2)continue;let a=lab[q-1],b=lab[q+1];if(a!==b&&chica(a)&&chica(b))par[find(a)]=find(b);a=lab[q-W];b=lab[q+W];if(a!==b&&chica(a)&&chica(b))par[find(a)]=find(b)}
   const map=new Int32Array(C.length);const Z=[];const byRoot=new Map();
-  for(let id=1;id<C.length;id++){const o=C[id];if(!vale(o))continue;const r=find(id);let z=byRoot.get(r);if(!z){z={i:Z.length,n:0,cells:0,i0:W,j0:H,i1:0,j1:0,big:o,bigId:id};byRoot.set(r,z);Z.push(z)}
-    z.n++;z.cells+=o.n;if(o.n>z.big.n){z.big=o;z.bigId=id}if(o.i0<z.i0)z.i0=o.i0;if(o.i1>z.i1)z.i1=o.i1;if(o.j0<z.j0)z.j0=o.j0;if(o.j1>z.j1)z.j1=o.j1;map[id]=z.i+1}
+  for(let id=1;id<C.length;id++){const o=C[id];if(!vale(o))continue;const r=find(id);let z=byRoot.get(r);if(!z){z={i:Z.length,n:0};byRoot.set(r,z);Z.push(z)}z.n++;map[id]=z.i+1}
+  /* zona de cada celda (zona + 1; 0 = ninguna) */
+  const zc=new Int32Array(W*H);for(let q=0;q<W*H;q++)zc[q]=map[lab[q]];
+  const meas=()=>{for(const z of Z){z.cells=0;z.sx=0;z.sy=0;z.i0=W;z.j0=H;z.i1=-1;z.j1=-1;z.f=-1}
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=zc[j*W+i];if(!v)continue;const z=Z[v-1];z.cells++;z.sx+=i;z.sy+=j;if(i<z.i0)z.i0=i;if(i>z.i1)z.i1=i;if(j<z.j0)z.j0=j;if(j>z.j1)z.j1=j;if(z.f<0)z.f=j*W+i}};
+  meas();
+  /* bordes ajustados a mano (`lsBox {x,y,b}`): la zona gana lo que el rectángulo nuevo cubre fuera de su caja de antes (menos vigas y apoyos) y
+     pierde lo que quedó fuera de él; adentro de la caja de antes no cambia (un paño en L sigue en L). Una zona tragada casi entera desaparece */
+  const cell=(x,y)=>{const i=Math.floor((x-x0)/c),j=Math.floor((y-y0)/c);return i<0||j<0||i>=W||j>=H?-1:j*W+i};
+  const BX=(boxes||[]).filter(f=>f&&Array.isArray(f.b)&&f.b.length===4&&typeof f.x==='number').map(f=>{const q=cell(f.x,f.y);return{f,zi:q<0?-1:zc[q]-1}}).filter(o=>o.zi>=0);
+  if(BX.length){const c0=Z.map(z=>z.cells);
+    for(const{f,zi}of BX){const z=Z[zi];if(z.i1<0)continue;const a0=Math.max(0,Math.round((Math.min(f.b[0],f.b[2])-x0)/c)),a1=Math.min(W-1,Math.round((Math.max(f.b[0],f.b[2])-x0)/c)-1),b0=Math.max(0,Math.round((Math.min(f.b[1],f.b[3])-y0)/c)),b1=Math.min(H-1,Math.round((Math.max(f.b[1],f.b[3])-y0)/c)-1);
+      if(a1<a0||b1<b0)continue;const o=[z.i0,z.j0,z.i1,z.j1];
+      for(let j=o[1];j<=o[3];j++)for(let i=o[0];i<=o[2];i++){if(i>=a0&&i<=a1&&j>=b0&&j<=b1)continue;if(zc[j*W+i]===zi+1)zc[j*W+i]=0}
+      for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){if(i>=o[0]&&i<=o[2]&&j>=o[1]&&j<=o[3])continue;if(G[j*W+i]!==1)zc[j*W+i]=zi+1}
+      z.box=1;z.ax=f.x;z.ay=f.y;meas()}
+    for(const z of Z)if(!z.box&&z.cells<c0[z.i]*.15){for(let j=z.j0;j<=z.j1;j++)for(let i=z.i0;i<=z.i1;i++)if(zc[j*W+i]===z.i+1)zc[j*W+i]=0;z.cells=0}}
   /* la celda de una línea es mitad de cada lado: sin esto cada paño perdía una franja de 5 cm en todo su borde (≈ 3 % en un paño de 6 × 4 m) */
-  const ex=new Float64Array(Z.length);for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const q=j*W+i;if(G[q]!==2)continue;const l=map[lab[q-1]],r=map[lab[q+1]],u=map[lab[q-W]],d=map[lab[q+W]];
+  const ex=new Float64Array(Z.length);for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const q=j*W+i;if(G[q]!==2||zc[q])continue;const l=zc[q-1],r=zc[q+1],u=zc[q-W],d=zc[q+W];
     if((l&&l===r)||(u&&u===d)){ex[(l&&l===r?l:u)-1]+=1;continue}const S=[];for(const v of[l,r,u,d])if(v&&!S.includes(v))S.push(v);if(!S.length)continue;const w=S.length===1?.5:1/S.length;for(const v of S)ex[v-1]+=w}
-  for(const z of Z)z.cells+=ex[z.i];
-  /* punto de adentro: en la fila del centro de su componente mayor, el medio del tramo más largo */
-  const out=Z.map(z=>{const o=z.big,id=z.bigId;let j=Math.round(o.sy/o.n),bi=-1,bl=0;for(let i=o.i0,run=0;i<=o.i1+1;i++){if(i<=o.i1&&lab[j*W+i]===id)run++;else{if(run>bl){bl=run;bi=i-run}run=0}}
-    let ci,cj;if(bl){ci=bi+(bl-1)/2;cj=j}else{ci=o.f%W;cj=(o.f-ci)/W}
-    return{i:z.i,n:z.n,a:Math.round(z.cells*r2*100)/100,x:x0+(Math.floor(ci)+.5)*c,y:y0+(cj+.5)*c,bb:[x0+z.i0*c,y0+z.j0*c,x0+(z.i1+1)*c,y0+(z.j1+1)*c]}});
-  return{x0,y0,c,W,H,res,lab,map,Z:out}}
+  /* punto de adentro: el ancla del ajuste a mano si sigue adentro; si no, en la fila del centro, el medio del tramo más largo */
+  const out=Z.map(z=>{if(!z.cells)return{i:z.i,n:z.n,a:0,x:0,y:0,bb:[0,0,0,0],dead:1};const id=z.i+1;let px,py;
+    if(z.box&&cell(z.ax,z.ay)>=0&&zc[cell(z.ax,z.ay)]===id){px=z.ax;py=z.ay}else{const j=Math.round(z.sy/z.cells);let bi=-1,bl=0;for(let i=z.i0,run=0;i<=z.i1+1;i++){if(i<=z.i1&&zc[j*W+i]===id)run++;else{if(run>bl){bl=run;bi=i-run}run=0}}
+      let ci,cj;if(bl){ci=bi+(bl-1)/2;cj=j}else{ci=z.f%W;cj=(z.f-ci)/W}px=x0+(Math.floor(ci)+.5)*c;py=y0+(cj+.5)*c}
+    return{i:z.i,n:z.n,box:z.box?1:0,a:Math.round((z.cells+ex[z.i])*r2*100)/100,x:px,y:py,bb:[x0+z.i0*c,y0+z.j0*c,x0+(z.i1+1)*c,y0+(z.j1+1)*c]}});
+  return{x0,y0,c,W,H,res,zc,Z:out}}
 /** la zona (índice) que contiene el punto, o -1 */
-function dxfLosaAt(geo,x,y){if(!geo||!geo.W)return-1;const i=Math.floor((x-geo.x0)/geo.c),j=Math.floor((y-geo.y0)/geo.c);if(i<0||j<0||i>=geo.W||j>=geo.H)return-1;return geo.map[geo.lab[j*geo.W+i]]-1}
+function dxfLosaAt(geo,x,y){if(!geo||!geo.W)return-1;const i=Math.floor((x-geo.x0)/geo.c),j=Math.floor((y-geo.y0)/geo.c);if(i<0||j<0||i>=geo.W||j>=geo.H)return-1;return geo.zc[j*geo.W+i]-1}
 /** zonas clasificadas → {Z:[{k,i,a,x,y,bb,n,tp ('' si falta decidir),sug,st:'ok'|'rev',g,man,h,hman,nfp,nman,txt}]}
     opt: {tx:[{s,x,y}], ctn:{P,H}|null, h0, nfp0, fixL} */
-function dxfLosas(geo,opt){const o=opt||{};const Z=geo.Z.map(z=>({...z,k:'z:'+Math.round(z.x)+','+Math.round(z.y),tp:'',sug:'',st:'ok',g:'',man:0,h:o.h0||null,hman:0,nfp:o.nfp0||'',nman:0,txt:''}));
+function dxfLosas(geo,opt){const o=opt||{};const Z=geo.Z.filter(z=>!z.dead).map(z=>({...z,k:'z:'+Math.round(z.x)+','+Math.round(z.y),tp:'',sug:'',st:'ok',g:'',man:0,h:o.h0||null,hman:0,nfp:o.nfp0||'',nman:0,txt:''}));
   const ctn=o.ctn&&Array.isArray(o.ctn.P)&&o.ctn.P.length>=6?o.ctn:null;const HH=ctn&&Array.isArray(ctn.H)?ctn.H.filter(h=>h&&Array.isArray(h.p)&&h.p.length>=6):[];
   for(const z of Z){if(z.n>=DXF_LS.esc){z.sug='esc';z.st='rev';z.g='esc'}else if(ctn&&!dxfPip(ctn.P,z.x,z.y)){z.tp='no';z.g='fuera'}else if(HH.some(h=>dxfPip(h.p,z.x,z.y))){z.tp='vac';z.g='hue';z.txt='hueco del contorno'}
     else if(z.a<DXF_LS.chica){z.sug='duc';z.st='rev';z.g='chica'}else{z.tp='los';z.g='ok'}}
+  const ZI=[];for(const z of Z)ZI[z.i]=z;
   /* lo escrito adentro: tipo de hueco, espesor y nivel */
-  for(const t of o.tx||[]){const zi=dxfLosaAt(geo,t.x,t.y);if(zi<0)continue;const z=Z[zi];const s=String(t.s||'');
+  for(const t of o.tx||[]){const zi=dxfLosaAt(geo,t.x,t.y);if(zi<0)continue;const z=ZI[zi];if(!z)continue;const s=String(t.s||'');
     const tp=/ESCALERA/i.test(s)?'esc':/\bDUCTO|MONTANTE/i.test(s)?'duc':/VAC[IÍ]O|TRAGALUZ|DOBLE ALTURA/i.test(s)?'vac':'';if(tp&&z.g!=='fuera'){z.tp=tp;z.sug='';z.st='ok';z.g='hue';z.txt=s.slice(0,40)}
     let m=/N\.?\s*F\.?\s*P\.?\s*[=:]?\s*([+\-±]?\s*\d+(?:[.,]\d+)?)/i.exec(s);if(m)z.nfp=(/^\s*[+\-±]/.test(m[1])?'':'+')+m[1].replace(/\s+/g,'');
     m=/\bh\s*\.?\s*=\s*([.,]?\d+(?:[.,]\d+)?)/i.exec(s);if(m){const h=parseFloat(m[1].replace(',','.').replace(/^\./,'0.'));if(h>=0.05&&h<=1.5)z.h=h}}
-  for(const f of o.fixL||[]){if(!f||typeof f.k!=='string'||!f.k.startsWith('ls')||typeof f.x!=='number')continue;const zi=dxfLosaAt(geo,f.x,f.y);if(zi<0)continue;const z=Z[zi];
+  for(const f of o.fixL||[]){if(!f||typeof f.k!=='string'||!f.k.startsWith('ls')||typeof f.x!=='number')continue;const zi=dxfLosaAt(geo,f.x,f.y);if(zi<0)continue;const z=ZI[zi];if(!z)continue;
     if(f.k==='lsTp'&&DXF_LS_TP[f.tp]){z.tp=f.tp;z.st='ok';z.man=1;z.g=f.tp==='no'?'no':'man'}else if(f.k==='lsH'&&f.h>0){z.h=+f.h;z.hman=1}else if(f.k==='lsNfp'&&f.n){z.nfp=String(f.n);z.nman=1}}
   const band=1/((geo.res/geo.c)||1);Z.sort((p,q)=>Math.round(p.y/band)-Math.round(q.y/band)||p.x-q.x);return{Z}}
 /** totales: paños de losa (área, concreto, m² sin espesor) y huecos por tipo */
@@ -87,18 +103,19 @@ const pdgLsMulti=()=>PDG.LS&&PDG.lm&&PDG.lm.size?PDG.LS.Z.filter(z=>PDG.lm.has(z
 const pdgLsVis=z=>z.tp!=='no'||PDG.vdes||PDG.grp===z.g||z.k===PDG.lsel||(PDG.lm&&PDG.lm.has(z.k));
 const pdgLsOld=(p,dg)=>!!(dg&&dg.los&&(dg.los.fx||'')!==palFix(p).L.map(f=>f.id).join(','));
 /** zonas del plano: la cuadrícula se rehace solo si cambió la geometría (no con cada decisión de losas) */
-function pdgLsCalc(p){if(!PDG.VG||!PDG.R){PDG.LS=null;return}const fx=palFix(p);const gk=PDG.key.split('|').slice(0,3).join('|')+'|'+fx.L.filter(f=>!String(f.k).startsWith('ls')).map(f=>f.id).join(',');
-  if(PDG.lgk!==gk||!PDG.LG){PDG.lgk=gk;PDG.LG=dxfLosaGeo(PDG.R,PDG.A,PDG.VG.T,p.dxf.mpp);PDG.lsk=''}
+function pdgLsCalc(p){if(!PDG.VG||!PDG.R){PDG.LS=null;return}const fx=palFix(p);const gk=PDG.key.split('|').slice(0,3).join('|')+'|'+fx.L.filter(f=>!String(f.k).startsWith('ls')||f.k==='lsBox').map(f=>f.id).join(',');   /* de las decisiones de losas, solo el borde ajustado (lsBox) cambia la cuadrícula */
+  if(PDG.lgk!==gk||!PDG.LG){PDG.lgk=gk;PDG.LG=dxfLosaGeo(PDG.R,PDG.A,PDG.VG.T,p.dxf.mpp,fx.L.filter(f=>f.k==='lsBox'));PDG.lsk=''}
   const dg=pdgDg(p);const D=PDG.D||{};const lo=(dg&&dg.losa&&dg.losa[0])||(D.losa&&D.losa[0])||null;const nf=(dg&&dg.nfp&&dg.nfp[0])||(D.nfp&&D.nfp[0])||'';const ct=palCtn(p);
   const sk=gk+'|'+fx.L.map(f=>f.id).join(',')+'|'+(lo?lo.h:'')+'|'+nf+'|'+(ct?JSON.stringify([ct.P,ct.H||[]]):'');
-  if(PDG.lsk===sk&&PDG.LS)return;PDG.lsk=sk;PDG.LS=dxfLosas(PDG.LG,{tx:dxfTexts(PDG.G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,fixL:fx.L});PDG.lmk=''}
+  if(PDG.lsk===sk&&PDG.LS)return;PDG.lsk=sk;PDG.LS=dxfLosas(PDG.LG,{tx:dxfTexts(PDG.G),ctn:ct,h0:lo?lo.h:null,nfp0:nf,fixL:fx.L});PDG.lmk='';
+  if(PDG.lkeep){const zi=dxfLosaAt(PDG.LG,PDG.lkeep.x,PDG.lkeep.y);const z=PDG.LS.Z.find(q=>q.i===zi);if(z)PDG.lsel=z.k;PDG.lkeep=null}}
 function pdgS5(p,ed,dg){const LS=PDG.LS;if(!LS)return'<h4>5 · Losas y huecos</h4><p class="mu">Sin geometría.</p>';const Z=LS.Z;const n=g=>Z.filter(z=>z.g===g).length;const nRev=Z.filter(z=>z.st==='rev').length;const tot=pdgLsTot(Z);
   const s=pdgLsSel();const ls=dg&&dg.los;const old=pdgLsOld(p,dg);const MS=pdgLsMulti();
   const tpB=(pre,cur)=>[['los','Losa'],['esc','Escalera'],['duc','Ducto'],['vac','Vacío o tragaluz'],['no','No cuenta']].map(([k,t])=>`<button type="button" class="ib${cur===k?' pri':''}" data-pdg="${pre}${k}">${t}</button>`).join('');
   const card=MS.length?`<div class="pdgcard"><h5>${MS.length} zona${MS.length>1?'s':''} elegida${MS.length>1?'s':''}</h5><p class="mu pdghint">${pal2(MS.reduce((a,z)=>a+z.a,0))} m² en total. Sigue con <kbd>Ctrl</kbd>+clic para sumar o quitar.</p>${ed?`<div class="palac">${tpB('ls:m:','')}</div>`:''}<div class="palac"><button type="button" class="ib" data-pdg="ls:mx" title="Esc">Quitar selección</button></div></div>`
     :s?`<div class="pdgcard"><h5>${s.tp?DXF_LS_TP[s.tp][0].toUpperCase()+DXF_LS_TP[s.tp].slice(1):'Zona por revisar'}</h5><dl><dt>Estado</dt><dd><b>${s.st==='rev'?'por revisar':s.man?'decidida por ti':'lista'}</b>${s.st==='rev'?`<br><span class="mu">${s.g==='esc'?`${s.n} pasos juntos: parece una escalera`:'zona chica: di qué es'}</span>`:s.txt?`<br><span class="mu">${esc(s.txt)}</span>`:''}</dd>
        <dt>Área</dt><dd>${pal2(s.a)} m²</dd>${s.tp==='los'?`<dt>Espesor</dt><dd>${s.h?pal2(s.h)+' m'+(s.hman?' <span class="mu">(a mano)</span>':''):'<span class="pdgfal">falta</span>'}</dd><dt>Nivel</dt><dd>${s.nfp?'NFP '+esc(s.nfp)+(s.nman?' <span class="mu">(a mano)</span>':''):'<span class="mu">—</span>'}</dd><dt>Concreto</dt><dd>${s.h?pal2(s.a*s.h)+' m³':'—'}</dd>`:''}</dl>
-       ${ed?`<div class="palac">${tpB('ls:t:',s.tp||s.sug)}</div><div class="palac">${s.tp==='los'?'<button type="button" class="ib" data-pdg="ls:h">Espesor…</button><button type="button" class="ib" data-pdg="ls:nfp">Nivel…</button>':''}${s.man||s.hman||s.nman?'<button type="button" class="ib" data-pdg="ls:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}</div>`:''}</div>`
+       ${ed?`<div class="palac">${tpB('ls:t:',s.tp||s.sug)}</div><div class="palac">${s.tp==='los'?'<button type="button" class="ib" data-pdg="ls:h">Espesor…</button><button type="button" class="ib" data-pdg="ls:nfp">Nivel…</button>':''}${s.man||s.hman||s.nman||s.box?'<button type="button" class="ib" data-pdg="ls:rst" title="Vuelve a lo que la app leyó">↶ Deshacer</button>':''}</div><p class="mu pdghint">${s.box?'Borde ajustado por ti. ':''}Arrastra los círculos de los bordes para ampliarla o reducirla: se pegan al dibujo (con <kbd>Alt</kbd>, libre). Lo que cubra pasa a esta zona; si se traga a otra, esa desaparece.</p>`:''}</div>`
     :`<p class="mu pdghint">Toca una zona en el plano para ver sus datos. ${ed?'Con «Siguiente dudosa» recorres las que hay que revisar: <kbd>Enter</kbd> acepta lo sugerido, <kbd>Supr</kbd> la deja en «no cuenta», <kbd>→</kbd> pasa a la siguiente. Con <kbd>Ctrl</kbd>+clic eliges varias.':''}</p>`;
   const g=PLS_G.find(x=>x[0]===PDG.grp);const gn=g?n(g[0]):0;const bulk=ed&&g&&gn&&(g[0]==='esc'||g[0]==='chica')?`<p class="mu pdghint">Las ${gn} de este grupo son:</p><div class="palac">${tpB('ls:g:','')}</div>`:'';
   return`<h4>5 · Losas y huecos</h4><div class="pdgst1 ${old?'warn':ls?'ok':nRev?'warn':'info'}">${old?`<b>Las zonas cambiaron desde la revisión</b> (hubo correcciones). Revísalas de nuevo. Antes: ${esc(ls.byN||ls.by||'')} · ${esc(fmtD(ldt(ls.t)))}`:ls?`<b>✓ Revisado</b> · ${esc(ls.byN||ls.by||'')} · ${esc(fmtD(ldt(ls.t)))}`:`<b>${tot.n} paño${tot.n===1?'':'s'} de losa</b> (${pal2(tot.a)} m²)${nRev?` y <b>${nRev} zonas por revisar</b>`:''}.`}</div>
@@ -114,7 +131,7 @@ function pdgLsBar(ed){const nRev=PDG.LS?PDG.LS.Z.filter(z=>z.st==='rev').length:
 function pdgLsMask(){const geo=PDG.LG,LS=PDG.LS;if(!geo||!LS||!geo.W)return null;const key=[PDG.lsk,PDG.grp,PDG.lsel,[...(PDG.lm||[])].join(';'),PDG.vdes].join('§');if(PDG.lmk===key&&PDG.lcv)return PDG.lcv;
   const cv=PDG.lcv&&PDG.lcv.width===geo.W&&PDG.lcv.height===geo.H?PDG.lcv:document.createElement('canvas');cv.width=geo.W;cv.height=geo.H;const g=cv.getContext('2d');const im=g.createImageData(geo.W,geo.H);const d=im.data;
   const col=new Array(geo.Z.length).fill(null);for(const z of LS.Z){if(!pdgLsVis(z))continue;const hi=z.k===PDG.lsel||(PDG.lm&&PDG.lm.has(z.k));const c=hi?[234,179,8,170]:PLS_COL[z.st==='rev'?'rev':z.tp]||PLS_COL.no;const dim=!hi&&PDG.grp&&PDG.grp!==z.g;col[z.i]=dim?[c[0],c[1],c[2],Math.round(c[3]*.3)]:c}
-  const lab=geo.lab,map=geo.map;for(let q=0,n=geo.W*geo.H;q<n;q++){const zi=map[lab[q]];if(!zi)continue;const c=col[zi-1];if(!c)continue;const o=q*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3]}
+  const zc=geo.zc;for(let q=0,n=geo.W*geo.H;q<n;q++){const zi=zc[q];if(!zi)continue;const c=col[zi-1];if(!c)continue;const o=q*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3]}
   g.putImageData(im,0,0);PDG.lcv=cv;PDG.lmk=key;return cv}
 function pdgLsDraw(g,s,z){const geo=PDG.LG,LS=PDG.LS;if(!geo||!LS)return;const cv=pdgLsMask();
   if(cv){const o=s(geo.x0,geo.y0),ux=s(geo.x0+geo.c,geo.y0),uy=s(geo.x0,geo.y0+geo.c);g.save();g.transform(ux.x-o.x,ux.y-o.y,uy.x-o.x,uy.y-o.y,o.x,o.y);g.imageSmoothingEnabled=false;g.drawImage(cv,0,0);g.restore()}
@@ -125,7 +142,25 @@ function pdgLsDraw(g,s,z){const geo=PDG.LG,LS=PDG.LS;if(!geo||!LS)return;const c
   g.font='600 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   for(const q of LS.Z){if(!pdgLsVis(q)||q.tp==='no')continue;const w=(q.bb[2]-q.bb[0])*z,h=(q.bb[3]-q.bb[1])*z;const hi=q.k===PDG.lsel||(PDG.lm&&PDG.lm.has(q.k));
     if(hi){const a=s(q.bb[0],q.bb[1]),b=s(q.bb[2],q.bb[3]);g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#A16207';g.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.setLineDash([])}
-    if(w<54||h<20)continue;const c=s(q.x,q.y);const tx=pal2(q.a)+' m²';g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(tx,c.x,c.y);g.fillStyle=q.st==='rev'?'#92400E':'#1E3A8A';g.fillText(tx,c.x,c.y)}}
+    if(w<54||h<20)continue;const c=s(q.x,q.y);const tx=pal2(q.a)+' m²';g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(tx,c.x,c.y);g.fillStyle=q.st==='rev'?'#92400E':'#1E3A8A';g.fillText(tx,c.x,c.y)}
+  /* controles de los cuatro bordes de la zona elegida; mientras se arrastra, el rectángulo como quedaría */
+  const t=pdgLsSel(),p=pdgP();if(!t||!p||!plAlEd(p)||PLM.on||pdgLsMulti().length)return;const D=PDG.ldrag&&PDG.ldrag.k===t.k?PDG.ldrag:null;const b=D?D.b:t.bb;
+  if(D&&D.mv){const a=s(b[0],b[1]),e=s(b[2],b[3]);g.fillStyle='rgba(234,88,12,.2)';g.fillRect(a.x,a.y,e.x-a.x,e.y-a.y);g.setLineDash([6,4]);g.lineWidth=2;g.strokeStyle='#EA580C';g.strokeRect(a.x,a.y,e.x-a.x,e.y-a.y);g.setLineDash([])}
+  pdgLsHPts(b).forEach((q,i)=>{const c=s(q[0],q[1]);g.beginPath();g.arc(c.x,c.y,D&&D.e===i?9:7,0,2*Math.PI);g.fillStyle='#fff';g.fill();g.lineWidth=3;g.strokeStyle=D&&D.e===i?'#EA580C':'#A16207';g.stroke()})}
+/* ---------- ampliar o reducir una zona arrastrando sus bordes (como los extremos de una viga) ---------- */
+/** el punto medio de cada borde de la caja: izquierda, arriba, derecha, abajo */
+const pdgLsHPts=b=>[[b[0],(b[1]+b[3])/2],[(b[0]+b[2])/2,b[1]],[b[2],(b[1]+b[3])/2],[(b[0]+b[2])/2,b[3]]];
+function pdgLsDown(cx,cy){const t=pdgLsSel(),p=pdgP();if(PDG.step!==5||PLM.on||!t||!p||!plAlEd(p)||pdgLsMulti().length)return false;const v=PDG.tv,r=v.cv.getBoundingClientRect();let e=-1,bd=18;
+  pdgLsHPts(t.bb).forEach((q,i)=>{const c=v.toScreen(q[0],q[1]);const d=Math.hypot(r.left+c.x-cx,r.top+c.y-cy);if(d<bd){bd=d;e=i}});if(e<0)return false;PDG.ldrag={k:t.k,e,b:t.bb.slice(),mv:false};return true}
+function pdgLsMove(cx,cy,ev){const D=PDG.ldrag,t=pdgLsSel(),p=pdgP();if(!D||!t||t.k!==D.k||!p)return;const v=PDG.tv,w=v.toWorld(cx,cy);const a0=v.toScreen(0,0),a1=v.toScreen(1,0);const z=Math.hypot(a1.x-a0.x,a1.y-a0.y)||1;
+  const hz=D.e%2===0;let sv=hz?w.x:w.y;if(!(ev&&ev.altKey)){const q=typeof plGeoSnap==='function'&&PDG.G?plGeoSnap(PDG.G,w,12/z):null;if(q)sv=hz?q.x:q.y}
+  const min=0.2/p.dxf.mpp;if(D.e===0)D.b[0]=Math.min(sv,D.b[2]-min);else if(D.e===1)D.b[1]=Math.min(sv,D.b[3]-min);else if(D.e===2)D.b[2]=Math.max(sv,D.b[0]+min);else D.b[3]=Math.max(sv,D.b[1]+min);D.mv=true;v.tick()}
+async function pdgLsUp(){const D=PDG.ldrag;if(!D)return;const t=pdgLsSel(),p=pdgP();const c=PDG.LG?PDG.LG.c:1;
+  if(!D.mv||!t||t.k!==D.k||!p||!plAlEd(p)||D.b.every((v,i)=>Math.abs(v-t.bb[i])<c*.5)){PDG.ldrag=null;PDG.lmk='';if(PDG.tv)PDG.tv.tick();return}
+  const geo=PDG.LG;const F=palFix(p);const old=F.L.find(f=>f.k==='lsBox'&&dxfLosaAt(geo,f.x,f.y)===t.i);const L=F.L.filter(f=>f!==old);
+  const ax=old?old.x:plr2(t.x),ay=old?old.y:plr2(t.y);L.push({k:'lsBox',x:ax,y:ay,b:D.b.map(plr2),id:uid('fx'),by:me.email,byN:me.name||me.email,t:NOW()});
+  /* la zona conserva su ancla: sigue elegida aunque cambie su punto de adentro */
+  PDG.lkeep={x:ax,y:ay};await palSet(p,{fix:{rev:p.rev||1,L}},'Borde de la zona ajustado.');PDG.ldrag=null;PDG.lmk='';if(PDG.tv)PDG.tv.tick()}
 /** toque en el plano: la zona de ese punto (Ctrl/Mayús o «Elegir varias» suman a la selección) */
 function pdgLsTap(w){if(!PDG.LS||!PDG.LG)return;const zi=dxfLosaAt(PDG.LG,w.x,w.y);let z=zi>=0?PDG.LS.Z.find(q=>q.i===zi)||null:null;if(z&&!pdgLsVis(z))z=null;
   if(PDG.vmod||PDG.vmm){if(!z)return;if(!PDG.lm.size&&PDG.lsel&&PDG.lsel!==z.k)PDG.lm.add(PDG.lsel);if(PDG.lm.has(z.k))PDG.lm.delete(z.k);else PDG.lm.add(z.k);PDG.lsel='';pdgRender();return}
