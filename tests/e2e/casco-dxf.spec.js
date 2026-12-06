@@ -189,6 +189,8 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(cnt(/\r\nLINE\r\n8\r\nCSZ-JUNTA\r\n/g)).toBeGreaterThanOrEqual(dx.jun);
   expect(cnt(/\r\nPOLYLINE\r\n8\r\nCSZ-FRENTE\r\n/g)).toBe(dx.fr);
   expect(dx.txt).toContain(dx.n0 + ' - ');
+  expect(cnt(/\r\nLAYER\r\n2\r\nPLANO-/g)).toBeGreaterThan(0);   /* el dibujo del plano original va de fondo */
+  expect(cnt(/\r\n8\r\nPLANO-/g)).toBeGreaterThan(10);
   expect(Math.abs(dx.ar - dx.tot)).toBeLessThan(0.5);
   /* ya no hay «Equilibrar»: lo da el criterio; y cada frente muestra su área efectiva en su botón */
   await expect(page.locator('[data-csa^="by:"]')).toHaveCount(0);

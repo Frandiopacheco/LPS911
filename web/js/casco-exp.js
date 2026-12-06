@@ -5,7 +5,7 @@
    - `csxPdf()`: A3 apaisado. Página 1: la lámina recortada al conjunto de frentes con los sectores pintados, las juntas y los rótulos;
      página 2: tablas de sectores y de juntas (E.060 6.4.4 y 6.4.5).
    - `csxDxf()`: DXF R12 en metros (Y hacia arriba), con capas propias: frentes, sectores, juntas, textos y, de referencia, ejes, columnas,
-     vigas y contorno de la planta. El origen es el cruce del primer eje vertical con el primer eje horizontal (si no hay ejes, la esquina
+     vigas y contorno de la planta. De fondo va todo el dibujo del plano DXF original (capas `PLANO-<capa>`, en gris). El origen es el cruce del primer eje vertical con el primer eje horizontal (si no hay ejes, la esquina
      inferior izquierda del conjunto): no son las coordenadas del DXF original, que la app no guarda. Solo lectura: no escribe nada. */
 
 const csxAlt=f=>{if(f.id===CSZ.fr&&CSZ.v&&CSZ.v.fr===f.id)return CSZ.v;const L=csSzAlts(f,'E').map(csSzNorm);return L.find(q=>q.ap)||L[L.length-1]||null};
@@ -59,16 +59,22 @@ function csxDxfText(R){const D=R.D,M=D.M,mpp=M.mpp,f=D.f;const G=typeof plDxfLam
   else{ox=Infinity;oy=-Infinity;for(const F of R.FR)for(let i=0;i+1<F.c.pts.length;i+=2){ox=Math.min(ox,F.c.pts[i]);oy=Math.max(oy,F.c.pts[i+1])}org='esquina inferior izquierda del conjunto de frentes'}
   const k=mpp/f;const r=v=>(Math.round(v*1000)/1000).toString();const X=x=>r((x-ox)*k),Y=y=>r((oy-y)*k);const asc=t=>String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/²/g,'2').replace(/³/g,'3').replace(/[^\x20-\x7E]/g,'');
   const LY=[['CSZ-FRENTE',5],['CSZ-SECTOR',3],['CSZ-JUNTA',1],['CSZ-TEXTO',7],['REF-EJES',8],['REF-COLUMNAS',8],['REF-VIGAS',9],['REF-CONTORNO',8]];const o=[];const w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(String(a[i]),String(a[i+1]))};
+  /* fondo: todo el dibujo del plano DXF original, cada capa con su nombre y el prefijo PLANO- (gris), para que la sectorización resalte */
+  const GG=G&&G.sp&&typeof plGeoNow==='function'?plGeoNow(G.sp):null;const fg=GG?R.X.lam.w/G.sp.W:1;const BG=[];const used=new Set(LY.map(q=>q[0]));
+  if(GG)for(const q of GG.L||[]){if(!(q.l.length||q.p.length||q.c.length||q.t.length))continue;let n=('PLANO-'+asc(q.n).toUpperCase().replace(/[^A-Z0-9_$-]/g,'_')).slice(0,31),b=n,i=2;while(used.has(n))n=b.slice(0,28)+'_'+i++;used.add(n);LY.push([n,8]);BG.push([n,q])}
   w(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$INSUNITS',70,6,0,'ENDSEC',0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,LY.length);for(const[n,c]of LY)w(0,'LAYER',2,n,70,0,62,c,6,'CONTINUOUS');w(0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
-  const pl=(ly,P,closed,col)=>{if(P.length<4)return;w(0,'POLYLINE',8,ly,66,1,70,closed?1:0);if(col)w(62,col);for(let i=0;i+1<P.length;i+=2)w(0,'VERTEX',8,ly,10,X(P[i]),20,Y(P[i+1]),30,0);w(0,'SEQEND',8,ly)};
+  const pl=(ly,P,closed,col)=>{if(P.length<4)return;if(P.length===4&&!closed){ln(ly,P);return}w(0,'POLYLINE',8,ly,66,1,70,closed?1:0);if(col)w(62,col);for(let i=0;i+1<P.length;i+=2)w(0,'VERTEX',8,ly,10,X(P[i]),20,Y(P[i+1]),30,0);w(0,'SEQEND',8,ly)};
   const ln=(ly,a)=>w(0,'LINE',8,ly,10,X(a[0]),20,Y(a[1]),30,0,11,X(a[2]),21,Y(a[3]),31,0);const tx=(ly,t,x,y,h)=>w(0,'TEXT',8,ly,10,X(x),20,Y(y),30,0,40,h,1,asc(t),72,1,11,X(x),21,Y(y),31,0);
+  for(const[n,q]of BG){const S=A=>A.map(v=>v*fg);for(let i=0;i+3<q.l.length;i+=4)ln(n,S(q.l.slice(i,i+4)));for(const a of q.p)pl(n,S(a.slice(1)),!!a[0]);
+    for(let i=0;i+2<q.c.length;i+=3)w(0,'CIRCLE',8,n,10,X(q.c[i]*fg),20,Y(q.c[i+1]*fg),30,0,40,r(q.c[i+2]*fg*k));
+    for(const t of q.t){const a=asc(t[0]);if(!a.trim())continue;const x=X(t[1]*fg),y=Y(t[2]*fg);w(0,'TEXT',8,n,10,x,20,y,30,0,40,r(Math.max(.02,t[3]*fg*k)),1,a,50,+t[4]||0,72,1,73,2,11,x,21,y,31,0)}}
   const F2=A=>A.map(v=>v*f);   /* la planta digitalizada está en px del plano; lo demás, en px de la lámina */
   if(M.ctn&&Array.isArray(M.ctn.P))pl('REF-CONTORNO',F2(M.ctn.P),true);for(const e of EJ){ln('REF-EJES',e.p);tx('REF-EJES',e.n,e.p[0],e.p[1],0.3)}
   for(const a of M.A||[])if(a.p)pl('REF-COLUMNAS',F2(a.p),true);for(const t of M.T||[])if(t.st==='ok'&&t.P)pl('REF-VIGAS',F2(t.P),true);
   const ACI=[3,30,200,1,5,82,40,6,4,2];
   for(const F of R.FR){pl('CSZ-FRENTE',F.c.pts,true);F.sec.forEach((q,i)=>{pl('CSZ-SECTOR',csgFlat(q.P),true,ACI[i%ACI.length]);const c=csgCen(q.P);tx('CSZ-TEXTO',`${q.n} - ${csxN(csxAr(F.dig[i]))} m2`,c.x,c.y,0.4)});
     for(const j of F.J)ln('CSZ-JUNTA',j);if(!F.sec.length){const c=csgCen(csUnflat(F.c.pts));tx('CSZ-TEXTO',`${F.f.name} - ${csxN(csxAr(F.tot))} m2`,c.x,c.y,0.5)}}
-  w(0,'ENDSEC',0,'EOF');return{txt:o.join('\r\n')+'\r\n',org}}
-function csxDxf(){const R=csxData();if(!R||!R.FR.length){toast('No hay frentes con contorno en este nivel.');return}const d=csxDxfText(R);saveBlob(csxFile(R,'dxf'),new Blob([d.txt],{type:'application/dxf'}));toast(`DXF descargado: en metros, con origen en el ${d.org}.`)}
+  w(0,'ENDSEC',0,'EOF');return{txt:o.join('\r\n')+'\r\n',org,bg:BG.length}}
+function csxDxf(){const R=csxData();if(!R||!R.FR.length){toast('No hay frentes con contorno en este nivel.');return}const d=csxDxfText(R);saveBlob(csxFile(R,'dxf'),new Blob([d.txt],{type:'application/dxf'}));toast(`DXF descargado: en metros, con origen en el ${d.org}${d.bg?'':'. Sin el dibujo del plano de fondo: la planta no viene de un DXF o aún se está cargando'}.`)}
 /** menú «Exportar» del pie de Sectorizar */
 function csxPop(btn){openPop(btn,'<button data-do="p">PDF: plano sectorizado y tablas (A3)</button><button data-do="d">DXF: sectores y juntas en metros</button>',{p:()=>csxPdf(),d:()=>csxDxf()})}
