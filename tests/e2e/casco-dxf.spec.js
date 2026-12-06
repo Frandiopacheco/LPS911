@@ -131,6 +131,7 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
     return { N: R.N, bc: R.bc.map(Math.round), cuts: R.bands.map(x => x.cuts.map(Math.round)), mainV: R.mainV, clipY: [Math.min(...C.filter((_, i) => i % 2)), Math.max(...C.filter((_, i) => i % 2))] }; });
   /* las juntas de cada franja llegan solo hasta la junta entre franjas: 6 sectores, no 6 tiras partidas de más */
   expect(await page.evaluate(() => csgPieces(csUnflat([0, 0, 2000, 0, 2000, 1000, 0, 1000]), [[-2, 500, 2002, 500], [667, -2, 667, 500], [1400, -2, 1400, 500], [600, 500, 600, 1002], [1333, 500, 1333, 1002]]).length)).toBe(6);
+  expect(b.cuts[0]).toEqual(b.cuts[1]); /* misma posición arriba y abajo: la junta sigue de largo */
   expect(b.mainV).toBe(true); expect(b.N).toBe(6); expect(b.bc.length).toBe(1); expect(Math.abs(b.bc[0] - 500)).toBeLessThanOrEqual(10);
   expect(b.cuts.map(c => c.length)).toEqual([2, 2]); expect(Math.abs(b.cuts[0][0] - 667)).toBeLessThanOrEqual(15); expect(b.clipY).toEqual([20, 60]);
   /* E.060 6.4.5: una junta paralela a una viga, a menos de 2 anchos de su cara, se cuenta como «muy cerca» */
@@ -143,6 +144,12 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   await expect.poll(() => page.evaluate(() => CSZ.v.auto && CSZ.v.auto.crit)).toBe('cap');
   const c = await page.evaluate(() => { const f = csSzFr(); const E = csSzEval(CSZ.v, f); return { n: E.n, mx: Math.max(...E.dig.map(m => m.hor)), vac: f.vac }; });
   expect(c.n).toBeGreaterThanOrEqual(2); expect(c.mx).toBeLessThanOrEqual(c.vac * 1.05);
+  /* nombre propio de un sector: se guarda en la alternativa y Ctrl+Z lo quita */
+  page.once('dialog', d => d.accept('Torre 1'));
+  await page.locator('[data-csa="ren:0"]').click();
+  await expect.poll(() => page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).toBe('Torre 1');
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => csSzSectors(CSZ.v, csSzFr())[0].n)).not.toBe('Torre 1');
   /* ajustar el frente: solo las caras (sin esquinas); al mover una, se guarda el contorno y se vuelve a proponer */
   await page.locator('[data-csa="adj"]').click();
   const h = await page.evaluate(() => { const host = document.getElementById('csszmap'); return { n: host._hL.length, faces: host._hL.every(x => x.face), pts: csFrC(csSzFr(), 'E').pts.slice() }; });
