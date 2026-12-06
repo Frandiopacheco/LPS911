@@ -88,7 +88,7 @@ async function csaSplit(a,b){const X=csaCtx(),f=X.f,C=X.C;if(!f||!C||!C.pts||!cs
   csFrSet({cE:{...C,pts:csgFlat(L[0])}});toast(`${d.name} creado: propón los sectores de cada frente`)}
 
 function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaCtx(),f=X.f,C=X.C,lam=X.lam,D=X.D;const host=document.getElementById('csszmap'),hint=document.getElementById('csszhint');const API=window.__plano;
-  const old='<button type="button" class="lnkb" data-cszv="fr">Sectorizar dibujando a mano</button>';const empty=h=>{csSet('csszh','');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
+  const old='<button type="button" class="lnkb" data-cszv="fr">Sectorizar dibujando a mano</button>';const chips=()=>csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('');const empty=h=>{csSet('csszh',csFrs().length?`<div class="csszr">${chips()}</div>`:'');csSet('csszside','');csSet('csszf','');csSet('csszsc','');host.innerHTML=`<div class="kemp">${h}</div>`;host._v=null;host._fk='';host._img='';hint.hidden=true};
   if(!API||!API.ambMap){empty('Cargando el plano…');return}
   /* plantas de estructuras ya digitalizadas en Planos que este nivel todavía no usa: se ofrecen para vincularlas aquí mismo */
   const lv=S.pis.get(X.ref);const DGs=typeof PLB!=='undefined'&&typeof pdgDg==='function'?[...PLB.values()].filter(x=>!x.arch&&!x.eto&&x.dxf&&x.disc==='EST'&&pdgDg(x)&&(typeof plUsable!=='function'||plUsable(x))).sort((a,b)=>String(a.cod).localeCompare(b.cod,'es',{numeric:true})):[];
@@ -97,6 +97,9 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
   const p=lam.plb&&typeof PLB!=='undefined'?PLB.get(lam.plb.id):null;
   if(!D){const why=!p||!p.dxf?'La planta de este nivel no es un plano DXF.':!csaHasDg(lam)?`La planta ${esc(p.cod)} todavía no está digitalizada.`:(lam.plb.rev||p.rev||1)!==(p.rev||1)?`La lámina del nivel quedó en una revisión anterior de ${esc(p.cod)}: vincula la vigente en Configuración › Casco › Niveles.`:'Cargando la planta digitalizada…';
     const go=p&&p.dxf&&typeof pdgCan==='function'&&pdgCan(p,plSpecOf(p))?` <button type="button" class="ib pri" data-csz="digopen" data-plb="${esc(p.id)}">Abrir Digitalizar</button>`:'';
+    if(f&&C&&C.ref){/* el frente ya tiene contorno sobre otra planta (sin digitalizar): se dice cuál y se ofrece pasarlo a una digitalizada */
+      const dl=csFrLv(f).find(q=>csaHasDg(csLamOf(q.id,'E')));const dp=dl&&PLB.get(csLamOf(dl.id,'E').plb.id);
+      empty(`<p><b>${esc(f.name)} tiene su contorno en ${esc(lv?lv.name:'otro nivel')}${p?` (planta ${esc(p.cod)})`:''}, que no está digitalizada.</b></p>${ed&&dl?`<p><button type="button" class="ib pri" data-csa="moveref">Pasar ${esc(f.name)} a ${esc(dl.name)} (planta ${esc(dp?dp.cod:'')}, digitalizada)</button></p><p class="mu">Su contorno actual se quita; lo vuelves a definir sobre la planta digitalizada.</p>`:''}<p>${go} ${old}</p>`);return}
     empty(`<p><b>${why}</b></p>${use}<p>Con la planta digitalizada en Planos (apoyos, vigas y losas) la app propone los sectores y calcula su concreto y encofrado.${go}</p><p>${old}</p>`);return}
   const v=f&&C&&C.pts?csSzCur(f):null;const E=v?csSzEval(v,f):null;const o=csaOpt(v,f,C);const J=v&&v.mode!=='f'?(v.jun||[]):[];const n2=x=>(+x||0).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1});
   /* cabecera */
@@ -154,6 +157,7 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
   if(!b){if(jr&&!t.closest('button')){CSZ.sel={k:'j',i:+jr.dataset.csaj};csaDraw();return true}return false}if(b.tagName==='INPUT')return false;const[k,a,c]=b.dataset.csa.split(':');
   if(k==='use'){const API=window.__plano;if(!API||!API.lamFromPlb||CSA.busy||!csEd())return true;CSA.busy=true;csaDraw();toast('Vinculando la planta…');
     API.lamFromPlb(c,a,{quiet:true}).then(()=>toast('Planta vinculada al nivel')).catch(err=>toast('No se pudo vincular: '+(err&&err.message||err))).finally(()=>{CSA.busy=false;csSzDraw()});return true}
+  if(k==='moveref'){const f=csSzFr();if(!f||!csEd())return true;uiAsk({title:`Pasar ${f.name} a la planta digitalizada`,text:'Se quita el contorno que el frente tiene sobre la otra planta. Los sectores ya aplicados a los niveles no cambian.',ok:'Pasar',cancel:'Volver',tone:'warn'}).then(ok=>{if(!ok)return;CSZ.v=null;CSZ.vid='';csFrSet({cE:null})});return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'||k==='by'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
   else if(k==='split'){CSA.split=!CSA.split;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
   else if(k==='alb'){U.csSzV='sec';CSZ.fg='A';CSZ.v=null;CSZ.vid='';saveUI();render()}
