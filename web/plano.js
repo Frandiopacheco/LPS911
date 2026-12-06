@@ -1344,10 +1344,13 @@ function ambMapEvents(host){let dn=null,drag=null;const R=v=>Math.round(v*10)/10
     if(h&&oo.edit&&!oo.draw){e.stopPropagation();e.preventDefault();try{host.setPointerCapture(e.pointerId)}catch(_){}const P=unflat(oo.edit.pts);const hh=(host._hL||[])[+h.dataset.h];if(!hh)return;const links=oo.edit.link||[];const LP=linkP();const tol=Math.max(.8,2/zk());
       if(hh.face){const F=hh.face,n=P.length;const A=P[F[0]],B=P[F[F.length-1]];const len=Math.hypot(B.x-A.x,B.y-A.y)||1;const u={x:(B.x-A.x)/len,y:(B.y-A.y)/len},nn={x:-u.y,y:u.x};
         const pa=P[(F[0]-1+n)%n],nb=P[(F[F.length-1]+1)%n];const onFace=q=>{const t=((q.x-A.x)*u.x+(q.y-A.y)*u.y)/len;const d=Math.abs((q.x-A.x)*nn.x+(q.y-A.y)*nn.y);return t>-.005&&t<1.005&&d<tol?Math.max(0,Math.min(1,t)):null};
-        const own=F.map(i=>({i,t:onFace(P[i])??0}));drag={k:'f',P,LP,A:{...A},B:{...B},u,nn,da:{x:A.x-pa.x,y:A.y-pa.y},db:{x:nb.x-B.x,y:nb.y-B.y},w0:W(e),own,lk:geoLinkOn(links,onFace)};return}
+        const own=F.map(i=>({i,t:onFace(P[i])??0}));drag={k:'f',P,P0:P.map(q=>({...q})),LP,A:{...A},B:{...B},u,nn,da:{x:A.x-pa.x,y:A.y-pa.y},db:{x:nb.x-B.x,y:nb.y-B.y},w0:W(e),own,lk:geoLinkOn(links,onFace)};return}
       const i=+h.dataset.h;const v0=P[i];drag={k:'v',i,P,LP,lk:geoLinkOn(links,q=>Math.hypot(q.x-v0.x,q.y-v0.y)<tol?1:null)};return}
     if(oo.draw==='poly')dn={x:e.clientX,y:e.clientY}},true);
   host.addEventListener('pointermove',e=>{if(!drag)return;e.stopPropagation();const w=W(e);
+    if(drag.k==='f'&&host._o&&host._o.edit&&host._o.edit.faces){/* solo caras (Casco › Sectorizar): la cara se traslada en su perpendicular, sin deslizar por los bordes vecinos (con vecinos casi paralelos el cruce se iba lejos y torcía la forma); se pega a o.snapPts */
+      const D=drag;let d=(w.x-D.w0.x)*D.nn.x+(w.y-D.w0.y)*D.nn.y;const SP=host._o.snapPts;if(SP&&SP.length){const tol=10/zk();let bd=tol,bv=null;for(const q of SP){const dq=(q.x-D.A.x)*D.nn.x+(q.y-D.A.y)*D.nn.y;const g=Math.abs(dq-d);if(g<bd){bd=g;bv=dq}}if(bv!=null)d=bv}
+      D.own.forEach(o=>{const q=D.P0[o.i];D.P[o.i]={x:R(q.x+D.nn.x*d),y:R(q.y+D.nn.y*d)}});paint(D.P,D.LP);return}
     if(drag.k==='f'){const D=drag;const d=(w.x-D.w0.x)*D.nn.x+(w.y-D.w0.y)*D.nn.y;const A1={x:D.A.x+D.nn.x*d,y:D.A.y+D.nn.y*d},B1={x:D.B.x+D.nn.x*d,y:D.B.y+D.nn.y*d};
       /* los extremos se deslizan por los bordes vecinos: la forma no se tuerce */
       const nA=lineX(A1,D.u,D.A,D.da)||A1,nB=lineX(B1,D.u,D.B,D.db)||B1;const at=t=>({x:R(nA.x+(nB.x-nA.x)*t),y:R(nA.y+(nB.y-nA.y)*t)});

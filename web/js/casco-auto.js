@@ -12,7 +12,7 @@
    Los datos son los mismos de antes (`cs_kfr.cE`, `cs_ksec` modo juntas + `auto {crit,n,dir,by}`), así «Aplicar a niveles», el Tren
    y Niveles no cambian. Sin planta digitalizada la vista lo dice y ofrece las herramientas de dibujo anteriores. */
 
-const CSA={split:false,neu:false,adj:false};
+const CSA={split:false,neu:false,adj:false,snap:true,fh:[],fk:''};
 /* ---------- partidas del catálogo ↔ metrado del plano ---------- */
 function csaCatK(c){const u=String(c.und||'').toLowerCase().replace('3','³').replace('2','²').trim();const n=String(c.name||'').toLowerCase();const ver=/vertical|column|placa/.test(n);
   if(u==='m³')return ver?'vc':/losa|viga|horizontal|techo/.test(n)?'hc':'';
@@ -75,10 +75,38 @@ function csaAuto(M,P,o){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;fo
 
 /* ---------- pantalla ---------- */
 const csaHasDg=l=>{const p=l&&l.plb&&typeof PLB!=='undefined'&&PLB.get(l.plb.id);return!!(p&&p.dxf&&typeof pdgDg==='function'&&pdgDg(p))};
-function csaCtx(){const f=csSzFr();const C=csFrC(f,'E');const API=window.__plano;let ref=(C&&C.ref)||'',lam=null;
-  if(ref)lam=(C.vista&&API&&API.LAM&&API.LAM.get(C.vista))||csLamOf(ref,'E');
-  else{const LV=f?csFrLv(f):niveles();const W=LV.map(p=>({p,l:csLamOf(p.id,'E')})).filter(x=>x.l);const mine=W.find(x=>x.p.id===U.piso);const d=(mine&&csaHasDg(mine.l)&&mine)||W.find(x=>csaHasDg(x.l))||mine||W[0];if(d){ref=d.p.id;lam=d.l}else ref=(LV.find(p=>p.id===U.piso)||LV[0]||{}).id||''}
+/** contexto de la vista: frente, NIVEL (el del selector de piso de arriba si el frente llega a él), contorno del frente en ese nivel, lámina y planta digitalizada */
+function csaCtx(){const f=csSzFr();const API=window.__plano;const LV=f?csFrLv(f):niveles();const C0=csFrC(f,'E');let ref='';
+  if(f&&LV.some(p=>p.id===U.piso))ref=U.piso;else if(C0&&C0.ref)ref=C0.ref;
+  else{const W=LV.map(p=>({p,l:csLamOf(p.id,'E')})).filter(x=>x.l);const mine=W.find(x=>x.p.id===U.piso);const d=(mine&&csaHasDg(mine.l)&&mine)||W.find(x=>csaHasDg(x.l))||mine||W[0];ref=d?d.p.id:(LV.find(p=>p.id===U.piso)||LV[0]||{}).id||''}
+  const fk=(f?f.id:'')+'|'+ref;if(CSA.fk!==fk){if(CSZ.dirty)csSzSave(true);CSA.fk=fk;CSA.fh=[]}   /* otro frente u otro nivel: se guarda lo pendiente y el deshacer del contorno empieza de cero */
+  CSZ.lv=ref;const C=csFrCL(f,ref);const lam=ref?((C&&C.vista&&API&&API.LAM&&API.LAM.get(C.vista))||csLamOf(ref,'E')):null;
   return{f,C,ref,lam,D:lam&&typeof csDig==='function'?csDig(lam):null}}
+/** lo que hay que guardar en el frente para poner su contorno en el nivel pid */
+const csaCpatch=(f,pid,vista,pts)=>!f.cE||!f.cE.ref||f.cE.ref===pid?{cE:{ref:pid,vista,pts}}:{cL:{...(f.cL||{}),[pid]:{vista,pts}}};
+/** cambia el contorno del frente dejando cómo estaba para Ctrl+Z (`re`: después se volvieron a proponer los sectores) */
+function csaFset(f,patch,re){CSA.fh.push({fr:f.id,cE:f.cE?clone(f.cE):null,cL:f.cL?clone(f.cL):null,h:CSZ.hist.length,re:!!re});if(CSA.fh.length>40)CSA.fh.shift();csFrSet(patch)}
+/** Ctrl+Z de Sectorizar: lo último que se hizo, sea mover una junta o cambiar el contorno del frente */
+function csaUndo(){const t=CSA.fh[CSA.fh.length-1];const f=csSzFr();if(!csEd())return false;
+  if(t&&f&&t.fr===f.id&&CSZ.hist.length<=t.h+(t.re?1:0)){CSA.fh.pop();if(t.re&&CSZ.hist.length>t.h)csSzUndo();const FV=firebase.firestore.FieldValue;KFR.set(f.id,{...f,cE:t.cE||undefined,cL:t.cL||undefined});
+    fcol('kfr').doc(f.id).update({cE:t.cE||FV.delete(),cL:t.cL||FV.delete()}).catch(e=>toast('No se pudo deshacer: '+(e&&e.code||e)));CSZ.sel=null;csSzDraw();return true}
+  if(CSZ.hist.length)return csSzUndo();toast('No hay nada que deshacer.');return false}
+/** puntos del plano a los que se pega una cara del frente al moverla: esquinas de columnas, placas y vigas, y el contorno de la planta */
+const CSASN=new WeakMap();
+function csaSnapPts(D){let c=CSASN.get(D.M);if(c&&c.f===D.f)return c.P;const P=[];const add=A=>{for(let i=0;i+1<A.length;i+=2)P.push({x:A[i]*D.f,y:A[i+1]*D.f})};for(const a of D.M.A)add(a.p);for(const t of D.M.T)if(t.P)add(t.P);if(D.M.ctn&&Array.isArray(D.M.ctn.P))add(D.M.ctn.P);CSASN.set(D.M,{f:D.f,P});return P}
+/** niveles del frente que ya tienen su contorno (para copiar) */
+const csaSrcs=(f,pid)=>csFrLv(f).filter(p=>p.id!==pid&&csFrCL(f,p.id)&&csFrCL(f,p.id).pts);
+/** copia al nivel que se ve el contorno y las juntas de otro nivel, llevados de una lámina a la otra por los ejes del mismo nombre */
+async function csaCopy(src){const X=csaCtx(),f=X.f;if(!f||!X.lam||!csEd()||src===X.ref)return;const API=window.__plano;const Cs=csFrCL(f,src);if(!Cs||!Cs.pts)return;const Ls=(Cs.vista&&API.LAM.get(Cs.vista))||csLamOf(src,'E');const sp=S.pis.get(src),dp=S.pis.get(X.ref);
+  let T=null,how='';if(Ls&&Ls.id===X.lam.id)T={a:1,b:0,e:0,f:0};else{T=Ls&&typeof csDxfAl==='function'?csDxfAl(Ls,X.lam):null;if(!T){const a=csScale(Ls).mpp,b=csScale(X.lam).mpp;T={a:a>0&&b>0?a/b:1,b:0,e:0,f:0};how=' No se pudieron alinear las dos plantas por sus ejes: quedó en la misma posición de la hoja; ajusta las caras del frente.'}}
+  if(X.C&&X.C.pts){const ok=await uiAsk({title:`Copiar de ${sp?sp.name:'otro nivel'}`,text:`${f.name} ya tiene contorno${CSZ.v&&(CSZ.v.jun||[]).length?' y sectores':''} en ${dp?dp.name:'este nivel'}. Se reemplazan por los de ${sp?sp.name:'el otro nivel'}.`,note:'Lo ya aplicado al Tren no cambia hasta que pulses «Aplicar a este nivel».',ok:'Reemplazar',cancel:'Volver',tone:'warn'});if(!ok)return}
+  const mv=A=>{const o=[];for(let i=0;i+1<A.length;i+=2){const q=csAp(T,{x:A[i],y:A[i+1]});o.push(Math.round(q.x*10)/10,Math.round(q.y*10)/10)}return o};
+  const k=f.cE&&f.cE.ref&&f.cE.ref!==src?src:'';const L=[...KSEC.values()].filter(v=>v.fr===f.id&&(v.grp||'E')==='E'&&(v.lv||'')===k).sort((a,b)=>(a.t0||a.t||0)-(b.t0||b.t||0));const sv=csSzNorm(L.find(x=>x.ap)||L[L.length-1]||null);
+  if(CSZ.dirty)csSzSave(true);csaFset(f,csaCpatch(f,X.ref,X.lam.id,mv(Cs.pts)));CSZ.lv=X.ref;const f2=csSzFr();CSZ.v=null;CSZ.vid='';
+  if(sv&&sv.mode!=='f'&&(sv.jun||[]).length){if(!csSzCur(f2)){csSzNew(f2);CSZ.v.n='Copia de '+(sp?sp.name:'otro nivel')}csSzEdit(x=>{x.mode='j';x.shp=[];x.jun=sv.jun.map(mv);x.ord=sv.ord||null;x.rev=!!sv.rev;if(sv.auto)x.auto={...sv.auto};if(sv.met)x.met=clone(sv.met);if(sv.ritmo)x.ritmo=sv.ritmo})}
+  csSzDraw();toast(`Copiado de ${sp?sp.name:'otro nivel'}: revísalo y pulsa «Aplicar a este nivel».`+how)}
+function csaCopyPop(btn){const X=csaCtx();if(!X.f)return;const L=csaSrcs(X.f,X.ref);if(!L.length){toast('Ningún otro nivel de este frente tiene sectores todavía.');return}const H={};L.forEach((p,i)=>{H['c'+i]=()=>csaCopy(p.id)});
+  openPop(btn,L.map((p,i)=>`<button data-do="c${i}">${esc(p.name)}</button>`).join(''),H)}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);
 function csaOpt(v,f,C){const a=(v&&v.auto)||{};const bb=C&&C.pts?csgBB(csUnflat(C.pts)):{w:1,h:0};
   return{am:a.am>0?+a.am:200,crit:['n','cap','area'].includes(a.crit)?a.crit:(f&&f.vac>0?'cap':'n'),n:a.n>0?+a.n:((v&&v.jun)||[]).length?v.jun.length+1:4,dir:['h','v','b'].includes(a.dir)?a.dir:(bb.w>=bb.h?'v':'h'),by:['conc','enc','amb','area'].includes(a.by)?a.by:'amb'}}
@@ -111,7 +139,7 @@ async function csaSplit(a,b){const X=csaCtx(),f=X.f,C=X.C;if(!f||!C||!C.pts||!cs
   const d={name:'Frente '+c,code:c,color:CS_FRCOL[all.length%CS_FRCOL.length],from:f.from||'',to:f.to||'',order:all.length,cua:{},vac:f.vac??null,by:me.email,t:NOW(),cE:{ref:C.ref,vista:C.vista,pts:csgFlat(L[1])}};
   try{await fcol('kfr').doc(id).set(d)}catch(e){toast('No se pudo crear: '+(e&&e.code||e));return}KFR.set(id,{...d,id});
   if(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.jun||[]).length){CSZ.sel=null;csSzEdit(x=>{x.jun=[];x.ord=null})}
-  csFrSet({cE:{...C,pts:csgFlat(L[0])}});toast(`${d.name} creado: propón los sectores de cada frente`)}
+  csFrSet(csaCpatch(f,C.ref,C.vista,csgFlat(L[0])));toast(`${d.name} creado: propón los sectores de cada frente`)}
 /** frente nuevo con el rectángulo dibujado sobre la planta (mismos niveles y capacidad que el frente elegido) */
 async function csaNew(pts){const X=csaCtx(),f=X.f;if(!X.lam||!X.ref||!csEd()||!Array.isArray(pts)||pts.length<6){csaDraw();return}
   const all=csFrs(),P=niveles();const used=new Set(all.map(x=>String(x.code||'').toUpperCase()));let c='A';for(const ch of'ABCDEFGHIJ')if(!used.has(ch)){c=ch;break}const id=uid('fr');
@@ -137,16 +165,18 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       empty(`<p><b>${esc(f.name)} tiene su contorno en ${esc(lv?lv.name:'otro nivel')}${p?` (planta ${esc(p.cod)})`:''}, que no está digitalizada.</b></p>${ed&&dl?`<p><button type="button" class="ib pri" data-csa="moveref">Pasar ${esc(f.name)} a ${esc(dl.name)} (planta ${esc(dp?dp.cod:'')}, digitalizada)</button></p><p class="mu">Su contorno actual se quita; lo vuelves a definir sobre la planta digitalizada.</p>`:''}<p>${go} ${old}</p>`);return}
     empty(`<p><b>${why}</b></p>${use}<p>Con la planta digitalizada en Planos (apoyos, vigas y losas) la app propone los sectores y calcula su concreto y encofrado.${go}</p><p>${old}</p>`);return}
   const v=f&&C&&C.pts?csSzCur(f):null;const E=v?csSzEval(v,f):null;const o=csaOpt(v,f,C);const J=v&&v.mode!=='f'?(v.jun||[]):[];const n2=x=>(+x||0).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const selJ=ed&&!CSA.split&&!CSA.neu&&!CSA.adj&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;const adjOn=ed&&!CSA.split&&!CSA.neu&&selJ<0&&f&&C&&C.pts&&C.ref===X.ref&&(CSA.adj||!(E&&E.n));
   /* cabecera */
   csSet('csszh',`<div class="csszr">${csFrs().map(x=>`<button type="button" class="ib${x.id===CSZ.fr?' on':''}" data-cszf="${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('')}
     ${ed?`<button type="button" class="ib${CSA.neu?' on':''}" data-csa="neu" title="Arrastra un rectángulo sobre la planta: es el contorno del frente nuevo; después lo ajustas moviendo sus caras">＋ Frente</button>`:''}${f&&C&&C.pts&&ed&&E&&E.n?`<button type="button" class="ib${CSA.adj?' on':''}" data-csa="adj" title="Mueve las caras del frente para agrandarlo o achicarlo; los sectores se vuelven a proponer">⤢ Ajustar frente</button>`:''}
+    ${f&&ed&&csaSrcs(f,X.ref).length?`<button type="button" class="ib" data-csa="copy" title="Trae a este nivel el contorno y las juntas de otro nivel del frente; después los ajustas">⧉ Copiar de otro nivel…</button>`:''}
     ${f&&C&&C.pts&&ed?`<button type="button" class="ib${CSA.split?' on':''}" data-csa="split" title="Dos toques sobre la planta: la junta parte este frente en dos (torres, bloques separados por junta)">✂ Partir en frentes</button>`:''}
-    ${v&&ed?`<button type="button" class="ib" data-csz="undo"${CSZ.hist.length?'':' disabled'} title="Ctrl+Z">↶ Deshacer</button>`:''}<span class="mu" id="csszsv"></span><span style="flex:1"></span><span class="mu">${esc(p.cod)} rev. ${p.rev||1} · planta digitalizada</span></div>`);
+    ${ed&&f?`<button type="button" class="ib" data-csa="undo"${CSZ.hist.length||CSA.fh.length?'':' disabled'} title="Ctrl+Z">↶ Deshacer</button>`:''}${adjOn?`<label class="cssml" title="Al mover una cara del frente, se pega a las esquinas de columnas, placas y vigas y al contorno de la planta"><input type="checkbox" data-csa="snap"${CSA.snap?' checked':''}> Pegar al plano</label>${D.M.ctn?'<button type="button" class="ib" data-csa="lvctn" title="El frente vuelve a cubrir toda la planta (su contorno verificado en Planos)">↺ Toda la planta</button>':''}`:''}<span class="mu" id="csszsv"></span><span style="flex:1"></span><span class="mu"><b>${esc((S.pis.get(X.ref)||{}).name||'')}</b> · ${esc(p.cod)} rev. ${p.rev||1} · planta digitalizada</span></div>`);
   csSet('csszsc',csScaleBadge(lam));
   /* panel */
   let side='';
   if(!f)side=`<div class="csfsec"><p><b>Primero, el frente de trabajo.</b> Un frente avanza con su propio tren y sus cuadrillas. Se empieza con uno que cubre toda la planta; si la obra tiene torres o bloques separados por junta, después lo partes.</p>${ed?'<button type="button" class="ib pri" data-csa="start">Empezar: un frente con toda la planta</button>':''}</div>`+csDigSec(null,lam,null,X.ref).replace('El frente aún no tiene contorno: esto','Esto');
-  else if(!C||!C.pts)side=`<div class="csfsec"><p><b>${esc(f.name)} no tiene contorno en esta planta.</b></p>${ed&&D.M.ctn?'<button type="button" class="ib pri" data-csz="frctn">Usar el contorno de la planta</button>':''}</div>`;
+  else if(!C||!C.pts)side=`<div class="csfsec"><p><b>${esc(f.name)} todavía no tiene sectores en ${esc((S.pis.get(X.ref)||{}).name||'este nivel')}.</b></p><p class="mu">Cada nivel tiene sus propios sectores. Puedes traerlos de otro nivel y ajustarlos, o empezar con toda la planta.</p><p>${ed&&csaSrcs(f,X.ref).length?'<button type="button" class="ib pri" data-csa="copy">Copiar de otro nivel…</button> ':''}${ed&&D.M.ctn?'<button type="button" class="ib" data-csa="lvctn">Usar el contorno de la planta</button>':''}</p></div>`;
   else{const seg=(k,L)=>`<span class="seg" role="group">${L.map(([val,t,tt])=>`<button type="button" data-csa="${k}:${val}" class="${o[k]===val?'on':''}"${tt?` title="${tt}"`:''}${dis}>${t}</button>`).join('')}</span>`;
     const arS=m=>m.los.a+m.vig.fon;const W=E&&E.dig?E.dig.map(m=>o.by==='conc'?m.hor:o.by==='enc'?m.vig.enc+m.los.enc:o.by==='area'?arS(m):0):[];if(E&&E.dig&&o.by==='amb'){const tc=E.dig.reduce((s,m)=>s+m.hor,0),te=E.dig.reduce((s,m)=>s+m.vig.enc+m.los.enc,0);E.dig.forEach((m,i)=>{W[i]=(tc?m.hor/tc:0)+(te?(m.vig.enc+m.los.enc)/te:0)})}
     const avg=W.length?W.reduce((a,b)=>a+b,0)/W.length:0;const dev=W.map(x=>avg?(x-avg)/avg:0);const pc=x=>(x>=0?'+':'')+Math.round(x*100)+' %';const selS=CSZ.sel&&CSZ.sel.k==='s'?CSZ.sel.i:-1,selJ=CSZ.sel&&CSZ.sel.k==='j'?CSZ.sel.i:-1;
@@ -174,15 +204,15 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       ${cats.length?`<table class="t csfst"><thead><tr><th>Partida</th><th>Rend.</th><th title="Personas que este frente tiene para la partida">Personas</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.name)}</td><td class="mono mu">${c.rend} ${esc(c.und||'')}</td><td><input class="ci csn" type="number" min="0" step="1" data-csfc="${esc(c.id)}" value="${cua[c.id]??''}" aria-label="Personas de ${esc(c.name)}"${dis}></td></tr>`).join('')}</tbody></table>`:''}
       ${ed?'<button type="button" class="ib" data-csz="frdel">Eliminar el frente</button>':''}</details>`}
   csSet('csszside',side);
-  csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente (aplicada a los niveles)</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csz="apply">Aplicar a niveles…</button>':''}`);
+  csSet('csszf',`<span style="flex:1"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
-  const shapes=[];for(const x of csFrs()){const c=csFrC(x,'E');if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
+  const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name,sel:x.id===CSZ.fr})}
   if(E&&!CSA.adj)E.sec.forEach((s,i)=>shapes.push({id:'s'+i,kind:'a',pts:csgFlat(s.P),c:CS_SCOL[i%CS_SCOL.length],label:s.n+(E.dig?` · ${n2(E.dig[i].hor)} m³`:''),sel:CSZ.sel&&CSZ.sel.k==='s'&&CSZ.sel.i===i,op:.26,sop:.45}));
-  const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));const selJ=ed&&!CSA.split&&!CSA.neu&&!CSA.adj&&CSZ.sel&&CSZ.sel.k==='j'&&J[CSZ.sel.i]?CSZ.sel.i:-1;const adjOn=ed&&!CSA.split&&!CSA.neu&&selJ<0&&f&&C&&C.pts&&C.ref===X.ref&&(CSA.adj||!(E&&E.n));
-  const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),draw:CSA.neu&&ed?'rect':CSA.split&&ed?'poly':null,tmp:CSA.split?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:adjOn?{pts:C.pts,faces:true}:null,
+  const lines=J.map((j,i)=>({id:'j'+i,pts:j,c:'#111',sel:CSZ.sel&&CSZ.sel.k==='j'&&CSZ.sel.i===i}));
+  const om={pid:X.ref,vista:lam.id,shapes,lines,canUp:false,paths:csDigPaths(D),snapPts:adjOn&&CSA.snap?csaSnapPts(D):null,draw:CSA.neu&&ed?'rect':CSA.split&&ed?'poly':null,tmp:CSA.split?CSZ.tmp:null,ortho:true,edit:selJ>=0?{pts:J[selJ],noMid:true}:adjOn?{pts:C.pts,faces:true}:null,
     onDrawn:pts=>{CSA.neu=false;csaNew(pts)},
-    onEdit:pts=>{if(selJ<0){/* contorno del frente: se guarda y, si ya tenía sectores, se vuelven a proponer con las mismas opciones */const had=!!(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.jun||[]).length);csFrSet({cE:{...C,pts}});if(had)csaPropose();return}const i=selJ,vt=csaVert(J[i]);const Q=csUnflat(pts);const s0=(vt?(Q[0].x+Q[1].x)/2:(Q[0].y+Q[1].y)/2)/D.f;const P=C.pts.map(x=>x/D.f);const st=.05/D.M.mpp;let best=s0,bs=-1e9;
+    onEdit:pts=>{if(selJ<0){/* contorno del frente: se guarda y, si ya tenía sectores, se vuelven a proponer con las mismas opciones */const had=!!(CSZ.v&&CSZ.v.fr===f.id&&(CSZ.v.jun||[]).length);csaFset(f,csaCpatch(f,X.ref,C.vista||lam.id,pts),had);if(had)csaPropose();return}const i=selJ,vt=csaVert(J[i]);const Q=csUnflat(pts);const s0=(vt?(Q[0].x+Q[1].x)/2:(Q[0].y+Q[1].y)/2)/D.f;const P=C.pts.map(x=>x/D.f);const st=.05/D.M.mpp;let best=s0,bs=-1e9;
       const rg=csaRg(J[i],D.f);for(let k=-12;k<=12;k++){const s=s0+k*st;const sc=csaQ(D.M,P,vt,s,rg).q-.02*Math.abs(k);if(sc>bs){bs=sc;best=s}}csSzEdit(x=>{x.jun=csaMove(x.jun,i,best*D.f)})},
     onPoly:pt=>{CSZ.tmp=[...CSZ.tmp,pt];if(CSA.split&&CSZ.tmp.length===2){const[a,b]=CSZ.tmp;CSZ.tmp=[];CSA.split=false;csaSplit(a,b);return}csaDraw()},onPolyClose:()=>{CSZ.tmp=[];csaDraw()},
     onPick:(hit,w)=>{const z=host._v&&host._v.z||1;let best=-1,bd=14/z;J.forEach((j,i)=>{const d=csgDS(w,{x:j[0],y:j[1]},{x:j[2],y:j[3]});if(d<bd){bd=d;best=i}});
@@ -197,6 +227,8 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
   if(k==='use'){const API=window.__plano;if(!API||!API.lamFromPlb||CSA.busy||!csEd())return true;CSA.busy=true;csaDraw();toast('Vinculando la planta…');
     API.lamFromPlb(c,a,{quiet:true}).then(()=>toast('Planta vinculada al nivel')).catch(err=>toast('No se pudo vincular: '+(err&&err.message||err))).finally(()=>{CSA.busy=false;csSzDraw()});return true}
   if(k==='moveref'){const f=csSzFr();if(!f||!csEd())return true;uiAsk({title:`Pasar ${f.name} a la planta digitalizada`,text:'Se quita el contorno que el frente tiene sobre la otra planta. Los sectores ya aplicados a los niveles no cambian.',ok:'Pasar',cancel:'Volver',tone:'warn'}).then(ok=>{if(!ok)return;CSZ.v=null;CSZ.vid='';csFrSet({cE:null})});return true}
+  if(k==='undo'){csaUndo();return true}if(k==='copy'){csaCopyPop(b);return true}if(k==='apply'){csSzApply(csaCtx().ref);return true}
+  if(k==='lvctn'){const X=csaCtx();const ct=X.D&&X.D.M.ctn;if(X.f&&X.lam&&ct&&Array.isArray(ct.P)&&ct.P.length>=6&&csEd()){const had=!!(X.C&&CSZ.v&&CSZ.v.fr===X.f.id&&(CSZ.v.jun||[]).length);csaFset(X.f,csaCpatch(X.f,X.ref,X.lam.id,ct.P.map(v=>Math.round(v*X.D.f*10)/10)),had);if(had)csaPropose()}return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'||k==='by'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
   else if(k==='neu'){CSA.neu=!CSA.neu;CSA.split=false;CSA.adj=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
   else if(k==='adj'){CSA.adj=!CSA.adj;CSA.split=false;CSA.neu=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()}
@@ -207,6 +239,7 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
     else{const j=v.jun[i],vt=csaVert(j);const s=(vt?j[0]:j[1])/X.D.f+(+c)*.25/X.D.M.mpp;CSZ.sel={k:'j',i};csSzEdit(x=>{x.jun=csaMove(x.jun,i,s*X.D.f)})}}
   return true}
 function csaChange(e){const root=document.getElementById('cssz');if(!root||root.dataset.v!=='pl')return false;const t=e.target;if(t.tagName==='DETAILS')return false;const k=t.dataset&&t.dataset.csa;if(!k)return false;
+  if(k==='snap'){CSA.snap=!!t.checked;csaDraw();return true}
   if(k==='am'){csaPropose({crit:'area',am:Math.max(10,+t.value||200)});return true}
   if(k==='n'){csaPropose({crit:'n',n:Math.max(1,Math.min(40,Math.round(+t.value)||1))});return true}
   if(k==='vac'){const f=csSzFr();if(!f)return true;const val=t.value===''?null:Math.max(0,+t.value);csFrSet({vac:val});if(val>0)csaPropose({crit:'cap'});return true}
