@@ -73,10 +73,10 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
   if(!csHasData()){el.innerHTML=`<div class="empty cstrempty"><b>Casco todavía no tiene niveles.</b><br>${isAdmin?'Créalos en Configuración › Casco o carga la obra de ejemplo.':'El administrador debe crearlos en Configuración › Casco.'}</div>`;el._h='';return}
   const today=todayIso(),vset=new Set(visPisos().map(p=>p.id)),ed=ctEd();CT.days=days.map(x=>x.d);
   const resN={};for(const r of S.res.values())if(r.status!=='lib'&&r.actId)resN[r.actId]=(resN[r.actId]||0)+1;
-  const dc=d=>`d${isWork(d)?'':' nw'}${d===today?' td':''}`;
+  const dc=(d,i)=>`d${isWork(d)?'':' nw'}${d===today?' td':''}${i===0?' w0':''}`;   /* w0: lunes, raya de inicio de semana */
   const head=()=>{let h='<thead><tr><th class="lab" rowspan="2">Partida · ejecutor</th>';const W=[];days.forEach(x=>{const w=W[W.length-1];if(w&&w.w===x.w)w.n++;else W.push({w:x.w,n:1,d:x.d})});
     W.forEach(w=>h+=`<th class="cswk" colspan="${w.n}">Semana ${w.w} · ${fmtD(w.d)}</th>`);h+='</tr><tr>';
-    days.forEach(x=>{h+=`<th class="${dc(x.d)}" title="${isWork(x.d)?'':esc(nwReason(x.d))}"><span>${DL[x.i]}</span><b>${x.d.slice(8)}</b></th>`});return h+'</tr></thead>'};
+    days.forEach(x=>{h+=`<th class="${dc(x.d,x.i)}" title="${isWork(x.d)?'':esc(nwReason(x.d))}"><span>${DL[x.i]}</span><b>${x.d.slice(8)}</b></th>`});return h+'</tr></thead>'};
   const exLab=sc=>{const c=conOf(sc);return sc?`<span class="cstag${c.casa?' casa':''}">${c.casa?'Casa':'SC'}</span>${esc(c.name)}`:'<span class="mu">Sin ejecutor</span>'};
   const chip=(x,d)=>{const a=S.amb.get(x.ambId),c=csCatOf(x);const rc=d<=today?recOf(d,x.id):null;const st=rc?rc.status:'';const lst=c&&c.vac&&typeof libState==='function'?libState(x):'';
     const lm=lst==='lib'||lst==='libm'?'✓':lst==='pro'?'◷':lst==='obs'?'!':'';const cls=c&&c.ent?'ent':'k'+(csAmbIdx(a)%4);
@@ -89,11 +89,11 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     R.forEach((r,ri)=>{const L=byRow.get(r.k)||[];const rs=CT.rows.has(fid+'|'+r.k);
       b+=`<tr class="${rs?'ctrs':''}" data-ctr="${esc(r.k)}" data-ctf="${esc(fid)}" data-ri="${ri}"><td class="lab${ed?' ctlab':''}" data-ctl="${esc(r.k)}" ${ed?'tabindex="0"':''}><span class="pn" title="${esc(r.name)}">${esc(r.name)}</span><span class="ex">${exLab(r.sc)}</span></td>`;
       days.forEach((x,di)=>{const here=L.filter(y=>(y.days||[]).includes(x.d)).sort((p,q)=>{const pa=S.amb.get(p.ambId),qa=S.amb.get(q.ambId);return((S.pis.get((csSecOf(pa)||{}).pisoId)||{}).order||0)-((S.pis.get((csSecOf(qa)||{}).pisoId)||{}).order||0)||csAmbIdx(pa)-csAmbIdx(qa)});
-        b+=`<td class="${dc(x.d)}${ed?' ctc':''}" data-d="${x.d}" data-di="${di}">${here.length?`<div class="csc">${here.map(y=>chip(y,x.d)).join('')}</div>`:''}</td>`});
+        b+=`<td class="${dc(x.d,x.i)}${ed?' ctc':''}" data-d="${x.d}" data-di="${di}">${here.length?`<div class="csc">${here.map(y=>chip(y,x.d)).join('')}</div>`:''}</td>`});
       b+='</tr>'})}
   /* personal necesario por día (metrado ÷ rendimiento), casa y subcontratistas */
   let pc='',ps='';for(const x of days){let a=0,s=0;for(const y of ctLive()){if(!(y.days||[]).includes(x.d)||!scOk(y.sc))continue;const sx=csSecOf(S.amb.get(y.ambId));if(!sx||!vset.has(sx.pisoId))continue;const n=typeof persOf==='function'?persOf(y,x.d,persRend(y)):0;if(conOf(y.sc).casa)a+=n;else s+=n}
-    pc+=`<td class="${dc(x.d)}">${a||''}</td>`;ps+=`<td class="${dc(x.d)}">${s||''}</td>`}
+    pc+=`<td class="${dc(x.d,x.i)}">${a||''}</td>`;ps+=`<td class="${dc(x.d,x.i)}">${s||''}</td>`}
   b+=`<tr class="cssum"><td class="lab">Personal necesario · casa</td>${pc}</tr><tr class="cssum"><td class="lab">Personal necesario · SC</td>${ps}</tr>`;
   const h=`<div class="csbar ctbar" id="ctbar"></div>
     <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed?'Escribe el sector en la celda (S1, T3 S1 o 3S1) y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → mueve un día; arrastra la selección para moverla; la esquina ■ rellena en serie; clic derecho: menú de la celda o de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
