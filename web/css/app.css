@@ -4798,6 +4798,31 @@ html.csfs-on{overflow:hidden}
 .cstr td.d .csk .csr{top:1px;right:1px;width:11px;height:11px;line-height:11px}
 .cstr td.d.nw:empty,.cstr td.d.nw{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 6%,transparent) 5px 7px)}
 @media (max-width:760px){.cstr .lab{width:150px;min-width:150px;max-width:150px}.cstr tbody td.lab .ex{display:none}.cstr tbody td.lab .pn{max-width:100%}}
+/* Tren con el formato de la Grilla (07-12-2026, esbozo 2 aprobado por el dueño): mismas columnas a la izquierda, días angostos,
+   una fila por partida y en cada celda el sector del día (nivel arriba) con el color del ejecutor */
+.cstr th.d,.cstr td.d{width:30px;min-width:30px;max-width:30px}
+.cstr thead th{background:var(--panel);font-size:11.5px;color:var(--muted)}.cstr thead tr:nth-child(2) th{top:28px}
+.cstr th.cswk{height:28px;text-align:left;padding:0 6px;white-space:nowrap;overflow:hidden;border-left:1px solid var(--line)}.cstr th.cswk b{color:var(--ink);font-size:12px}.cstr th.cswk small{font-weight:400}
+.cstr th.d span{display:block;font:600 10px/11px var(--f-mono)}.cstr th.d b{font:600 10px/11px var(--f-mono);color:inherit}
+.cstr th.d.td{background:var(--today);color:#111;box-shadow:none}
+.cstr .lab{width:auto;min-width:0;max-width:none;padding:0 8px 0 10px;border-right:2px solid var(--line)}
+.ctl{display:flex;align-items:center;gap:8px;height:27px;white-space:nowrap}
+.ctl>span{flex:none;overflow:hidden;text-overflow:ellipsis}.ctl .tci{width:32px;font:11px var(--f-mono);color:var(--muted)}
+.cstr .lab .ctl .pn,.cstr tbody td.lab .ctl .pn{display:block;width:210px;max-width:none;line-height:27px}.cstr .lab .ctl .ex,.cstr tbody td.lab .ctl .ex{display:flex;float:none;width:150px;max-width:none;gap:6px;height:27px;line-height:27px;font-size:12px;color:var(--ink2)}
+.ctl .tcu{width:36px;color:var(--muted);font-size:12px}.ctl .tcm,.ctl .tcs{width:58px;text-align:right;font-variant-numeric:tabular-nums}.ctl .tcs{color:var(--muted)}.ctl .tcs.neg{color:var(--bad)}
+.ctl .tcd{width:32px;text-align:right}.ctl .tcf{width:50px;color:var(--muted);font-size:12px}
+.cstr thead .ctl{font-weight:600}.cstr thead .ctl .pn,.cstr thead .ctl .ex,.cstr thead .ctl span{color:var(--muted);font-size:11.5px;font-weight:600}
+.ctsq{flex:none;width:11px;height:11px;border-radius:3px;background:var(--c)}
+tr.csgr.ctfrh td{background:var(--accent-soft);border-bottom:2px solid var(--accent)}tr.ctfrh td.lab{padding:4px 10px}
+.ctfrn{font-size:14px}.ctfri{display:inline!important;margin-left:10px;font-weight:400!important;font-size:12px!important;white-space:nowrap!important}.ctftt{margin-left:10px;height:28px;font-size:12px;font-weight:400}
+.cstr td.d .csk.ktsc{background:var(--c);color:var(--ci)}
+.cstr td.d .csk{flex-direction:column;overflow:hidden;gap:0}
+.cstr td.d .csk small{display:block;font:500 8px/9px var(--f-mono);opacity:.85;letter-spacing:0}.cstr td.d .csk b{display:block;font:700 10.5px/12px var(--f-mono)}
+.cstr td.d .csc{flex-direction:row}.cstr td.d .csc .csk+.csk{border-left:1px solid var(--panel)}.cstr td.d .csc .csk:not(:only-child) small{display:none}
+.cstr td.d .csk.nlv{box-shadow:inset 3px 0 0 var(--ink)}.ctnl{display:inline-block;width:3px;height:13px;background:var(--ink);vertical-align:-2px;margin-right:3px}
+.cstr td.d .csk .csl{position:absolute;right:1px;bottom:0;font:700 8px/9px var(--f-ui);font-style:normal}
+@media (max-width:1200px){.ctl .tcs,.ctl .tcd,.ctl .tcf{display:none}.cstr .ctl .ex{width:120px}}
+@media (max-width:760px){.cstr .lab{width:auto;min-width:0;max-width:none}.ctl .tci,.ctl .tcu,.ctl .tcm,.cstr .ctl .ex,.ctfri{display:none!important}.cstr .ctl .pn{width:130px}}
 .ttw{overflow:auto}.ctmh{color:var(--warn);font-weight:600}.kttg{width:64px}.kttw{display:flex;flex-direction:column;gap:10px;max-width:1280px}.kttcard{padding:0;overflow:hidden}
 .ktth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.kttsp{flex:1}.kttl{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .kttsc{overflow:auto}table.kttt{border-collapse:collapse;font-size:13px;width:100%}.kttt th,.kttt td{border:1px solid var(--line);padding:2px 6px;white-space:nowrap}
