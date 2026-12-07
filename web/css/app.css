@@ -5064,6 +5064,12 @@ body.mod-ava #fpiso,body.mod-ava .wk,body.mod-ava #bundo,body.mod-ava #bredo,bod
 
 /* Restricciones › Reunión (restr-reunion.js): recorrido por subcontratista, tarjetas grandes y acuerdos del día */
 .rru{display:flex;flex-direction:column;gap:12px}
+/* A− / A+ agranda todo menos el plano (el visor mide en píxeles reales) */
+.rru>*:not(.rrug),.rrul,.rruc{zoom:var(--rz,1)}
+.wrap.rru.wpl{max-width:1720px}
+.wpl .rruc{flex:1 1 430px}.wpl .rrk{cursor:pointer}.rrk.foc{outline:2px solid var(--accent);outline-offset:-1px}
+.rrupw{flex:1.25 1 420px;min-width:0;position:sticky;top:0;display:flex;flex-direction:column;gap:6px}
+.rrupw .kplanw{height:min(70vh,720px)}.rruph{display:flex;flex-direction:column}.rruph b{font-size:15.5px}.rruph small,.rrupn{color:var(--ink2);font-size:12.5px}
 .rruh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .rruht{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}.rruht h2{margin:0;font-size:20px}.rruht span{color:var(--muted);font-size:13px}
 .rruh .ib,.rruh .seg button{min-height:40px}.rruz{display:inline-flex;gap:4px}
