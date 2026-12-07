@@ -164,6 +164,17 @@ Reemplaza a «Láminas» en la barra de Casco (Láminas se abre con «Láminas d
 - El metrado lo hace el propio dueño (o el ingeniero), con los planos en PDF y DWG.
 - **Acero de vigas:** pieza máxima de **12 m con acero dimensionado** y **9 m si se habilita en obra** (`lmax`); ganchos, anclajes y estribos adicionales en nudos, siempre los del plano. Meta del metrado nivel C: **±5 % por sector** frente a la lista del proveedor de acero dimensionado. Idea: imitar el método de despiece de ese proveedor para obras que no lo tengan; el despiece constructivo final (para los capataces) queda para después.
 
+## Lookahead de Casco nuevo: tren tipo y «jalar» (decidido con el dueño, 07-12-2026; aún sin código, falta su visto bueno al bosquejo)
+El dueño dio por cerrada la Sectorización y pidió rehacer **de cero** cómo se arma el lookahead de Casco. La vista Tren actual (`casco-tren.js`, chips «T3·A2») no le gusta: «muy restrictivo, no se ve continuo». Quiere lo simple del lookahead de Arquitectura (escribir las actividades y definir el tren con clics) y la libertad de un Excel (insertar, borrar, copiar, pegar, jalar), sin romper la lógica.
+- **Tren tipo por frente** (se puede copiar de otro frente): un sector, días relativos, en formato de lookahead clásico (fila = partida escrita libre, columnas = días, se pinta con clic). Filas libres como en Excel.
+- **Continuar («jalar»):** a los sectores del nivel (ritmo: 1 sector por día o cada 2, en el orden de la Sectorización) y a todos los niveles (cada nivel con sus sectores), con vista previa.
+- **Resultado:** Nivel › Sector › partidas con barras, plegable por nivel y por sector, como Arquitectura. Cada barra sigue siendo una actividad normal del motor (partida × sector × nivel): Campo, Plan diario y PPC no cambian.
+- **Metrados:** cada actividad nace con el metrado del sector medido en la planta digitalizada (`csDigMet`: encofrado y concreto de verticales, encofrado de vigas y de losa, m³ de techo, m² de losa); acero por incidencia hasta que Metrados dé el despiece. Editable a mano; lo tocado a mano queda marcado y no se pisa al regenerar.
+- **Duración:** la pone el usuario en el tren tipo; el sistema solo avisa si el metrado no alcanza con la cuadrilla.
+- **Equilibrio libertad/lógica:** el sistema pone a qué sector y nivel pertenece cada barra, el orden y el metrado inicial; avisa sin bloquear (nivel de arriba antes de vaciar abajo, cuadrilla, capacidad de vaciado). Único candado: hoy y lo pasado. Nada se borra (se archiva).
+- **Alcance inicial:** solo Estructura; albañilería y tarrajeo después con el mismo mecanismo.
+- La vista Tren actual no se toca hasta que el dueño apruebe la nueva; luego sale de la navegación (como las pantallas antiguas de Sectorización).
+
 ## Pendiente / ideas
 - Varios ejecutores por partida (hoy cada fila del tren tiene uno).
 - Textos de la interfaz que aún dicen «piso» o «ambiente» en Casco (solo el selector principal dice «niveles»).
