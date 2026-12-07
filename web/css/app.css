@@ -4784,7 +4784,15 @@ html.csfs-on{overflow:hidden}
 .csgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;font-size:12.5px}
 .csgs ol{margin:4px 0 0;padding-left:18px}
 .csbal{display:inline-block;border-radius:5px;padding:0 5px;font:600 11px/17px var(--f-mono)}
-.csfra{font-weight:400;opacity:.75;margin-left:2px}.csdigq{margin:-2px 0 8px;font-size:12px}.csatip{flex:1;min-width:0;font-size:12px;line-height:1.35}.csaver.si{color:var(--ok)}.csaver.no{color:var(--bad)}.csbal.ok{background:var(--ok-soft);color:var(--ok)}.csbal.warn{background:var(--warn-soft);color:var(--warn)}.csbal.bad{background:var(--bad-soft);color:var(--bad)}
+.csfra{font-weight:400;opacity:.75;margin-left:2px}.csdigq{margin:-2px 0 8px;font-size:12px}.ttw{overflow:auto}.kttw{display:flex;flex-direction:column;gap:10px;max-width:1280px}.kttcard{padding:0;overflow:hidden}
+.ktth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.kttsp{flex:1}.kttl{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.kttsc{overflow:auto}table.kttt{border-collapse:collapse;font-size:13px;width:100%}.kttt th,.kttt td{border:1px solid var(--line);padding:2px 6px;white-space:nowrap}
+.kttt th{background:var(--panel);font:600 11px var(--f-mono,monospace);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:left}
+.kttt .kttm{width:40px;padding:0;text-align:center;border-right:0}.kttt .kttb{min-width:40px;min-height:36px;border:0;background:none;justify-content:center}.kttt .kttn{min-width:240px}.kttt .kttn .ci{width:100%}
+.kttt th.kttd{text-align:center;min-width:38px}.kttt td.kttc{min-width:38px;height:36px;padding:0;touch-action:none}.kttt.ed td.kttc{cursor:pointer}.kttt.ed td.kttc:hover{background:var(--panel)}
+.kttt td.kttc.on,.kttt.ed td.kttc.on:hover{background:var(--accent)}.kttt .kttadd td{border-style:dashed}.kttp{margin:0;padding:8px 12px;font-size:12.5px}.ktts{font-size:12px}
+table.ktts2{margin:8px 12px 0;width:auto;min-width:420px}.kttfr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.csatip{flex:1;min-width:0;font-size:12px;line-height:1.35}.csaver.si{color:var(--ok)}.csaver.no{color:var(--bad)}.csbal.ok{background:var(--ok-soft);color:var(--ok)}.csbal.warn{background:var(--warn-soft);color:var(--warn)}.csbal.bad{background:var(--bad-soft);color:var(--bad)}
 .csmet .csn{width:84px}
 @media (max-width:760px){.cstr .lab{width:150px;min-width:150px;max-width:150px}.trw{padding:6px}}
 /* Marcar sobre los planos (planos-marcar.js): marcas temporales para mandar una imagen */
