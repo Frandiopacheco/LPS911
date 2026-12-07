@@ -121,7 +121,7 @@ function frevRestr(e,f){const x=e.acts.slice().sort((a,b)=>String((a.days||[])[0
   if(!e.doc)doc.parcial=true;fcol('frev').doc(frevKey(e)).set(doc,{merge:true}).catch(()=>{});
   frevClose();const id=uid('res');rOpen.add(id);const typ=typeOfFlujo(f);
   apply([op('restr',id,{id,actId:x.id,pisoId:pisoOfAct(x.id),type:typ,desc:'',resp:conOf(x.sc).name,respSc:x.sc,need:actStats(x).ini,freed:'',status:'pend',created:todayIso(),sc:x.sc,flujo:f,via:'flujos',by:me.email,byName:me.name||''})],`Restricción de ${FLUJN[f]} creada`);
-  U.tab='restr';U.rfilter='pend';U.rAct=null;render();focusLater(`.ci[data-r="${id}"][data-f="desc"]`);toast(`${FLUJN[f]}: escribe qué falta. Luego vuelve a la revisión para terminar el ambiente.`)}
+  RRU=null;U.tab='restr';U.rfilter='pend';U.rAct=null;render();focusLater(`.ci[data-r="${id}"][data-f="desc"]`);toast(`${FLUJN[f]}: escribe qué falta. Luego vuelve a la revisión para terminar el ambiente.`)}
 /* ---------- Hoy ---------- */
 function frevHoyCard(){if(!(typeof SCK==='function'&&SCK())&&!canDaily)return null;ensureFrev();const P_=frevPend();const W=frevWeeks();
   return{k:'frev',title:'Revisión de flujos',n:P_.length,tone:'warn',sub:`Ambientes con trabajo en la semana ${W.join(' y ')}: revisa que no falte información, material, personal, equipos, frente, calidad, seguridad ni nada externo.`,
