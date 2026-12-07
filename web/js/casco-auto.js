@@ -122,14 +122,30 @@ function csaSnapPts(D){let c=CSASN.get(D.M);if(c&&c.f===D.f)return c.P;const P=[
 /** niveles del frente que ya tienen su contorno (para copiar) */
 const csaSrcs=(f,pid)=>csFrLv(f).filter(p=>p.id!==pid&&csFrCL(f,p.id)&&csFrCL(f,p.id).pts);
 /** copia al nivel que se ve el contorno y las juntas de otro nivel, llevados de una lámina a la otra por los ejes del mismo nombre */
-async function csaCopy(src){const X=csaCtx(),f=X.f;if(!f||!X.lam||!csEd()||src===X.ref)return;const API=window.__plano;const Cs=csFrCL(f,src);if(!Cs||!Cs.pts)return;const Ls=(Cs.vista&&API.LAM.get(Cs.vista))||csLamOf(src,'E');const sp=S.pis.get(src),dp=S.pis.get(X.ref);
-  let T=null,how='';if(Ls&&Ls.id===X.lam.id)T={a:1,b:0,e:0,f:0};else{T=Ls&&typeof csDxfAl==='function'?csDxfAl(Ls,X.lam):null;if(!T){const a=csScale(Ls).mpp,b=csScale(X.lam).mpp;T={a:a>0&&b>0?a/b:1,b:0,e:0,f:0};how=' No se pudieron alinear las dos plantas por sus ejes: quedó en la misma posición de la hoja; ajusta las caras del frente.'}}
-  if(X.C&&X.C.pts){const ok=await uiAsk({title:`Copiar de ${sp?sp.name:'otro nivel'}`,text:`${f.name} ya tiene contorno${CSZ.v&&(CSZ.v.jun||[]).length?' y sectores':''} en ${dp?dp.name:'este nivel'}. Se reemplazan por los de ${sp?sp.name:'el otro nivel'}.`,note:'Lo ya aplicado al Tren no cambia hasta que pulses «Aplicar a este nivel».',ok:'Reemplazar',cancel:'Volver',tone:'warn'});if(!ok)return}
+async function csaCopy(src,q){const X=csaCtx(),f=X.f;if(!f||!csEd()||src===X.ref)return false;const API=window.__plano;const Cs=csFrCL(f,src);if(!Cs||!Cs.pts)return false;const Ls=(Cs.vista&&API.LAM.get(Cs.vista))||csLamOf(src,'E');const sp=S.pis.get(src),dp=S.pis.get(X.ref);
+  /* q: copia a varios niveles, sin preguntar; un nivel sin plano propio usa el del nivel de origen (planta típica) */
+  const lamT=X.lam||(q?Ls:null);if(!lamT)return false;
+  let T=null,how='';if(Ls&&Ls.id===lamT.id)T={a:1,b:0,e:0,f:0};else{T=Ls&&typeof csDxfAl==='function'?csDxfAl(Ls,lamT):null;if(!T){const a=csScale(Ls).mpp,b=csScale(lamT).mpp;T={a:a>0&&b>0?a/b:1,b:0,e:0,f:0};how=' No se pudieron alinear las dos plantas por sus ejes: quedó en la misma posición de la hoja; ajusta las caras del frente.'}}
+  if(!q&&X.C&&X.C.pts){const ok=await uiAsk({title:`Copiar de ${sp?sp.name:'otro nivel'}`,text:`${f.name} ya tiene contorno${CSZ.v&&(CSZ.v.jun||[]).length?' y sectores':''} en ${dp?dp.name:'este nivel'}. Se reemplazan por los de ${sp?sp.name:'el otro nivel'}.`,note:'Lo ya aplicado al Tren no cambia hasta que pulses «Aplicar a este nivel».',ok:'Reemplazar',cancel:'Volver',tone:'warn'});if(!ok)return}
   const mv=A=>{const o=[];for(let i=0;i+1<A.length;i+=2){const q=csAp(T,{x:A[i],y:A[i+1]});o.push(Math.round(q.x*10)/10,Math.round(q.y*10)/10)}return o};
   const k=f.cE&&f.cE.ref&&f.cE.ref!==src?src:'';const L=[...KSEC.values()].filter(v=>v.fr===f.id&&(v.grp||'E')==='E'&&(v.lv||'')===k).sort((a,b)=>(a.t0||a.t||0)-(b.t0||b.t||0));const sv=csSzNorm(L.find(x=>x.ap)||L[L.length-1]||null);
-  if(CSZ.dirty)csSzSave(true);csaFset(f,csaCpatch(f,X.ref,X.lam.id,mv(Cs.pts)));CSZ.lv=X.ref;const f2=csSzFr();CSZ.v=null;CSZ.vid='';
+  if(CSZ.dirty)csSzSave(true);csaFset(f,csaCpatch(f,X.ref,lamT.id,mv(Cs.pts)));CSZ.lv=X.ref;const f2=csSzFr();CSZ.v=null;CSZ.vid='';
   if(sv&&sv.mode!=='f'&&(sv.jun||[]).length){if(!csSzCur(f2)){csSzNew(f2);CSZ.v.n='Copia de '+(sp?sp.name:'otro nivel')}csSzEdit(x=>{x.mode='j';x.shp=[];x.jun=sv.jun.map(mv);x.ord=sv.ord||null;x.rev=!!sv.rev;if(sv.auto)x.auto={...sv.auto};if(sv.met)x.met=clone(sv.met);if(sv.ritmo)x.ritmo=sv.ritmo})}
-  csSzDraw();toast(`Copiado de ${sp?sp.name:'otro nivel'}: revísalo y pulsa «Aplicar a este nivel».`+how)}
+  csSzDraw();if(!q)toast(`Copiado de ${sp?sp.name:'otro nivel'}: revísalo y pulsa «Aplicar a este nivel».`+how);return{how}}
+/** Copiar a varios niveles (07-12-2026, pedido del dueño): los sectores ya aplicados del nivel que se ve pasan, de una vez, a los niveles del frente
+    que todavía no tienen contorno ni sectores (los que ya tienen no se tocan). Por cada nivel: lo mismo que «Copiar de otro nivel…» + «Aplicar a este nivel». */
+function csaEmptyLv(f,src){return csFrLv(f).filter(p=>p.id!==src&&!isZG(p)&&!(csFrCL(f,p.id)&&csFrCL(f,p.id).pts)&&!ctSecs(p.id,'E',f.id).length)}
+async function csaCopyMany(){const X=csaCtx(),f=X.f;if(!f||!csEd()||!X.C||!X.C.pts)return;const src=X.ref,sp=S.pis.get(src);
+  if(!ctSecs(src,'E',f.id).length){toast('Primero pulsa «Aplicar a este nivel»: se copian los sectores ya aplicados.');return}
+  const T=csaEmptyLv(f,src);if(!T.length){toast('Todos los demás niveles de este frente ya tienen sectores. Para cambiar uno, ábrelo y usa «Copiar de otro nivel…».');return}
+  const has=csFrLv(f).filter(p=>p.id!==src&&!isZG(p)&&!T.includes(p)),noLam=T.filter(p=>!csLamOf(p.id,'E'));
+  const ok=await uiAsk({title:`Copiar los sectores de ${sp?sp.name:'este nivel'} a ${T.length} nivel${T.length>1?'es':''}`,text:`${f.name}: ${T.map(p=>p.name).join(', ')}.`,
+    list:['Cada nivel recibe el mismo contorno, las mismas juntas y los mismos nombres de sector; después puedes ajustar cualquiera.',has.length?`No se tocan los que ya tienen sectores: ${has.map(p=>p.name).join(', ')}.`:'',noLam.length?`Sin plano de estructura propio (usan el de ${sp?sp.name:'este nivel'}): ${noLam.map(p=>p.name).join(', ')}.`:''],
+    note:'Lo ya programado no cambia.',ok:'Copiar',cancel:'Volver'});if(!ok)return;
+  if(CSZ.dirty)csSzSave(true);const piso0=U.piso;let n=0;const fail=[];
+  for(const p of T){U.piso=p.id;csaCtx();const r=await csaCopy(src,true);if(!r){fail.push(p.name);continue}const f2=csSzFr();if(!CSZ.v&&!csSzCur(f2))csSzNew(f2);await csSzApply(p.id,true);if(ctSecs(p.id,'E',f.id).length)n++;else fail.push(p.name)}
+  U.piso=piso0;CSZ.v=null;CSZ.vid='';csaCtx();csSzDraw();
+  toast(`Sectores copiados a ${n} nivel${n===1?'':'es'}.`+(fail.length?` No se pudo en: ${fail.join(', ')}.`:'')+' Ya puedes continuar el tren tipo a esos niveles.')}
 function csaCopyPop(btn){const X=csaCtx();if(!X.f)return;const L=csaSrcs(X.f,X.ref);if(!L.length){toast('Ningún otro nivel de este frente tiene sectores todavía.');return}const H={};L.forEach((p,i)=>{H['c'+i]=()=>csaCopy(p.id)});
   openPop(btn,L.map((p,i)=>`<button data-do="c${i}">${esc(p.name)}</button>`).join(''),H)}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);
@@ -261,7 +277,7 @@ function csaDraw(){CSZ.fg='E';const ed=csEd(),dis=ed?'':' disabled';const X=csaC
       ${cats.length?`<table class="t csfst"><thead><tr><th>Partida</th><th>Rend.</th><th title="Personas que este frente tiene para la partida">Personas</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.name)}</td><td class="mono mu">${c.rend} ${esc(c.und||'')}</td><td><input class="ci csn" type="number" min="0" step="1" data-csfc="${esc(c.id)}" value="${cua[c.id]??''}" aria-label="Personas de ${esc(c.name)}"${dis}></td></tr>`).join('')}</tbody></table>`:''}
       ${ed?'<button type="button" class="ib" data-csz="frdel">Eliminar el frente</button>':''}</details>`}
   csSet('csszside',side);
-  csSet('csszf',`<span id="csatip" class="mu csatip"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${f&&C&&C.pts?'<button type="button" class="ib" data-csa="exp" title="Descarga la sectorización de este nivel en PDF o DXF">⬇ Exportar…</button>':''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
+  csSet('csszf',`<span id="csatip" class="mu csatip"></span>${v&&v.ap?'<span class="mu">Sectorización vigente de este nivel</span>':''}${f&&C&&C.pts?'<button type="button" class="ib" data-csa="exp" title="Descarga la sectorización de este nivel en PDF o DXF">⬇ Exportar…</button>':''}${ed&&f&&v&&v.ap&&csaEmptyLv(f,X.ref).length?`<button type="button" class="ib" data-csa="many" title="Lleva estos sectores a los niveles del frente que todavía no tienen (planta típica)">⧉ Copiar a los demás niveles…</button>`:''}${ed&&E&&E.n?'<button type="button" class="ib pri" data-csa="apply">Aplicar a este nivel…</button>':''}`);
   document.getElementById('csszb').classList.remove('noside');
   /* plano */
   const shapes=[];for(const x of csFrs()){const c=csFrCL(x,X.ref);if(c&&c.pts&&c.ref===X.ref&&(x.id!==CSZ.fr||!E||!E.n||CSA.adj))shapes.push({id:'f:'+x.id,kind:'s',pts:c.pts,c:x.color||'#888',label:x.name+(frA(x)!=null?` · ${n0(frA(x))} m²`:''),sel:x.id===CSZ.fr})}
@@ -294,7 +310,7 @@ function csaClick(e){const root=document.getElementById('cssz');if(!root||root.d
       const o=t?L.findIndex((s,j)=>j!==i&&s.n.toLowerCase()===t.toLowerCase()):-1;   /* el nombre ya es de otro sector: intercambian nombre (antes había que pasar por un nombre temporal) */
       csSzEdit(x=>{const nm={...(x.nm||{})};if(t)nm[i]=t;else delete nm[i];if(o>=0)nm[o]=L[i].n;x.nm=Object.keys(nm).length?nm:null});if(o>=0)toast(`${L[i].n} y ${L[o].n} intercambiaron nombre.`)});return true}
   if(k==='exp'){if(typeof csxPop==='function')csxPop(b);return true}
-  if(k==='lbl'){CSA.lbl=a;csaDraw();return true}if(k==='cut'){csaCut(+a);return true}if(k==='join'){if(CSZ.sel&&CSZ.sel.k==='s'&&CSA.s2>=0)csaJoin(CSZ.sel.i,CSA.s2);return true}if(k==='undo'){csaUndo();return true}if(k==='copy'){csaCopyPop(b);return true}if(k==='apply'){csSzApply(csaCtx().ref);return true}
+  if(k==='lbl'){CSA.lbl=a;csaDraw();return true}if(k==='cut'){csaCut(+a);return true}if(k==='join'){if(CSZ.sel&&CSZ.sel.k==='s'&&CSA.s2>=0)csaJoin(CSZ.sel.i,CSA.s2);return true}if(k==='undo'){csaUndo();return true}if(k==='copy'){csaCopyPop(b);return true}if(k==='many'){csaCopyMany();return true}if(k==='apply'){csSzApply(csaCtx().ref).then(()=>csSzDraw());return true}
   if(k==='lvctn'){const X=csaCtx();const ct=X.D&&X.D.M.ctn;if(X.f&&X.lam&&ct&&Array.isArray(ct.P)&&ct.P.length>=6&&csEd()){const had=!!(X.C&&CSZ.v&&CSZ.v.fr===X.f.id&&(CSZ.v.jun||[]).length);csaFset(X.f,csaCpatch(X.f,X.ref,X.lam.id,ct.P.map(v=>Math.round(v*X.D.f*10)/10)),had);if(had)csaPropose()}return true}
   if(k==='start')csaStart();else if(k==='prop')csaPropose();else if(k==='crit'||k==='dir'){const X=csaCtx();if(X.f&&X.C&&X.C.pts)csaPropose({[k]:a})}
   else if(k==='neu'||k==='redo'){const go=(m,r)=>{CSA.neu=m;CSA.redo=!!r;CSA.split=false;CSA.adj=false;CSZ.tmp=[];CSZ.sel=null;csaDraw()};if(CSA.neu){go(false);return true}

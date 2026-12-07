@@ -296,3 +296,35 @@ test('casco › sectorizar: sobre la planta digitalizada la app crea el frente, 
   expect(await page.evaluate(() => csFrC(csSzFr(), 'E').pts.length)).toBe(8);
   expect(errors).toEqual([]);
 });
+
+test('casco › sectorizar: «Copiar a los demás niveles» lleva los sectores aplicados a los niveles vacíos del frente, sin tocar los que ya tienen', async ({ page }) => {
+  const errors = await preparar(page);
+  await page.evaluate(() => { const p = PLB.get('EST_E03'); return fcol('plb').doc('EST_E03').update({ dg: { rev: 1, t: 1, hp: 3, losa: [{ h: 0.2 }] }, ctn: { rev: 1, P: [0, 0, p.W, 0, p.W, p.H, 0, p.H], H: [], a: 1 } }); });
+  /* la obra de ejemplo trae sectores en todos los niveles: se dejan solo los del nivel 3 para tener niveles vacíos */
+  await page.evaluate(async () => { for (const a of [...S.amb.values()]) { const s = csSecOf(a); if (s && s.pisoId !== 'n3') await fcol('ambientes').doc(a.id).delete(); } });
+  await expect.poll(() => page.evaluate(() => [...S.amb.values()].every(a => (csSecOf(a) || {}).pisoId === 'n3'))).toBe(true);
+  await page.evaluate(() => { U.csSzV = ''; U.piso = 'n3'; render(); });
+  await page.locator('[data-csa="start"]').click({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => csFrs().length)).toBe(1);
+  await page.locator('[data-csa="n"]').fill('3'); await page.locator('[data-csa="n"]').blur();
+  await expect.poll(() => page.evaluate(() => CSZ.v && (CSZ.v.jun || []).length)).toBe(2);
+  page.on('dialog', d => d.accept());
+  await expect(page.locator('[data-csa="many"]')).toHaveCount(0);   /* antes de aplicar no se ofrece */
+  await page.locator('[data-csa="apply"]').click();
+  const fid = await page.evaluate(() => csSzFr().id);
+  await expect(page.locator('[data-csa="many"]')).toBeVisible();
+  const antes = await page.evaluate(f => ({ lv: csFrLv(KFR.get(f)).filter(p => !isZG(p)).map(p => p.id), src: ctSecs('n3', 'E', f).map(a => [a.code, JSON.stringify(a.met || {})]), acts: S.act.size }), fid);
+  expect(antes.lv.length).toBeGreaterThan(2);
+  await page.locator('[data-csa="many"]').click();
+  await expect.poll(() => page.evaluate(f => csFrLv(KFR.get(f)).filter(p => !isZG(p)).every(p => ctSecs(p.id, 'E', f).length >= 3), fid), { timeout: 20000 }).toBe(true);
+  const r = await page.evaluate(f => { const F = KFR.get(f); const o = csFrLv(F).filter(p => !isZG(p) && p.id !== 'n3')[0]; const A = ctSecs(o.id, 'E', f);
+    return { codes: A.map(a => a.code).join(), met: A.some(a => Object.values(a.met || {}).some(v => v > 0)), cl: !!(csFrCL(F, o.id) && csFrCL(F, o.id).pts), src: ctSecs('n3', 'E', f).map(a => [a.code, JSON.stringify(a.met || {})]), acts: S.act.size, piso: U.piso }; }, fid);
+  expect(r.codes).toBe(antes.src.slice(0, 3).map(x => x[0]).join());   /* mismos nombres de sector */
+  expect(r.met).toBe(true);                                /* con metrado */
+  expect(r.cl).toBe(true);                                 /* el nivel tiene su contorno */
+  expect(r.src).toEqual(antes.src);                        /* el nivel de origen no cambió */
+  expect(r.acts).toBe(antes.acts);                         /* lo programado no cambia */
+  expect(r.piso).toBe('n3');                               /* vuelve al nivel donde estabas */
+  await expect(page.locator('[data-csa="many"]')).toHaveCount(0);   /* ya no quedan niveles vacíos */
+  expect(errors).toEqual([]);
+});

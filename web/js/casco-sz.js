@@ -160,8 +160,8 @@ function csSzCur(f){const L=csSzAlts(f,CSZ.fg);
 function csSzNew(f,from){const v=from?csSzNorm(from):{mode:'j',jun:[],shp:[],met:{},ritmo:1};delete v.id;delete v.ap;
   const n=csSzAlts(f,CSZ.fg).length+1;Object.assign(v,{n:'Alternativa '+n,fr:f.id,grp:CSZ.fg,t0:NOW(),by:me.email});const lk=CSZ.fg==='A'?'':csSzLvK(f);if(lk)v.lv=lk;else delete v.lv;CSZ.vid=uid('ks');CSZ.v=v;CSZ.dirty=true;CSZ.hist=[];CSZ.sel=null;csSzSave(true);return v}
 /** guarda la alternativa (sola, 600 ms después del último cambio) */
-function csSzSave(now){clearTimeout(CSZ.svT);const go=()=>{if(!CSZ.v||!CSZ.vid||!csEd())return;const d={...CSZ.v,t:NOW(),by:me.email,jun:(CSZ.v.jun||[]).map(p=>({p})),shp:(CSZ.v.shp||[]).map(p=>({p}))};delete d.id;
-    const gen=CSZ.gen=(CSZ.gen||0)+1;KSEC.set(CSZ.vid,{...d,id:CSZ.vid});   /* también en memoria: al cambiar de nivel o de frente se lee de aquí sin esperar a la base */fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen)CSZ.dirty=false;const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
+function csSzSave(now){clearTimeout(CSZ.svT);CSZ.svT=null;const go=()=>{CSZ.svT=null;if(!CSZ.v||!CSZ.vid||!csEd())return;const d={...CSZ.v,t:NOW(),by:me.email,jun:(CSZ.v.jun||[]).map(p=>({p})),shp:(CSZ.v.shp||[]).map(p=>({p}))};delete d.id;
+    const gen=CSZ.gen=(CSZ.gen||0)+1;KSEC.set(CSZ.vid,{...d,id:CSZ.vid});   /* también en memoria: al cambiar de nivel o de frente se lee de aquí sin esperar a la base */fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen&&!CSZ.svT)CSZ.dirty=false;   /* con otro guardado en espera (se editó mientras este viajaba) sigue pendiente: si no, al redibujar se releía la versión vieja y se perdían las juntas */const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
   const el=document.getElementById('csszsv');if(el)el.textContent='Guardando…';if(now)go();else CSZ.svT=setTimeout(go,600)}
 function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev,nm:CSZ.v.nm||null}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
 function csSzUndo(){const h=CSZ.hist.pop();if(!h||!CSZ.v)return false;Object.assign(CSZ.v,JSON.parse(h));CSZ.sel=null;CSZ.dirty=true;csSzSave();csSzDraw();return true}
@@ -302,15 +302,16 @@ async function csSzCompare(){const f=csSzFr();const L=csSzAlts(f,CSZ.fg);if(L.le
     ${R[0].E.I.map((x,k)=>`<tr><td>${x.id} ${esc(x.t)}</td>${R.map(r=>`<td>${dot(r.E.I[k].s)} ${esc(r.E.I[k].v)}</td>`).join('')}</tr>`).join('')}
     <tr><td>Recomendación</td>${R.map(r=>`<td>${r.E.nmin?r.E.nmin+' sectores':'—'}</td>`).join('')}</tr></tbody></table></div>`;
   await uiAsk({title:`Alternativas de ${f.name}`,html,ok:'Cerrar',cancel:false})}
-async function csSzApply(only){const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;const E=csSzEval(v,f);if(!E.n)return;const LV=only?csFrLv(f).filter(p=>p.id===only):csFrLv(f);   /* only: Sectorizar aplica solo al nivel que se está viendo */if(!LV.length){toast('El frente no tiene niveles: revísalo en Frentes.');return}
+async function csSzApply(only,quiet){   /* quiet: «Copiar a los demás niveles» ya preguntó; nunca pisa un nivel ajustado a mano */
+  const f=csSzFr(),v=CSZ.v;if(!f||!v||!csEd())return;const E=csSzEval(v,f);if(!E.n)return;const LV=only?csFrLv(f).filter(p=>p.id===only):csFrLv(f);   /* only: Sectorizar aplica solo al nivel que se está viendo */if(!LV.length){toast('El frente no tiene niveles: revísalo en Frentes.');return}
   const bad=E.I.filter(x=>x.s==='bad');
-  const ok=await uiAsk({title:`Aplicar «${v.n}» a ${LV.length} nivel(es) de ${f.name}`,tone:bad.length?'warn':'info',
+  const ok=quiet||await uiAsk({title:`Aplicar «${v.n}» a ${LV.length} nivel(es) de ${f.name}`,tone:bad.length?'warn':'info',
     text:`De ${LV[0].name} a ${LV[LV.length-1].name}: ${E.n} sector(es) de ${CSG[v.grp].toLowerCase()} (${E.sec.map(s=>s.n).join(', ')}).${bad.length?`\nOjo: en rojo ${bad.map(x=>x.t.toLowerCase()).join(', ')}.`:''}`,
     list:['Juntas en el tercio central de la luz, lejos de columnas y placas','Coordinadas con el proyectista estructural','Acceso para la bomba y la descarga de material en cada sector'],
     note:'Lo ya programado y lo congelado no cambian. Con Deshacer.',ok:'Aplicar',cancel:'Volver'});if(!ok)return;
   /* niveles ajustados a mano en Niveles (casco-niv.js): reemplazarlos o saltarlos */
   const hand=LV.filter(p=>{const s=[...S.sec.values()].find(x=>x.pisoId===p.id&&x.grp===v.grp&&ctFrOfSec(x)===f.id);return s&&s.hand});
-  let skip=[];if(hand.length){const rep=await uiAsk({title:`${hand.length} nivel(es) ajustados a mano`,text:`${hand.map(p=>p.name).join(', ')} tiene${hand.length>1?'n':''} sectores ajustados a mano en Niveles.`,list:['Reemplazarlos: quedan como la alternativa (se pierden los ajustes de esos niveles).','Saltarlos: se aplica a los demás niveles y esos quedan como están.'],ok:'Reemplazarlos',cancel:'Saltarlos',tone:'warn'});if(!rep)skip=hand.map(p=>p.id)}
+  let skip=[];if(hand.length&&quiet)skip=hand.map(p=>p.id);else if(hand.length){const rep=await uiAsk({title:`${hand.length} nivel(es) ajustados a mano`,text:`${hand.map(p=>p.name).join(', ')} tiene${hand.length>1?'n':''} sectores ajustados a mano en Niveles.`,list:['Reemplazarlos: quedan como la alternativa (se pierden los ajustes de esos niveles).','Saltarlos: se aplica a los demás niveles y esos quedan como están.'],ok:'Reemplazarlos',cancel:'Saltarlos',tone:'warn'});if(!rep)skip=hand.map(p=>p.id)}
   const C=csSzC(v,f);const met={};for(const c of E.cats)met[c.id]=E.met[c.id];const geo={};E.sec.forEach((s,i)=>{geo[i]=csgFlat(s.P)});
   if(CSZ.dirty)csSzSave(true);
   await csSecApply({id:CSZ.vid,n:v.n,grp:v.grp,from:LV[0].id,to:LV[LV.length-1].id,k:E.n,names:E.sec.map(s=>s.n),met,geo,vista:C.vista,fr:f.id,frc:f.code||'',frn:f.name,skip});
