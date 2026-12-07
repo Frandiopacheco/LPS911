@@ -118,3 +118,5 @@ Frenaban la publicación de la copia de prueba fallando al azar:
 ## Retirar Alistar como pantalla aparte (06-12-2026)
 
 El dueño pidió que Alistar deje de existir y todo se haga en «Digitalizar la planta». Hecho para las plantas de estructuras en PC (`planos.md` «Todo se corrige en Digitalizar»), incluido que corregir un plano listo no lo desalista. Decidido con el dueño (06-12-2026): (1) arquitectura y celular siguen con el botón «⚠ Alistar» del visor **hasta que se vea arquitectura**; ahí Digitalizar la cubre y se quitan el botón y los textos que mandan a Alistar; (2) **calce manual por dos puntos: aprobado**, se hace si «Recalcular el calce» no corrige el desfase de la E-19 (falta que el dueño lo pruebe en la copia de prueba).
+
+- **Restricciones: aviso al responsable** (idea aprobada en la conversación del 07-12-2026, sin hacer): push al delegarle una restricción y el día antes de su fecha de compromiso, con el mecanismo de `avisos.md`. La reunión (`restricciones.md` «Reunión de restricciones») ya guarda el responsable y el historial.
