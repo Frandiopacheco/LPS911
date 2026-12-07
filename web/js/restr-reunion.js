@@ -50,13 +50,16 @@ function rruMark(id,k,o){const r=S.res.get(id);if(!r||!RRU)return;o=o||{};const 
     if(k==='del'){if(!o.to||fold(o.to)===fold(rRespN(r))){toast('Elige a otra persona, empresa o área para delegar.');return}
       if(!respOk(o.to)){toast('Elige al responsable de la lista del equipo.');return}
       n.resp=o.to;const rs=respScOf(o.to);if(rs)n.respSc=rs;else delete n.respSc}
-    if(o.comp)n.comp=o.comp}
+    if(o.comp)n.comp=o.comp;else if(k==='del')n.comp=''} /* delegada «sin fecha aún»: no hereda el compromiso del responsable anterior */
   n=rLogged(r,n,t);n.rev={d:todayIso(),k,t,by:me.email,n:me.name||me.email,prev};
   RRU.ask=null;apply([op('restr',id,n)],k==='lib'?'Restricción liberada':k==='del'?'Restricción delegada':'Compromiso registrado')}
 /* «Cambiar»: deja la restricción como estaba antes de evaluarla hoy (y quita del historial lo que anotó esa evaluación) */
 function rruUndo(id){const r=S.res.get(id);const e=rruEv(r);if(!e)return;if(e.k==='lib'?!rCanLib(r):!rCanEd(r))return;const p=e.prev||{};const n={...r};
   if(e.k==='lib'){n.status='pend';n.freed='';n.libBy='';n.libN=''}
-  else{n.comp=p.comp||'';n.resp=p.resp||'';if(p.respSc)n.respSc=p.respSc;else delete n.respSc}
+  else{/* solo repone lo que cambió esa evaluación y nadie tocó después (p. ej. desde la lista) */
+    const lc=(r.clog||[]).find(x=>x.t===e.t&&x.k==='comp'),lr=(r.clog||[]).find(x=>x.t===e.t&&x.k==='resp');
+    if(lc&&(r.comp||'')===(lc.a||''))n.comp=p.comp||'';
+    if(lr&&fold(rRespN(r))===fold(lr.a)){n.resp=p.resp||'';if(p.respSc)n.respSc=p.respSc;else delete n.respSc}}
   const L=(r.clog||[]).filter(x=>x.t!==e.t);if(L.length)n.clog=L;else delete n.clog;delete n.rev;
   apply([op('restr',id,n)],'Evaluación quitada')}
 
