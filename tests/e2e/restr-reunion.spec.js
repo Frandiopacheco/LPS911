@@ -43,6 +43,7 @@ test('Reunión de restricciones: evaluar por SC guarda compromiso, delegación, 
   expect(r.resp).toBe(to); expect(r.rev.k).toBe('del'); expect(r.rev.prev.resp).toBe('SC TARRAJEO');
   expect(r.clog.some(e => e.k === 'resp' && e.a === to)).toBe(true);
 
+  expect(r.comp).not.toBe('');
   // Acuerdos junta lo evaluado hoy
   await page.click('#rruv [data-v="acu"]');
   await expect(page.locator('.rrar')).toHaveCount(1);
