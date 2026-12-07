@@ -5540,3 +5540,37 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 
 /* Casco › Sectorizar: cruz al dibujar un frente o una junta (06-12-2026) */
 #csszmap.csadraw,#csszmap.csadraw *,#csszmap.drawing,#csszmap.drawing *{cursor:crosshair!important}
+
+/* Restricciones › Reunión (restr-reunion.js): recorrido por subcontratista, tarjetas grandes y acuerdos del día */
+.rru{display:flex;flex-direction:column;gap:12px}
+.rruh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.rruht{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}.rruht h2{margin:0;font-size:20px}.rruht span{color:var(--muted);font-size:13px}
+.rruh .ib,.rruh .seg button{min-height:40px}.rruz{display:inline-flex;gap:4px}
+.rru .tile small{color:var(--ink2);font-size:12.5px}
+.rrug{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}
+.rrul{flex:1 1 240px;max-width:330px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.rrul h3{margin:2px 4px;font-size:13px;color:var(--muted);font-weight:600}.rrul .empty{padding:16px 8px}
+.rrusc{display:flex;align-items:center;gap:9px;width:100%;min-height:54px;padding:6px 9px;text-align:left;font:inherit;cursor:pointer;border:2px solid var(--line2);border-radius:var(--r-ctl);background:var(--panel);color:var(--ink)}
+.rrusc.on{border-color:var(--accent);background:var(--accent-soft)}
+.rrusc i,.rruch i{flex:none;width:13px;height:13px;border-radius:4px}
+.rrusc .n{flex:1;min-width:0;display:flex;flex-direction:column}.rrusc b{font-size:15px}.rrusc small{color:var(--ink2);font-size:12.5px}
+.rrusc .okm{color:var(--ok);font-weight:700;font-size:17px}
+.pill.rrp0{background:var(--bad);color:var(--panel)}.pill.rrp2{background:var(--panel);border:1px solid var(--warn)}
+.rrunv{display:flex;gap:6px;margin-top:4px}.rrunv .ib{flex:1;min-height:42px}
+.rruc{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.rruch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 14px}
+.rrucn{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}.rrucn h3{margin:0;font-size:20px}.rruch .s{color:var(--ink2)}.rruch .p{font-family:var(--f-mono);font-weight:600;color:var(--accent)}
+.rruch .ib{min-height:42px}
+.rrk{padding:14px;display:flex;flex-direction:column;gap:8px}
+.rrk1{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rrk1 .pill{font-size:13.5px;padding:3px 11px;white-space:normal}
+.rrk h4{margin:0;font-size:18px}.rrkd{margin:0;font-size:16px}.rrkd.rrko{font-size:14px}
+.rrkm{display:flex;flex-wrap:wrap;gap:4px 24px;padding:8px 11px;background:var(--panel2);border-radius:var(--r-ctl);font-size:14.5px}
+.rrka{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rrka .ib{min-height:44px;height:auto;padding:0 16px;font-size:15px}
+.ib.rrpb{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:600}
+.rrkq{display:flex;flex-direction:column;gap:8px;padding:11px;border:1px solid var(--line);background:var(--panel2);border-radius:var(--r-ctl)}
+.rrkq label{display:flex;flex-direction:column;gap:4px}.rrkq select.ci{min-height:40px;max-width:420px}
+.rrkq .rrkdi{flex-direction:row;align-items:center;gap:6px;font-size:13.5px}.rrkq .rrkdi .ci{min-height:40px;width:auto}
+.rrkr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 11px;border-radius:var(--r-ctl);font-weight:600}.rrkr span{flex:1 1 240px}.rrkr .ib{min-height:40px}
+.rrkr.lib{background:var(--ok-soft);color:var(--ok)}.rrkr.pend{background:var(--warn-soft);color:var(--warn)}.rrkr.del{background:var(--accent-soft);color:var(--accent)}
+.rrar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px}.rrar .pill{min-width:110px;justify-content:center}
+.rrarn{flex:1 1 300px;min-width:0;display:flex;flex-direction:column}.rrarn b{font-size:15.5px}.rrarn small{color:var(--ink2)}.rrart{flex:0 1 320px;font-weight:500}
