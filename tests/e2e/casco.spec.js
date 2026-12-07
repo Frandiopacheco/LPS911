@@ -28,6 +28,10 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
   expect(r.cs).toBeGreaterThan(200);
   await expect(page.locator('#trw table.cstr')).toBeVisible();
   await expect(page.locator('#trw .csk').first()).toBeVisible();
+  /* formato de la Grilla: columnas a la izquierda y, en la celda, el nivel arriba y el sector abajo */
+  await expect(page.locator('#trw thead .ctl')).toContainText('Metrado');
+  await expect(page.locator('#trw .csk small').first()).toHaveText(/\S/);
+  await expect(page.locator('#trw .csk b').first()).toHaveText(/\S/);
   if (SHOT) await page.screenshot({ path: SHOT + '/tren.png' });
   expect(errors).toEqual([]);
 });
