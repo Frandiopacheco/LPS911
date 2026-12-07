@@ -41,6 +41,36 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
   expect(errors).toEqual([]);
 });
 
+test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de abajo, no lo anterior ni las de arriba, y se deshace', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  const info = await page.evaluate(() => {
+    const R = ctRows('_'); const ri = 5; const t = todayIso();
+    const L = ctLive().filter(x => ctKey(x) === R[ri].k && (x.days || []).some(d => d > addD(t, 3))).sort((a, b) => a.days[0] < b.days[0] ? -1 : 1);
+    const x = L[0]; const d0 = x.days.find(d => d > addD(t, 3));
+    U.tab = 'look'; U.lkV = 'tren'; U.week = weekOf(d0); lkEdit(true); render();
+    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
+    return { name: R[ri].name, d0, id: x.id, up: R[ri - 1].k, upS: snap(R[ri - 1].k), dn: R[ri + 1].k, all: JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()) };
+  });
+  await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
+  let n = 0; page.on('dialog', d => { n++; d.accept(n === 1 ? '2' : undefined); });
+  await page.locator('.pop [data-do="sh"]').click();
+  const exp = await page.evaluate(d => wshift(d, 2), info.d0);
+  await expect.poll(() => page.evaluate(i => S.act.get(i).days.join(), info.id)).toContain(exp);
+  const r = await page.evaluate(i => {
+    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
+    const x = S.act.get(i.id); const dn = ctLive().filter(y => ctKey(y) === i.dn);
+    return { has0: x.days.includes(i.d0), up: snap(i.up) === i.upS, dnMin: dn.flatMap(y => y.days).filter(d => d >= i.d0).sort()[0], qty: !x.qty || Object.keys(x.qty).sort().join() === x.days.slice().sort().join() };
+  }, info);
+  expect(r.has0).toBe(false);      /* el día elegido quedó libre */
+  expect(r.up).toBe(true);         /* la partida de arriba no se movió */
+  expect(r.dnMin >= exp).toBe(true); /* la de abajo también se corrió */
+  expect(r.qty).toBe(true);        /* las cantidades siguieron a sus días */
+  await page.evaluate(() => undo());
+  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  expect(errors).toEqual([]);
+});
+
 /* celda del tren por fila (nombre de la actividad que tiene ese día) y día */
 const cellSel = (name, d) => `#trw tr[data-ctr]:has(.pn[title="${name}"]) td.ctc[data-d="${d}"]`;
 
