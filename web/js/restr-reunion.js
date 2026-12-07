@@ -8,7 +8,7 @@
 let RRU=null;
 const RRU_K={lib:'Se levantó',pend:'Sigue pendiente',del:'Delegada'},RRU_O={lib:0,pend:1,del:2};
 const rruCan=()=>!!me&&!SCK()&&me.role!=='capataz';
-function rruStart(){if(!rruCan())return;RRU={sc:null,scope:'sem',view:'sc',ask:null,zoom:1};requestRender()}
+function rruStart(){if(!rruCan())return;RRU={sc:null,scope:'sem',view:'sc',ask:null,zoom:1,foc:null,plan:innerWidth>=1100,ph:null};requestRender()}
 function rruStop(){RRU=null;requestRender()}
 
 /* ---------- historial del compromiso (también lo llena la lista de Restricciones) ---------- */
@@ -50,13 +50,16 @@ function rruMark(id,k,o){const r=S.res.get(id);if(!r||!RRU)return;o=o||{};const 
     if(k==='del'){if(!o.to||fold(o.to)===fold(rRespN(r))){toast('Elige a otra persona, empresa o área para delegar.');return}
       if(!respOk(o.to)){toast('Elige al responsable de la lista del equipo.');return}
       n.resp=o.to;const rs=respScOf(o.to);if(rs)n.respSc=rs;else delete n.respSc}
-    if(o.comp)n.comp=o.comp}
+    if(o.comp)n.comp=o.comp;else if(k==='del')n.comp=''} /* delegada «sin fecha aún»: no hereda el compromiso del responsable anterior */
   n=rLogged(r,n,t);n.rev={d:todayIso(),k,t,by:me.email,n:me.name||me.email,prev};
   RRU.ask=null;apply([op('restr',id,n)],k==='lib'?'Restricción liberada':k==='del'?'Restricción delegada':'Compromiso registrado')}
 /* «Cambiar»: deja la restricción como estaba antes de evaluarla hoy (y quita del historial lo que anotó esa evaluación) */
 function rruUndo(id){const r=S.res.get(id);const e=rruEv(r);if(!e)return;if(e.k==='lib'?!rCanLib(r):!rCanEd(r))return;const p=e.prev||{};const n={...r};
   if(e.k==='lib'){n.status='pend';n.freed='';n.libBy='';n.libN=''}
-  else{n.comp=p.comp||'';n.resp=p.resp||'';if(p.respSc)n.respSc=p.respSc;else delete n.respSc}
+  else{/* solo repone lo que cambió esa evaluación y nadie tocó después (p. ej. desde la lista) */
+    const lc=(r.clog||[]).find(x=>x.t===e.t&&x.k==='comp'),lr=(r.clog||[]).find(x=>x.t===e.t&&x.k==='resp');
+    if(lc&&(r.comp||'')===(lc.a||''))n.comp=p.comp||'';
+    if(lr&&fold(rRespN(r))===fold(lr.a)){n.resp=p.resp||'';if(p.respSc)n.respSc=p.respSc;else delete n.respSc}}
   const L=(r.clog||[]).filter(x=>x.t!==e.t);if(L.length)n.clog=L;else delete n.clog;delete n.rev;
   apply([op('restr',id,n)],'Evaluación quitada')}
 
@@ -74,7 +77,7 @@ function rruCard(o){const r=o.r,e=o.ev,x=S.act.get(r.actId);const lib=r.status==
   if(e)foot=`<div class="rrkr ${e.k}"><span>${esc(rruResTxt(r,e))}</span>${(e.k==='lib'?rCanLib(r):rCanEd(r))?`<button type="button" class="ib" data-rundo="${r.id}" title="Deja la restricción como estaba antes de evaluarla hoy">Cambiar</button>`:''}</div>`;
   else if(asking)foot=rruAskHtml(r);
   else{const b=(rCanLib(r)?`<button type="button" class="ib okb" data-rlib="${r.id}">✓ Se levantó</button>`:'')+(rCanEd(r)?`<button type="button" class="ib rrpb" data-rask="pend" data-id="${r.id}">Sigue pendiente</button><button type="button" class="ib" data-rask="del" data-id="${r.id}">Delegar a otro…</button>`:'');if(b)foot=`<div class="rrka">${b}</div>`}
-  return`<article class="card rrk" data-rrk="${r.id}"><div class="rrk1">${pill}${r.type?`<span class="pill neu">${esc(r.type)}</span>`:''}<span class="rgtag ${grpOf(r)}">${grpOf(r)==='area'?('Otras áreas'+(r.area?' · '+esc(r.area):'')):'Campo'}</span>${mv?`<span class="pill bad" title="Veces que se cambió una fecha de compromiso ya acordada">${rMovTxt(mv)}</span>`:''}</div>
+  return`<article class="card rrk${RRU.plan&&RRU.foc===r.id?' foc':''}" data-rrk="${r.id}"><div class="rrk1">${pill}${r.type?`<span class="pill neu">${esc(r.type)}</span>`:''}<span class="rgtag ${grpOf(r)}">${grpOf(r)==='area'?('Otras áreas'+(r.area?' · '+esc(r.area):'')):'Campo'}</span>${mv?`<span class="pill bad" title="Veces que se cambió una fecha de compromiso ya acordada">${rMovTxt(mv)}</span>`:''}</div>
     <div><h4>${x?esc(x.name):'<span class="mu">Sin actividad</span>'}</h4>${x?`<div class="rloc">${esc(actLoc(x.id))} <button type="button" class="lnkb" data-rgo="${x.id}">Ver en el lookahead ↗</button> <button type="button" class="lnkb" data-rmap="${x.id}">Ver en el plano ↗</button></div>`:''}</div>
     <p class="rrkd"><span class="mu">Qué falta: </span>${esc(r.desc||'(sin descripción)')}</p>${r.obsAs?`<p class="rrkd rrko"><span class="mu">Obs. del área: </span>${esc(r.obsAs)}</p>`:''}
     <div class="rrkm"><span>La levanta <b>${esc(rRespN(r)||'—')}</b></span><span>Requerida <b>${r.need?esc(rruDay(r.need)):'—'}</b></span><span>Compromiso <b>${r.comp?esc(rruDay(r.comp)):'sin fecha'}</b></span></div>${(r.photos||[]).length?`<div class="rph">${r.photos.map(id=>{loadFoto(id);const src=FOTO.get(id)||'';return`<div class="th"><img data-ph="${id}" src="${src}" alt="Foto de la restricción"${src?'':' style="opacity:.3"'}></div>`}).join('')}</div>`:''}
@@ -91,11 +94,12 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
   const pend=all.filter(o=>o.r.status!=='lib');const nV=pend.filter(o=>o.g.u===0).length,nF=pend.filter(o=>o.g.u<=1).length;const evd=all.filter(o=>o.ev);
   const vset=U.piso?new Set([U.piso]):new Set(pisos().map(p=>p.id));const T=typeof asRelData==='function'?asRelData(curWeek()-1,vset).T:{n:0};
   const acu=full.filter(o=>o.ev).sort((a,b)=>RRU_O[a.ev.k]-RRU_O[b.ev.k]||rruScN(rruSc(a.r)).localeCompare(rruScN(rruSc(b.r)),'es'));
-  let h=`<div class="scroll"><div class="wrap rru" style="zoom:${R.zoom}">
+  let focO=null,focL=[];
+  let h=`<div class="scroll"><div class="wrap rru${R.plan&&R.view==='sc'?' wpl':''}" style="--rz:${R.zoom}">
    <header class="rruh"><div class="rruht"><h2>Restricciones · Reunión</h2><span>Semana ${curWeek()} · ${esc(rruDay(today))} · ${pisoLabel()}</span></div>
     <span class="seg" id="rruv"><button data-v="sc" class="${R.view==='sc'?'on':''}">Por subcontratista</button><button data-v="acu" class="${R.view==='acu'?'on':''}">Acuerdos (${acu.length})</button></span>
     <span class="seg" id="rrus" title="Semanal: todas las pendientes. Diaria: solo las vencidas y las que frenan esta semana."><button data-s="sem" class="${R.scope==='sem'?'on':''}">Semanal</button><button data-s="dia" class="${R.scope==='dia'?'on':''}">Diaria</button></span>
-    <span class="rruz"><button type="button" class="ib" data-rz="-1" aria-label="Letra más chica">A−</button><button type="button" class="ib" data-rz="1" aria-label="Letra más grande">A+</button></span>
+    <button type="button" class="ib${R.plan?' on':''}" data-rplan aria-pressed="${!!R.plan}" title="Muestra a la derecha el plano del piso con la ubicación de la actividad de la restricción elegida">▦ Plano</button><span class="rruz"><button type="button" class="ib" data-rz="-1" aria-label="Letra más chica">A−</button><button type="button" class="ib" data-rz="1" aria-label="Letra más grande">A+</button></span>
     <button type="button" class="ib pri" id="rrux" title="Volver a la lista de restricciones">Salir ✕</button></header>
    <div class="tiles">
     <div class="tile"><span class="k">Semana pasada</span><span class="v">${T.n?T.ok+' de '+T.n:'—'}</span><small>${T.n?`compromisos a tiempo · ${T.late} tarde · ${T.pend} sin levantar`:'sin compromisos con fecha en esa semana'}</small></div>
@@ -117,13 +121,18 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
     if(R.sc!=null){const L=by.get(R.sc).slice().sort((a,b)=>a.g.u-b.g.u||(a.r.need||'9').localeCompare(b.r.need||'9')||String(a.r.created).localeCompare(String(b.r.created)));
       const cv=L.filter(o=>o.g.u===0&&o.r.status!=='lib').length,cw=L.filter(o=>o.g.u===1&&o.r.status!=='lib').length;
       h+=`<div class="card rruch"><i style="background:${esc(R.sc?conOf(R.sc).color:'#9AA0A6')}"></i><div class="rrucn"><h3>${esc(rruScN(R.sc))}</h3><span class="s">${[pl(L.length,'restricción','restricciones'),cv?pl(cv,'vencida','vencidas'):'',cw?cw+(cw===1?' frena':' frenan')+' esta semana':''].filter(Boolean).join(' · ')}</span></div><span class="p">Evaluadas ${L.filter(o=>o.ev).length} de ${L.length}</span></div>`;
+      if(!L.some(o=>o.r.id===R.foc))R.foc=L[0]?L[0].r.id:null;focO=L.find(o=>o.r.id===R.foc)||null;focL=L;
       h+=L.map(rruCard).join('')}
-    h+='</section></div>'}
-  h+='</div></div>';main.innerHTML=h;
+    h+='</section>';
+    if(R.plan){const fx=focO&&S.act.get(focO.r.actId);
+      h+=`<aside class="rrupw"><div class="rruph"><b>${fx?esc(fx.name):focO?'Sin actividad':'Plano'}</b><small>${fx?esc(actLoc(fx.id)):''}</small></div><div class="kplanw" id="rrupl"></div><div class="rrupn" id="rrupn"></div></aside>`}
+    h+='</div>'}
+  h+='</div></div>';main.innerHTML=h;if(R.plan&&R.view==='sc')rruPlan(main,focO,focL);
   main.onclick=e=>{const q=s=>e.target.closest(s);let b;
     if(q('#rrux')){rruStop();return}
     if((b=q('#rruv button'))){R.view=b.dataset.v;R.ask=null;render();return}
     if((b=q('#rrus button'))){R.scope=b.dataset.s;R.ask=null;render();return}
+    if(q('[data-rplan]')){R.plan=!R.plan;render();return}
     if((b=q('[data-rz]'))){R.zoom=Math.max(.9,Math.min(1.5,+(R.zoom+.1*+b.dataset.rz).toFixed(2)));render();return}
     if((b=q('[data-rsc]'))){R.sc=b.dataset.rsc;R.ask=null;render();return}
     if((b=q('[data-rnav]'))){const i=scs.indexOf(R.sc);R.sc=scs[(Math.max(0,i)+(+b.dataset.rnav)+scs.length)%scs.length];R.ask=null;render();const sc=main.querySelector('.scroll');if(sc)sc.scrollTop=0;return}
@@ -135,11 +144,30 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
     if(q('#rrush')){rruShare(acu,all.length-evd.length);return}
     if((b=q('[data-rgo]'))){gotoAct(b.dataset.rgo);return}
     if((b=q('[data-rmap]'))){gotoPlano(b.dataset.rmap);return}
-    const im=q('.rph img[data-ph]');if(im&&im.src&&im.src.startsWith('data:'))lightbox(im.src)};
+    const im=q('.rph img[data-ph]');if(im&&im.src&&im.src.startsWith('data:')){lightbox(im.src);return}
+    /* tocar una tarjeta (fuera de sus botones) la ubica en el plano */
+    if(R.plan&&(b=q('[data-rrk]'))&&!q('button,a,select,input,label')&&R.foc!==b.dataset.rrk){R.foc=b.dataset.rrk;render()}};
   main.onchange=e=>{const t=e.target;if(!R.ask)return;
     if(t.dataset.rto!=null){R.ask.to=t.value;return}
     if(t.dataset.rdatein!=null&&t.value){const sel=main.querySelector('[data-rto]');rruMark(R.ask.id,R.ask.k,{comp:t.value,to:sel?sel.value:R.ask.to})}};
 }
+
+/* ---------- plano a la derecha: el piso de la restricción elegida con el ambiente de su actividad resaltado ---------- */
+/* El visor (capPlan de plano.js) se arma una vez y se vuelve a colgar en cada redibujo: así no pierde el acercamiento. Las zonas
+   salen de la forma del ambiente en Sectorización (`ambientes.geo`); las demás restricciones del SC en ese piso van en gris. */
+const RRU_PC=['#B83A2E','#C77700','#C77700','#1F5F7A'];
+function rruPlan(main,o,L){const box=$('#rrupl',main),note=$('#rrupn',main);if(!box)return;const R=RRU;
+  const API=window.__plano&&window.__plano.capPlan?window.__plano:null;
+  if(!API){box.innerHTML='<div class="kemp">Cargando plano…</div>';loadPlanoMod().then(()=>{if(RRU&&U.tab==='restr')requestRender()}).catch(()=>{});return}
+  API.ensureLam();const pid=o?restrPiso(o.r):'';
+  if(!pid){box.innerHTML=`<div class="kemp">${o?'Esta restricción no tiene piso ni actividad: no se puede ubicar en el plano.':'Elige una restricción para verla en el plano.'}</div>`;if(note)note.textContent='';return}
+  if(!R.ph){R.ph=document.createElement('div');R.ph.className='kplan'}box.appendChild(R.ph);
+  const zs=[];const zOf=q=>{const x=S.act.get(q.r.actId),a=x&&S.amb.get(x.ambId);if(!a||restrPiso(q.r)!==pid)return 0;let n=0;
+    for(const[v,pts]of Object.entries(a.geo||{}))if(Array.isArray(pts)&&pts.length>=6){n++;if(!zs.some(z=>z.id==='rz_'+x.id+'_'+v))zs.push({id:'rz_'+x.id+'_'+v,kind:'zona',actId:x.id,pts,vista:v,pisoId:pid})}return n};
+  const has=zOf(o);for(const q of L)if(q!==o&&q.r.actId!==o.r.actId)zOf(q);
+  const c=o.r.status==='lib'?'#2E7D4F':RRU_PC[o.g.u];
+  API.capPlan(R.ph,{pid,zones:zs,colors:new Map(has?[[o.r.actId,c]]:[]),nums:new Map(),bs:34,lab:()=>'!',empty:'',onPick:()=>{}});
+  if(note)note.textContent=!API.basesOf(pid).length?'':has?'En color, el ambiente de la actividad restringida; en gris, las demás restricciones de este subcontratista en el piso. Toca otra tarjeta para ubicarla.':'El ambiente de esta actividad todavía no está ubicado en el plano (Sectorización): se muestra el piso completo.'}
 
 /* ---------- imagen de los acuerdos para WhatsApp (fondo blanco y colores claros, se vea como se vea la app) ---------- */
 function rruCanvas(acu,left){const W=1080,M=44,SCL=2,RH=64,HD=168;const H=HD+acu.length*RH+(left?44:0)+56;

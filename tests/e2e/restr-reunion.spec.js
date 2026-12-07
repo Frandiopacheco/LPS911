@@ -2,6 +2,7 @@
 // historial del compromiso (clog) y Acuerdos del día.
 import { test, expect } from '@playwright/test';
 import { openApp, noErrors } from './helpers.js';
+import { png } from './lamina.js';
 
 test('Reunión de restricciones: evaluar por SC guarda compromiso, delegación, liberación e historial', async ({ page }) => {
   const errors = await openApp(page, { tab: 'restr' });
@@ -43,6 +44,7 @@ test('Reunión de restricciones: evaluar por SC guarda compromiso, delegación, 
   expect(r.resp).toBe(to); expect(r.rev.k).toBe('del'); expect(r.rev.prev.resp).toBe('SC TARRAJEO');
   expect(r.clog.some(e => e.k === 'resp' && e.a === to)).toBe(true);
 
+  expect(r.comp).not.toBe('');
   // Acuerdos junta lo evaluado hoy
   await page.click('#rruv [data-v="acu"]');
   await expect(page.locator('.rrar')).toHaveCount(1);
@@ -69,4 +71,24 @@ test('Reunión de restricciones: el SC no la ve', async ({ page }) => {
   const errors = await openApp(page, { as: 'sc', tab: 'restr' });
   await expect(page.locator('#rrun')).toHaveCount(0);
   noErrors(errors, 'reunión sc');
+});
+
+test('Reunión de restricciones: a la derecha se ve el plano del piso con el ambiente de la actividad', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const B = png(40, 24).toString('base64');
+  const extra = [['laminas', 'L1', { pisoId: 'p1', esp: 'ARQ', name: 'Planta p1', base: true, w: 1000, h: 600, lw: 1000, lh: 600, fmt: 'image/png', nf: 1, nl: 1, rev: 1, order: 1 }],
+    ['lamimg', 'L1_1_f_0', { d: B }], ['lamimg', 'L1_1_l_0', { d: B }]];
+  const errors = await openApp(page, { tab: 'restr', extra });
+  // sin forma del ambiente: se ve el piso completo con el aviso
+  await page.click('#rrun');
+  await expect(page.locator('#rrupl .pv')).toBeVisible();
+  await expect(page.locator('#rrupn')).toContainText('todavía no está ubicado');
+  // con la forma del ambiente en Sectorización: se resalta
+  await page.evaluate(() => { const a = S.amb.get(S.act.get('t0').ambId); apply([op('ambientes', a.id, { ...a, geo: { L1: [100, 100, 400, 100, 400, 300, 100, 300] } })]); });
+  await expect(page.locator('#rrupl polygon[data-z]')).toHaveCount(1);
+  await expect(page.locator('.rrk.foc')).toHaveCount(1);
+  // «▦ Plano» lo oculta
+  await page.click('[data-rplan]');
+  await expect(page.locator('#rrupl')).toHaveCount(0);
+  noErrors(errors, 'reunión con plano');
 });

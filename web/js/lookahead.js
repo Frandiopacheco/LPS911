@@ -623,7 +623,7 @@ function wireGrid(tbl){tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);t
     else if(b.dataset.pisomenu)pisoMenu(b,b.dataset.pisomenu);
     else if(b.dataset.secmenu)secMenu(b,b.dataset.secmenu);
     else if(b.dataset.clearf){U.q='';U.sc='';U.grp='';LKOGX.clear();U.acts=[];U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.day='';U.wkF=0;$('#fq').value='';saveUI();requestRender()}
-    else if(b.dataset.gotoRestr){U.tab='restr';U.rfilter='pend';U.rAct=b.dataset.gotoRestr;render()}
+    else if(b.dataset.gotoRestr){RRU=null;U.tab='restr';U.rfilter='pend';U.rAct=b.dataset.gotoRestr;render()}
   });
   /* C-21 (tanda 2): clic derecho en la cabecera de un día (en tablet, mantenerla presionada) → menú del calendario (admin y editores) */
   tbl.addEventListener('contextmenu',e=>{const th=e.target.closest('th[data-dh]');if(!th||!lkDayMenuOk())return;e.preventDefault();if(performance.now()-LKDH_LP<900)return;LKDH_CM=performance.now();lkDayMenu(th,th.dataset.dh)});
