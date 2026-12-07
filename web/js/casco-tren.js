@@ -107,8 +107,12 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     if(n)n.addEventListener('scroll',ctEdPlace,{passive:true})}
   if(!el._ct){el._ct=1;ctWire(el)}
   if(!ed){CT.cur=CT.a=null}ctPaint()}
+/* ejecutores que comparten color con otro (nacían todos con el mismo): se propone darles uno propio, con Deshacer */
+function ctConDup(){const seen=new Set(),out=[];for(const c of[...S.con.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||''))){const k=String(c.color||'').toLowerCase();if(!k||seen.has(k))out.push(c);else seen.add(k)}return{out,seen}}
+function ctConCols(){if(!canWrite)return;const{out,seen}=ctConDup();if(!out.length)return;const ops=out.map(c=>{const col=conFreeColor(seen);seen.add(col.toLowerCase());const o={...c,color:col};return op('contractors',c.id,o)});apply(ops,`Color propio para ${ops.length} ejecutor${ops.length===1?'':'es'}`,ctRedraw)}
 function ctBarHtml(ed){const nr=CT.rows.size,R=ctRect();
-  const leg=`<span class="csleg"><span>Cada celda: el sector de ese día (arriba, el nivel) con el color del ejecutor</span><span><i class="ctnl"></i> empieza otro nivel</span><span>Borde = vaciado (✓ liberado · ◷ programado)</span><span><i class="csr">R</i> restricción</span><span>Tachado = no cumplido</span></span>`;
+  const dupc=canWrite&&ctConDup().out.length?'<button type="button" class="ib" data-ctcol="1" title="Varios ejecutores tienen el mismo color. Luego puedes cambiarlos en Configuración › Subcontratistas">🎨 Dar un color distinto a cada ejecutor</button>':'';
+  const leg=dupc+`<span class="csleg"><span>Cada celda: el sector de ese día (arriba, el nivel) con el color del ejecutor</span><span><i class="ctnl"></i> empieza otro nivel</span><span>Borde = vaciado (✓ liberado · ◷ programado)</span><span><i class="csr">R</i> restricción</span><span>Tachado = no cumplido</span></span>`;
   if(!ed)return leg;
   if(nr)return`<b>${nr} fila${nr>1?'s':''}</b><button type="button" class="ib" data-ctra="ins" title="Insertar una fila debajo">Insertar debajo</button><button type="button" class="ib" data-ctra="copy" title="Ctrl+C: copia las filas con sus días">Copiar filas</button>${CT.rclip?'<button type="button" class="ib" data-ctra="paste" title="Ctrl+V: pega debajo de la selección">Pegar debajo</button>':''}<button type="button" class="ib" data-ctra="up">▲</button><button type="button" class="ib" data-ctra="dn">▼</button>${nr===1?'<button type="button" class="ib" data-ctra="ren">Nombre y ejecutor…</button>':''}<button type="button" class="ib" data-ctra="del">Eliminar</button><button type="button" class="ib" data-ctra="x">✕</button>`;
   const clip=CT.clip?`<span class="note">${CT.clip.cells.length} celda(s) ${CT.clip.cut?'cortadas':'copiadas'}: elige una celda y Ctrl+V.</span>`:CT.rclip?`<span class="note">${CT.rclip.rows.length} fila(s) copiadas.</span>`:'';
@@ -335,6 +339,7 @@ function ctWire(el){
     if(R&&!e.shiftKey&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1&&(R.r0!==R.r1||R.d0!==R.d1)){CT.drag={k:'move',a:c,d:{r:0,c:0},prev:new Set()};DRAGGING=true;return}
     ctSelect({fid:c.fid,ri:c.ri,di:c.di},e.shiftKey);CT.drag={k:'sel'};DRAGGING=true});
   el.addEventListener('click',e=>{if(!CS())return;const t=e.target;const ed=ctEd();
+    if(t.closest('[data-ctcol]')){ctConCols();return}
     const tt=t.closest('[data-cttt]');if(tt){if(typeof KTT!=='undefined')KTT.fr=tt.dataset.cttt;U.lkV='tipo';saveUI();requestRender();return}
     const fm=t.closest('[data-ctfm]');if(fm){ctFrMenu(fm,fm.dataset.ctfm);return}
     const ba=t.closest('[data-cta]');if(ba){const k=ba.dataset.cta;if(k==='l')ctMoveRect(-1);else if(k==='r')ctMoveRect(1);else if(k==='del')ctClear();else if(k==='copy')ctCopy();else if(k==='cut')ctCopy(true);else if(k==='x'){CT.a=null;ctPaint()}else if(k==='clr'){CT.clip=null;CT.rclip=null;ctRedraw()}return}
