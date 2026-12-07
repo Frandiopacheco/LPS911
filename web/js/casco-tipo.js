@@ -6,11 +6,11 @@
      pegar, subir, bajar, mover un día y quitar; Ctrl+Z deshace los cambios del tren tipo.
    - Se guarda en `ktr/tt_<frente>` `{tt:true, fr, rows:[{k,name,sc,cat,d:[0,1…]}], rit}` (colección que ya existe; no toca reglas). `k` = 'c:<partida>'
      si es del catálogo o un id propio (va a `acts.trw`), igual que las filas del Tren (`ctKey`), así las dos vistas leen las mismas actividades.
-   - Continuar › «A los sectores de este nivel» (`kttPlan`): el sector i empieza i × ritmo días hábiles después del primero, en el orden de la
+   - Continuar (`kttPlan`), a los sectores de un nivel o «Hasta» otro nivel (tren continuo, con días de espera entre niveles): el sector i empieza i × ritmo días hábiles después del primero, en el orden de la
      Sectorización. Cada barra es una actividad normal (`acts`) con el metrado del sector (`ambientes.met`, que «Aplicar» llena con lo medido
      en la planta digitalizada). Lo ya programado: hoy y lo pasado se conservan, lo futuro de esas partidas se reemplaza. Avisa, no bloquea. */
 
-const KTT={fr:'',lv:'',ini:'',h:[],clip:null,drag:null};
+const KTT={fr:'',lv:'',to:'',gap:0,ini:'',h:[],clip:null,drag:null};
 const kttId=fid=>'tt_'+fid;
 const kttEd=()=>typeof ctEd==='function'&&ctEd();
 function kttDoc(fid){const d=KTR.get(kttId(fid));return d&&d.tt&&Array.isArray(d.rows)?d:null}
@@ -38,39 +38,52 @@ function kttFr(){const F=csFrs();if(!F.length)return null;return F.find(f=>f.id=
 function kttLv(f){const L=csFrLv(f);if(!L.length)return null;return L.find(p=>p.id===KTT.lv)||L.find(p=>p.id===U.piso)||L[0]}
 const kttIni=()=>{const t=csTomorrow();return KTT.ini&&KTT.ini>=t?csNextWork(KTT.ini):t};
 
-/** plan de «A los sectores de este nivel»: {ops, secs:[{a,ini,fin}], add, upd, same, warn[]} */
-function kttPlan(f,p,rows,rit,ini){const A=ctSecs(p.id,'E',f.id);const today=todayIso();const out={ops:[],secs:[],add:0,upd:0,same:0,warn:[],sinMet:0};const live=ctLive();const R=rows.filter(r=>r.d.length&&r.name);
-  A.forEach((a,i)=>{const st=kttAt(ini,i*rit);let fin=st;
-    R.forEach((r,ri)=>{const c=kttCat(r);const days=r.d.map(o=>kttAt(st,o));if(days[days.length-1]>fin)fin=days[days.length-1];const mt=c&&a.met&&+a.met[c.id]>0?+a.met[c.id]:0;
-      if(c&&c.vac&&f.vac>0&&mt>f.vac*1.001)out.warn.push(`${a.code}: ${r.name} pide ${Math.round(mt*10)/10} ${c.und||''} y el frente vacía ${f.vac} por día.`);
-      if(c&&+c.rend>0&&mt>0&&f.cua&&+f.cua[c.id]>0){const need=Math.ceil(mt/(c.rend*days.length)-1e-9);if(need>+f.cua[c.id])out.warn.push(`${a.code}: ${r.name} necesita ${need} persona(s) en ${days.length} día(s) y el frente tiene ${f.cua[c.id]}.`)}
-      const x=live.find(y=>y.ambId===a.id&&ctKey(y)===r.k);
-      if(x){const keep=(x.days||[]).filter(d=>d<=today);const nd=[...new Set([...keep,...days.filter(d=>d>today)])].sort();if(nd.join()===(x.days||[]).join()){out.same++;return}
-        const o={...x,days:nd};delete o.id;if(x.qty||(x.metrado&&x.qa)){const q={};let done=0;for(const d of keep)if(x.qty&&x.qty[d]!=null){q[d]=x.qty[d];done+=+x.qty[d]||0}const fut=nd.filter(d=>!keep.includes(d));const rem=Math.max(0,(+x.metrado||0)-done);for(const d of fut)q[d]=fut.length?Math.round(rem/fut.length*100)/100:0;o.qty=q}
-        out.ops.push(op('acts',x.id,o));out.upd++;return}
-      const n={ambId:a.id,sc:r.sc||'',name:r.name,und:(c&&c.und)||'',days,order:(ri+1)*10};if(!r.k.startsWith('c:'))n.trw=r.k;
-      if(mt){n.metrado=mt;n.qa=true;const q={};days.forEach(d=>q[d]=Math.round(mt/days.length*100)/100);n.qty=q}else out.sinMet++;
-      out.ops.push(op('acts',uid('a'),n));out.add++});
-    out.secs.push({a,ini:st,fin})});
+/** reparte el metrado m entre los días: lo ya reportado (hoy y pasado) se respeta y el resto va parejo a los días futuros */
+function kttQty(x,days,m,today){const q={};let done=0;const keep=days.filter(d=>d<=today);for(const d of keep)if(x&&x.qty&&x.qty[d]!=null){q[d]=x.qty[d];done+=+x.qty[d]||0}const fut=days.filter(d=>d>today);const rem=Math.max(0,(+m||0)-done);for(const d of fut)q[d]=Math.round(rem/fut.length*100)/100;return q}
+/** niveles a los que se continúa: del elegido al «Hasta» (por defecto, solo el elegido) */
+function kttLvs(f,p){const L=csFrLv(f);const i=L.findIndex(x=>x.id===p.id);if(i<0)return[p];const j=Math.max(i,L.findIndex(x=>x.id===KTT.to));return L.slice(i,j+1)}
+/** plan de «Continuar» en los niveles LV (uno o varios): {ops, secs:[{a,p,ini,fin}], lvs:[{p,n,ini,fin}], add, upd, same, met, skip[], warn[]}.
+    Tren continuo: el primer sector de un nivel sigue al último del nivel de abajo (+ `gap` días hábiles entre niveles). Lo ya programado: hoy y lo
+    pasado se conservan y lo futuro se reemplaza. El metrado de una actividad solo se actualiza si nadie lo tocó a mano (`metrado === mp`). */
+function kttPlan(f,LV,rows,rit,ini,gap){if(!Array.isArray(LV))LV=[LV];const today=todayIso();const out={ops:[],secs:[],lvs:[],add:0,upd:0,same:0,met:0,warn:[],sinMet:0,skip:[],early:0};const live=ctLive();const R=rows.filter(r=>r.d.length&&r.name);
+  const vacEnd=Math.max(-1,...R.filter(r=>{const c=kttCat(r);return c&&c.vac}).map(r=>r.d[r.d.length-1]));let n=0,jl=0,prev=null;
+  for(const p of LV){const A=ctSecs(p.id,'E',f.id);if(!A.length){out.skip.push(p.name);continue}const base=n*rit+jl*(+gap||0);const cur=[];const L={p,n:A.length,ini:'',fin:''};
+    A.forEach((a,i)=>{const off=base+i*rit;const st=kttAt(ini,off);let fin=st;cur.push(off);
+      if(prev&&vacEnd>=0&&off<=prev[Math.min(i,prev.length-1)]+vacEnd)out.early++;
+      R.forEach((r,ri)=>{const c=kttCat(r);const days=r.d.map(o=>kttAt(st,o));if(days[days.length-1]>fin)fin=days[days.length-1];const mt=c&&a.met&&+a.met[c.id]>0?+a.met[c.id]:0;const tag=LV.length>1?`${p.name} ${a.code}`:a.code;
+        if(c&&c.vac&&f.vac>0&&mt>f.vac*1.001)out.warn.push(`${tag}: ${r.name} pide ${Math.round(mt*10)/10} ${c.und||''} y el frente vacía ${f.vac} por día.`);
+        if(c&&+c.rend>0&&mt>0&&f.cua&&+f.cua[c.id]>0){const need=Math.ceil(mt/(c.rend*days.length)-1e-9);if(need>+f.cua[c.id])out.warn.push(`${tag}: ${r.name} necesita ${need} persona(s) en ${days.length} día(s) y el frente tiene ${f.cua[c.id]}.`)}
+        const x=live.find(y=>y.ambId===a.id&&ctKey(y)===r.k);
+        if(x){const keep=(x.days||[]).filter(d=>d<=today);const nd=[...new Set([...keep,...days.filter(d=>d>today)])].sort();const sameD=nd.join()===(x.days||[]).join();
+          const mpNew=mt>0&&x.mp!=null&&+x.metrado===+x.mp&&Math.abs(mt-x.mp)>0.005;if(sameD&&!mpNew){out.same++;return}
+          const o={...x,days:nd};delete o.id;if(mpNew){o.metrado=mt;o.mp=mt;out.met++}if(x.qty||(o.metrado&&x.qa))o.qty=kttQty(x,nd,o.metrado,today);
+          out.ops.push(op('acts',x.id,o));if(!sameD)out.upd++;return}
+        const nw={ambId:a.id,sc:r.sc||'',name:r.name,und:(c&&c.und)||'',days,order:(ri+1)*10};if(!r.k.startsWith('c:'))nw.trw=r.k;
+        if(mt){nw.metrado=mt;nw.mp=mt;nw.qa=true;nw.qty=kttQty(null,days,mt,today)}else out.sinMet++;
+        out.ops.push(op('acts',uid('a'),nw));out.add++});
+      if(!L.ini)L.ini=st;if(fin>L.fin)L.fin=fin;out.secs.push({a,p,ini:st,fin})});
+    out.lvs.push(L);prev=cur;n+=A.length;jl++}
+  if(out.early)out.warn.unshift(`En ${out.early} sector(es) el nivel de arriba empieza antes de vaciar ese mismo sector abajo: sube los días entre niveles o revisa el tren.`);
   return out}
 async function kttGo(){const f=kttFr(),p=f&&kttLv(f);if(!f||!p||!kttEd())return;const rows=kttRows(f.id).filter(r=>r.d.length&&r.name);if(!rows.length){toast('Pinta al menos un día en alguna partida del tren tipo.');return}
-  const P=kttPlan(f,p,rows,kttRit(f.id),kttIni());if(!P.secs.length){toast(`${p.name} no tiene sectores de ${f.name}: aplícalos en Sectorización › Sectorizar.`);return}
-  if(!P.ops.length){toast('Este nivel ya está programado igual que el tren tipo: no hay nada que cambiar.');return}
-  const s0=P.secs[0],s1=P.secs[P.secs.length-1];
-  const ok=await uiAsk({title:`Continuar el tren en ${p.name} · ${f.name}`,tone:P.warn.length?'warn':'info',
-    text:`${P.secs.length} sector(es) (${P.secs.map(s=>s.a.code).join(', ')}) × ${rows.length} partida(s). ${s0.a.code} empieza el ${fmtD(s0.ini)} y ${s1.a.code} termina el ${fmtD(s1.fin)}.`,
-    list:[`Se crean ${P.add} actividad(es)${P.add-P.sinMet>0?`, ${P.add-P.sinMet} con el metrado de su sector`:''}.`,...(P.upd?[`${P.upd} que ya existían cambian sus días futuros (hoy y lo pasado se conservan).`]:[]),...(P.same?[`${P.same} ya estaban igual: no se tocan.`]:[]),...P.warn.slice(0,6),...(P.warn.length>6?[`…y ${P.warn.length-6} aviso(s) más.`]:[])],
-    note:'Después puedes mover barras y cambiar metrados en la Grilla, como siempre. Con Deshacer.',ok:'Continuar',cancel:'Volver'});if(!ok)return;
+  const LV=kttLvs(f,p);const P=kttPlan(f,LV,rows,kttRit(f.id),kttIni(),KTT.gap);if(!P.secs.length){toast(`${LV.length>1?'Esos niveles no tienen':p.name+' no tiene'} sectores de ${f.name}: aplícalos en Sectorización › Sectorizar.`);return}
+  if(!P.ops.length){toast('Ya está programado igual que el tren tipo: no hay nada que cambiar.');return}
+  const s0=P.secs[0],s1=P.secs[P.secs.length-1];const big=P.ops.length>450;const many=P.lvs.length>1;
+  const ok=await uiAsk({title:many?`Continuar el tren en ${P.lvs.length} niveles · ${f.name}`:`Continuar el tren en ${P.lvs[0].p.name} · ${f.name}`,tone:P.warn.length||big?'warn':'info',
+    text:many?`De ${P.lvs[0].p.name} a ${P.lvs[P.lvs.length-1].p.name}: ${P.secs.length} sector(es) × ${rows.length} partida(s). Empieza el ${fmtD(s0.ini)} y termina el ${fmtD(P.lvs[P.lvs.length-1].fin)}.`:`${P.secs.length} sector(es) (${P.secs.map(s=>s.a.code).join(', ')}) × ${rows.length} partida(s). ${s0.a.code} empieza el ${fmtD(s0.ini)} y ${s1.a.code} termina el ${fmtD(s1.fin)}.`,
+    list:[`Se crean ${P.add} actividad(es)${P.add-P.sinMet>0?`, ${P.add-P.sinMet} con el metrado de su sector`:''}.`,...(P.upd?[`${P.upd} que ya existían cambian sus días futuros (hoy y lo pasado se conservan).`]:[]),...(P.met?[`${P.met} actualizan su metrado con el del plano (las que cambiaste a mano no se tocan).`]:[]),...(P.same?[`${P.same} ya estaban igual: no se tocan.`]:[]),...(P.skip.length?[`Sin sectores aplicados, se saltan: ${P.skip.join(', ')}.`]:[]),...P.warn.slice(0,6),...(P.warn.length>6?[`…y ${P.warn.length-6} aviso(s) más.`]:[])],
+    note:big?`Son ${P.ops.length} cambios: se guardan por lotes y no se deshacen con Ctrl+Z. Si prefieres poder deshacer, continúa menos niveles a la vez.`:'Después puedes mover barras y cambiar metrados en la Grilla o en el Tren, como siempre. Con Deshacer.',ok:'Continuar',cancel:'Volver'});if(!ok)return;
   KTT.h=[];   /* desde aquí Ctrl+Z deshace lo programado, no el tren tipo */
-  apply(P.ops,`Tren tipo → ${p.name} · ${f.name}`,()=>toast(`Listo: ${P.add} actividad(es) nuevas${P.upd?` y ${P.upd} actualizadas`:''}. Míralas en la Grilla.`));kttRedraw()}
+  const fin=()=>toast(`Listo: ${P.add} actividad(es) nuevas${P.upd?` y ${P.upd} actualizadas`:''}. Míralas en el Tren o en la Grilla.`);
+  if(big)csBatchActs(P.ops).then(fin).catch(e=>toast('No se pudo guardar todo: '+(e&&e.code||e)));else apply(P.ops,many?`Tren tipo → ${P.lvs.length} niveles · ${f.name}`:`Tren tipo → ${p.name} · ${f.name}`,fin);kttRedraw()}
 
 /* ---------- vista ---------- */
 function csTipoRender(el){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat==='function')ensureMcat();csKfrEnsure();csKtrEnsure();
   const ed=kttEd(),f=kttFr();
   if(!f){const h='<div class="callout">Primero crea un frente y sus sectores en <b>Sectorización</b>; el tren tipo se arma por frente.</div>';if(el._h!==h){el.innerHTML=h;el._h=h}return}
   KTT.fr=f.id;const p=kttLv(f);const rows=kttRows(f.id),rit=kttRit(f.id),ini=kttIni();const nd=Math.max(12,...rows.map(r=>(r.d[r.d.length-1]||0)+4));
-  const P=p?kttPlan(f,p,rows,rit,ini):null;const live=ctLive();const dis=ed?'':' disabled';
-  const key=JSON.stringify([f.id,p&&p.id,rows,rit,ini,ed,csFrs().map(x=>x.id+x.name),P&&P.secs.map(s=>[s.a.id,s.a.code,s.ini,s.fin,live.filter(y=>y.ambId===s.a.id).length]),P&&[P.add,P.upd,P.same,P.warn.length],!!KTT.clip,KTT.h.length,[...S.con.values()].length,csCats('E').length]);
+  const LVp=p?kttLvs(f,p):[];const P=p?kttPlan(f,LVp,rows,rit,ini,KTT.gap):null;const live=ctLive();const dis=ed?'':' disabled';
+  const key=JSON.stringify([f.id,p&&p.id,LVp.map(x=>x.id),KTT.gap,rows,rit,ini,ed,csFrs().map(x=>x.id+x.name),P&&P.secs.map(s=>[s.a.id,s.a.code,s.ini,s.fin,live.filter(y=>y.ambId===s.a.id).length]),P&&[P.add,P.upd,P.same,P.met,P.warn.length,P.skip.length],!!KTT.clip,KTT.h.length,[...S.con.values()].length,csCats('E').length]);
   kttWire(el);if(el._h===key)return;el._h=key;
   const cons=[...S.con.values()].filter(c=>!c.arch).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const head=`<tr><th class="kttm"></th><th class="kttn">Partida <span class="mu">(escribe libre)</span></th><th>Ejecutor</th><th>Metrado</th>${Array.from({length:nd},(_,i)=>`<th class="kttd">D${i+1}</th>`).join('')}</tr>`;
@@ -79,9 +92,10 @@ function csTipoRender(el){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat==='func
     <td><select class="ci" data-kttf="sc"${dis} aria-label="Ejecutor"><option value="">—</option>${cons.map(c=>`<option value="${esc(c.id)}"${c.id===r.sc?' selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
     <td class="mu ktts" title="${esc(s.h)}">${esc(s.t)}</td>${Array.from({length:nd},(_,i)=>`<td class="kttc${D.has(i)?' on':''}" data-kttc="${i}"></td>`).join('')}</tr>`}).join('');
   const add=ed?`<tr class="kttadd"><td class="kttm"></td><td class="kttn"><input class="ci" data-kttf="new" list="kttcat" placeholder="＋ escribe aquí una partida nueva…" aria-label="Partida nueva"></td><td colspan="${2+nd}"></td></tr>`:'';
+  const lvT=P&&P.lvs.length>1?`<table class="t ktts2"><thead><tr><th>Nivel</th><th>Sectores</th><th>Empieza</th><th>Termina</th></tr></thead><tbody>${P.lvs.map(l=>`<tr><td><b>${esc(l.p.name)}</b></td><td>${l.n}</td><td>${fmtD(l.ini)}</td><td>${fmtD(l.fin)}</td></tr>`).join('')}</tbody></table>${P.skip.length?`<p class="mu kttp">Sin sectores aplicados (se saltan): ${esc(P.skip.join(', '))}.</p>`:''}`:'';
   const secT=!p?'':!P.secs.length?`<p class="mu kttp">${esc(p.name)} todavía no tiene sectores de ${esc(f.name)}. Créalos en Sectorización › Sectorizar con «Aplicar a este nivel».</p>`:
-    `<table class="t ktts2"><thead><tr><th>Sector</th><th>Empieza</th><th>Termina</th><th>Hoy tiene</th></tr></thead><tbody>${P.secs.map(s=>{const n=live.filter(y=>y.ambId===s.a.id).length;return`<tr><td><b>${esc(s.a.code)}</b></td><td>${fmtD(s.ini)}</td><td>${fmtD(s.fin)}</td><td class="mu">${n?n+' actividad(es)':'sin programar'}</td></tr>`}).join('')}</tbody></table>
-     <p class="mu kttp">${P.ops.length?`Al continuar: ${P.add} actividad(es) nuevas${P.upd?`, ${P.upd} cambian sus días futuros`:''}${P.same?`, ${P.same} ya están igual`:''}.${P.warn.length?` <b>${P.warn.length} aviso(s)</b> antes de aplicar.`:''}`:'Este nivel ya está programado igual que el tren tipo.'}</p>`;
+    (lvT||`<table class="t ktts2"><thead><tr><th>Sector</th><th>Empieza</th><th>Termina</th><th>Hoy tiene</th></tr></thead><tbody>${P.secs.map(s=>{const n=live.filter(y=>y.ambId===s.a.id).length;return`<tr><td><b>${esc(s.a.code)}</b></td><td>${fmtD(s.ini)}</td><td>${fmtD(s.fin)}</td><td class="mu">${n?n+' actividad(es)':'sin programar'}</td></tr>`}).join('')}</tbody></table>`)+`
+     <p class="mu kttp">${P.ops.length?`Al continuar: ${P.add} actividad(es) nuevas${P.upd?`, ${P.upd} cambian sus días futuros`:''}${P.met?`, ${P.met} actualizan su metrado`:''}${P.same?`, ${P.same} ya están igual`:''}.${P.warn.length?` <b>${P.warn.length} aviso(s)</b> antes de aplicar.`:''}`:'Ya está programado igual que el tren tipo.'}</p>`;
   const LV=csFrLv(f);
   el.innerHTML=`<div class="kttw"><datalist id="kttcat">${csCats('E').map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
    <div class="csszr kttfr">${csFrs().map(x=>`<button type="button" class="ib${x.id===f.id?' on':''}" data-ktt="fr:${esc(x.id)}"><i class="csdot" style="--c:${esc(x.color||'#888')}"></i>${esc(x.name)}</button>`).join('')}${ed?'':'<span class="mu">Solo consulta: entra a ✎ Programar para cambiar el tren tipo.</span>'}</div>
@@ -91,9 +105,11 @@ function csTipoRender(el){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat==='func
      <p class="mu kttp">${rows.length?'Clic en un día para pintarlo o quitarlo; arrastra para pintar varios. En ⋯ de cada fila: insertar, duplicar, copiar, pegar, subir, bajar y quitar.':'Escribe la primera partida o carga la secuencia típica del catálogo.'}</p></div>
    <div class="card kttcard"><div class="ktth"><b>2 · Continuar</b><span class="mu">lleva el tren a los sectores</span><span class="kttsp"></span>
      <label class="kttl">Nivel <select class="ci" data-kttf="lv">${LV.map(x=>`<option value="${esc(x.id)}"${p&&x.id===p.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+     <label class="kttl">Hasta <select class="ci" data-kttf="to" title="Continúa el tren hacia arriba hasta este nivel">${LV.slice(Math.max(0,LV.findIndex(x=>p&&x.id===p.id))).map((x,i)=>`<option value="${esc(x.id)}"${LVp.length&&x.id===LVp[LVp.length-1].id?' selected':''}>${i?esc(x.name):'solo este nivel'}</option>`).join('')}</select></label>
+     ${LVp.length>1?`<label class="kttl" title="Días hábiles de espera entre el último sector de un nivel y el primero del siguiente (0 = tren continuo)">Días entre niveles <input type="number" class="ci kttg" data-kttf="gap" min="0" max="30" value="${+KTT.gap||0}"></label>`:''}
      <span class="seg" role="group" aria-label="Ritmo"><button type="button" data-ktt="rit:1" class="${rit===1?'on':''}"${dis}>1 sector/día</button><button type="button" data-ktt="rit:2" class="${rit===2?'on':''}"${dis}>cada 2 días</button></span>
      <label class="kttl">Empieza <input type="date" class="ci" data-kttf="ini" value="${ini}" min="${csTomorrow()}"></label>
-     ${ed?`<button type="button" class="ib pri" data-ktt="go"${P&&P.ops.length?'':' disabled'}>▸ A los sectores de este nivel</button>`:''}<button type="button" class="ib" data-ktt="grid">Ver en la Grilla</button></div>
+     ${ed?`<button type="button" class="ib pri" data-ktt="go"${P&&P.ops.length?'':' disabled'}>${LVp.length>1?`▸▸ A ${LVp.length} niveles`:'▸ A los sectores de este nivel'}</button>`:''}<button type="button" class="ib" data-ktt="grid">Ver en la Grilla</button></div>
      ${secT}</div></div>`}
 function kttRowMenu(btn,ri){const f=kttFr();if(!f)return;const R=kttRows(f.id);const r=R[ri];if(!r)return;const sv=()=>kttSave(f.id,R);
   openPop(btn,`<div class="ph">${esc(r.name||'Fila')}</div><button data-do="ia">Insertar fila arriba</button><button data-do="ib">Insertar fila abajo</button><button data-do="du">Duplicar</button><button data-do="cp">Copiar fila</button>${KTT.clip?'<button data-do="pa">Pegar debajo</button>':''}<button data-do="up"${ri?'':' disabled'}>Subir</button><button data-do="dn"${ri<R.length-1?'':' disabled'}>Bajar</button><button data-do="ml"${r.d.length&&r.d[0]>0?'':' disabled'}>Mover un día antes</button><button data-do="mr"${r.d.length?'':' disabled'}>Mover un día después</button><button data-do="de" class="dng">Quitar del tren tipo</button>`,
@@ -110,7 +126,7 @@ function kttClick(e){const b=e.target.closest('[data-ktt]');if(!b||b.disabled)re
   if(k==='fr'){KTT.fr=v;KTT.lv='';kttRedraw()}else if(k==='grid'){U.lkV='grid';saveUI();requestRender()}
   else if(!kttEd()||!f)return;else if(k==='menu')kttRowMenu(b,+v);else if(k==='undo')kttUndo();else if(k==='tip')kttTip();else if(k==='copyfr')kttCopyFr(b);else if(k==='rit')kttSave(f.id,kttRows(f.id),{rit:+v===2?2:1});else if(k==='go')kttGo()}
 function kttChange(e){const t=e.target,k=t.dataset&&t.dataset.kttf;if(!k)return;const f=kttFr();if(!f)return;
-  if(k==='lv'){KTT.lv=t.value;kttRedraw();return}if(k==='ini'){KTT.ini=t.value||'';kttRedraw();return}if(!kttEd())return;const R=kttRows(f.id);
+  if(k==='lv'){KTT.lv=t.value;KTT.to='';kttRedraw();return}if(k==='to'){KTT.to=t.value;kttRedraw();return}if(k==='gap'){KTT.gap=Math.max(0,Math.min(30,Math.round(+t.value||0)));kttRedraw();return}if(k==='ini'){KTT.ini=t.value||'';kttRedraw();return}if(!kttEd())return;const R=kttRows(f.id);
   if(k==='new'){const r=kttRowFor(t.value,R);if(!r)return;R.push(r);kttSave(f.id,R);setTimeout(()=>{const i=document.querySelector('#ttw [data-kttf="new"]');if(i)i.focus()},60);return}
   const tr=t.closest('tr[data-kttr]');const r=tr&&R[+tr.dataset.kttr];if(!r)return;
   if(k==='sc'){r.sc=t.value;kttSave(f.id,R)}

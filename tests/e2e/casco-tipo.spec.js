@@ -48,7 +48,7 @@ test('casco › tren tipo: se arma con clics, filas libres, y continúa a los se
   await page.locator('[data-ktt="undo"]').click();
   await expect.poll(() => page.evaluate(() => kttRows('frA').length)).toBe(n0 + 1);
   /* continuar: una actividad por partida y sector; el sector i empieza i días hábiles después; el metrado viene del sector */
-  const plan = await page.evaluate(() => { const f = kttFr(), p = kttLv(f); const P = kttPlan(f, p, kttRows(f.id), 1, kttIni()); return { add: P.add, upd: P.upd, secs: P.secs.map(s => [s.a.code, s.ini]), warn: P.warn.length, ini: kttIni(), rows: kttRows(f.id).filter(r => r.d.length).length }; });
+  const plan = await page.evaluate(() => { const f = kttFr(), p = kttLv(f); const P = kttPlan(f, [p], kttRows(f.id), 1, kttIni(), 0); return { add: P.add, upd: P.upd, secs: P.secs.map(s => [s.a.code, s.ini]), warn: P.warn.length, ini: kttIni(), rows: kttRows(f.id).filter(r => r.d.length).length }; });
   expect(plan.secs.length).toBe(lv.n);
   expect(plan.add).toBe(lv.n * plan.rows);
   expect(plan.warn).toBeGreaterThan(0);   /* el frente vacía 1 m³/día: avisa, no bloquea */
@@ -60,9 +60,31 @@ test('casco › tren tipo: se arma con clics, filas libres, y continúa a los se
     return { d0: x0.days[0], want0: wshift(t, r0.d[0]) === x0.days[0] || (r0.d[0] === 0 && x0.days[0] === t), d1: x1.days[0] === wshift(x0.days[0], 1), free: xl.trw === rl.k && xl.days[0] === wshift(t, 9), met: x0.metrado || 0, amet: (A[0].met || {})[c.id] || 0, qty: Object.keys(x0.qty || {}).join() === x0.days.join() }; }, lv.id);
   expect(chk.want0).toBe(true); expect(chk.d1).toBe(true); expect(chk.free).toBe(true);
   expect(chk.met).toBe(chk.amet); if (chk.amet) expect(chk.qty).toBe(true);
+  /* metrado: nace con el del plano (mp); si se cambia a mano, la ficha lo dice y «volver al del plano» lo repone; continuar de nuevo no lo pisa */
+  const mm = await page.evaluate(async i => { const A = ctSecs(i, 'E', 'frA'); const x = [...S.act.values()].find(y => y.ambId === A[0].id && y.mp > 0); if (!x) return null;
+    const o = { ...x, metrado: x.mp + 5 }; delete o.id; apply([op('acts', x.id, o)], 'Metrado a mano'); return { id: x.id, mp: x.mp }; }, lv.id);
+  if (mm) {
+    await expect.poll(() => page.evaluate(m => S.act.get(m.id).metrado, mm)).toBe(mm.mp + 5);
+    expect(await page.evaluate(() => { const f = kttFr(); return kttPlan(f, [kttLv(f)], kttRows(f.id), 1, kttIni(), 0).ops.length; })).toBe(0);
+    await page.evaluate(m => ctMetPlano(m.id), mm);
+    await expect.poll(() => page.evaluate(m => S.act.get(m.id).metrado, mm)).toBe(mm.mp);
+  }
+  /* varios niveles: tren continuo; el nivel de arriba sigue al último sector del de abajo, más los días entre niveles */
+  const two = await page.evaluate(() => { const f = kttFr(); const L = csFrLv(f); const LV = L.slice(-2).reverse().slice(0, 1).concat(L.slice(-1)).length ? [L[L.length - 2], L[L.length - 1]] : []; const R = kttRows(f.id); const t = kttIni();
+    const P0 = kttPlan(f, LV, R, 1, t, 0), P2 = kttPlan(f, LV, R, 1, t, 2); const n1 = ctSecs(LV[0].id, 'E', f.id).length;
+    return { lv: P0.lvs.length, secs: P0.secs.length, n1, ok0: P0.lvs[1].ini === wshift(t, n1), ok2: P2.lvs[1].ini === wshift(t, n1 + 2) }; });
+  expect(two.lv).toBe(2); expect(two.secs).toBeGreaterThan(two.n1); expect(two.ok0).toBe(true); expect(two.ok2).toBe(true);
+  await page.locator('#ttw [data-kttf="lv"]').selectOption({ index: await page.evaluate(() => csFrLv(kttFr()).length - 2) });
+  await page.locator('#ttw [data-kttf="to"]').selectOption({ index: 1 });
+  await expect(page.locator('[data-ktt="go"]')).toContainText('A 2 niveles');
+  await expect(page.locator('#ttw [data-kttf="gap"]')).toBeVisible();
+  await page.evaluate(i => { KTT.lv = i; KTT.to = ''; kttRedraw(); }, lv.id);
   /* volver a continuar no cambia nada; Ctrl+Z deshace lo programado */
   await expect(page.locator('[data-ktt="go"]')).toBeDisabled();
-  await page.keyboard.press('Control+z');
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('Control+z');   /* el metrado repuesto */
+  await page.keyboard.press('Control+z');   /* el metrado a mano */
+  await page.keyboard.press('Control+z');   /* lo programado */
   await expect.poll(() => page.evaluate(i => [...S.act.values()].filter(x => !x.arch && !x._del && csAmbs(i, 'E').some(a => a.id === x.ambId)).length, lv.id)).toBe(0);
   /* quien solo consulta ve el tren tipo sin poder cambiarlo */
   await page.evaluate(() => { lkEdit(false); });

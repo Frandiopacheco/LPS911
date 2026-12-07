@@ -312,10 +312,12 @@ function ctFicha(btn,id){const x=S.act.get(id);if(!x)return;const a=S.amb.get(x.
   const ds=x.days||[];const rd=persRend(x);const per=hasM(x)&&rd?Math.ceil(x.metrado/rd/Math.max(1,ds.length)):null;const lst=c&&c.vac&&typeof libState==='function'?libState(x):'';
   const resL=[...S.res.values()].filter(r=>r.actId===x.id&&r.status!=='lib');
   openPop(btn,`<div class="cspop"><b>${esc(x.name)}</b><dl><dt>Nivel</dt><dd>${esc(p?p.name:'')} · ${g==='A'?'piso':'techo'} (${esc(csPisoTag(p,g))})</dd><dt>Sector</dt><dd>${esc(a?a.name:'')} · ${esc(ctFrName(ctFrOfAct(x)))}</dd><dt>Días</dt><dd>${ds.map(fmtD).join(', ')||'—'}</dd><dt>Ejecutor</dt><dd>${esc(con.name)}${con.casa?' (casa)':''}</dd>
-    ${hasM(x)?`<dt>Metrado</dt><dd class="mono">${x.metrado} ${esc(x.und||'')}</dd>`:''}${rd?`<dt>Rend.</dt><dd class="mono">${rd} ${esc(x.und||'')}/persona·día</dd>`:''}${per?`<dt>Personal</dt><dd class="mono">${per} por día</dd>`:''}
+    ${hasM(x)?`<dt>Metrado</dt><dd class="mono">${x.metrado} ${esc(x.und||'')}${x.mp!=null?(+x.metrado===+x.mp?' <span class="mu">· del plano</span>':` <span class="ctmh">· a mano (plano: ${x.mp})</span>`):''}</dd>`:''}${rd?`<dt>Rend.</dt><dd class="mono">${rd} ${esc(x.und||'')}/persona·día</dd>`:''}${per?`<dt>Personal</dt><dd class="mono">${per} por día</dd>`:''}
     ${c&&c.vac?`<dt>Liberación</dt><dd>${lst&&typeof LST!=='undefined'&&LST[lst]?esc(LST[lst].t):'Sin solicitar'}</dd>`:''}</dl>${resL.length?`<div class="cspr">⚠ ${resL.map(r=>esc(r.desc||r.text||r.type||'Restricción')).join(' · ')}</div>`:''}
-    <div class="csrow"><button class="ib" data-do="grid">Ver en la grilla</button></div></div>`,{grid:()=>{U.lkV='grid';U.piso=s?s.pisoId:'';U.sector=s?s.id:'';saveUI();requestRender()}})}
+    <div class="csrow"><button class="ib" data-do="grid">Ver en la grilla</button>${ctEd()&&x.mp!=null&&+x.metrado!==+x.mp?'<button class="ib" data-do="mp">Volver al metrado del plano</button>':''}</div></div>`,{mp:()=>ctMetPlano(x.id),grid:()=>{U.lkV='grid';U.piso=s?s.pisoId:'';U.sector=s?s.id:'';saveUI();requestRender()}})}
 
+/** metrado tocado a mano → el que se midió en el plano al generar (`acts.mp`, lo pone casco-tipo.js); reparte de nuevo lo que falta */
+function ctMetPlano(id){const x=S.act.get(id);if(!x||x.mp==null||!ctEd())return;const o={...x,metrado:+x.mp};delete o.id;if(x.qty&&typeof kttQty==='function')o.qty=kttQty(x,x.days||[],+x.mp,todayIso());apply([op('acts',id,o)],'Metrado del plano',()=>toast('Metrado del plano repuesto'))}
 /* ---------- eventos ---------- */
 const ctCellOf=t=>{const td=t&&t.closest&&t.closest('td.ctc');if(!td)return null;const tr=td.closest('tr[data-ri]');return tr?{fid:tr.dataset.ctf,ri:+tr.dataset.ri,di:+td.dataset.di,td}:null};
 function ctWire(el){
