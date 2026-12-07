@@ -4798,7 +4798,7 @@ html.csfs-on{overflow:hidden}
 .cstr td.d .csk .csr{top:1px;right:1px;width:11px;height:11px;line-height:11px}
 .cstr td.d.nw:empty,.cstr td.d.nw{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 6%,transparent) 5px 7px)}
 @media (max-width:760px){.cstr .lab{width:150px;min-width:150px;max-width:150px}.cstr tbody td.lab .ex{display:none}.cstr tbody td.lab .pn{max-width:100%}}
-.ttw{overflow:auto}.kttw{display:flex;flex-direction:column;gap:10px;max-width:1280px}.kttcard{padding:0;overflow:hidden}
+.ttw{overflow:auto}.ctmh{color:var(--warn);font-weight:600}.kttg{width:64px}.kttw{display:flex;flex-direction:column;gap:10px;max-width:1280px}.kttcard{padding:0;overflow:hidden}
 .ktth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.kttsp{flex:1}.kttl{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .kttsc{overflow:auto}table.kttt{border-collapse:collapse;font-size:13px;width:100%}.kttt th,.kttt td{border:1px solid var(--line);padding:2px 6px;white-space:nowrap}
 .kttt th{background:var(--panel);font:600 11px var(--f-mono,monospace);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:left}
