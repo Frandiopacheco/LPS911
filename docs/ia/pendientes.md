@@ -42,3 +42,5 @@ Pendiente: Matriz con todos los pisos tarda ~0,5 s por dibujo (solo se agrupan l
 - Duda del informe externo: confirmar que al entrar a la revisión se limpie la selección en bloque (`SELA`, mover.js).
 
 - **Capas del Plan diario desde Planos: pasaron a la obra el 16-11-2026** (aprobado por el dueño; #541, #542 y #543 por cherry-pick). Las especialidades cargadas a mano dejaron de verse (siguen en `laminas`): admin u OT alinean en la obra las capas que se usan en la reunión.
+
+- **Restricciones: aviso al responsable** (idea aprobada en la conversación del 07-12-2026, sin hacer): push al delegarle una restricción y el día antes de su fecha de compromiso, con el mecanismo de `avisos.md`. La reunión (`restricciones.md` «Reunión de restricciones») ya guarda el responsable y el historial.
