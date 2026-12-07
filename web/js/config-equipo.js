@@ -131,7 +131,7 @@ function renderCfg(main){
     /* C-28/DAT-01 (oct 2026): «×» archiva el SC (Papelera), nunca lo borra: semanas congeladas, Campo, restricciones, liberaciones
        y usuarios siguen mostrando su nombre, y se puede restaurar */
     if(b.dataset.cdel){const c=S.con.get(b.dataset.cdel);const o=c&&arc('contractors',c.id);if(o)apply([o],`Subcontratista ${c.name} eliminado (queda en Configuración › Papelera; su historial no cambia)`)}
-    else if(b.id==='cadd'){const id=uid('c');apply([op('contractors',id,{id,name:'NUEVO',partida:'',color:'#5A7D9A'})]);focusLater(`[data-c="${id}"][data-f="name"]`)}
+    else if(b.id==='cadd'){const id=uid('c');apply([op('contractors',id,{id,name:'NUEVO',partida:'',color:conFreeColor()})]);focusLater(`[data-c="${id}"][data-f="name"]`)}
     else if(b.id==='tnew')saveT(a=>a.push({name:'Nueva plantilla',acts:[{sc:(cons[0]||{}).id||'',name:''}]}));
     else if(b.dataset.tdel!=null)saveT(a=>a.splice(+b.dataset.tdel,1));
     else if(b.dataset.taadd!=null)saveT(a=>{const t=a[+b.dataset.taadd];const last=t.acts[t.acts.length-1];t.acts.push({sc:last?last.sc:((cons[0]||{}).id||''),name:''})});

@@ -140,6 +140,9 @@ function vaApply(md){if(!VA||!me||!(md.role==='admin'||isOwnerEmail(me.email)))r
 function vaSet(v){try{if(v)sessionStorage.setItem('lps.va',JSON.stringify(v));else sessionStorage.removeItem('lps.va')}catch(e){}location.reload()}
 const PALETTE=['#1f5f7a','#b5651d','#6a4c93','#2e7d4f','#c0392b','#00838f','#8d6e00','#ad1457'];
 const hashStr=s=>{let h=5381;for(const c of String(s))h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36)};
+/* color para un subcontratista nuevo: el primero de la paleta que nadie usa (antes todos nacían con el mismo y en el lookahead no se distinguían) */
+const PALETTE2=PALETTE.concat(['#5A7D9A','#7a8f2e','#d17a00','#3f51b5','#795548','#00695c','#9c27b0','#546e7a']);
+function conFreeColor(used){used=used||new Set([...S.con.values()].map(c=>String(c.color||'').toLowerCase()));return PALETTE2.find(c=>!used.has(c.toLowerCase()))||PALETTE2[used.size%PALETTE2.length]}
 const colorOf=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return PALETTE[h%PALETTE.length]};
 const nameOf=e=>{const m=MEM.get(e);return(m&&m.name)||String(e||'').split('@')[0]||'Alguien'};
 const safeColor=c=>c;

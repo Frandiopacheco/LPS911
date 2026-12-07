@@ -32,6 +32,11 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
   await expect(page.locator('#trw thead .ctl')).toContainText('Metrado');
   await expect(page.locator('#trw .csk small').first()).toHaveText(/\S/);
   await expect(page.locator('#trw .csk b').first()).toHaveText(/\S/);
+  /* ejecutores con el mismo color: el Tren ofrece darles uno propio */
+  await page.evaluate(() => { const C = [...S.con.values()]; C.forEach(c => { c.color = '#5A7D9A'; }); document.getElementById('trw')._h = ''; render(); });
+  await page.locator('#trw [data-ctcol]').click();
+  await expect.poll(() => page.evaluate(() => { const C = [...S.con.values()].map(c => String(c.color).toLowerCase()); return new Set(C).size === C.length; })).toBe(true);
+  await expect(page.locator('#trw [data-ctcol]')).toHaveCount(0);
   if (SHOT) await page.screenshot({ path: SHOT + '/tren.png' });
   expect(errors).toEqual([]);
 });
