@@ -353,8 +353,10 @@ function put(col,id,data){DV++;const scR=col==='restr'&&typeof SCK==='function'&
   const body=data?strip(clone(data)):null;const args=body&&prev?fsDiff(strip(prev),body,col):null;
   if(args&&!args.length)return Promise.resolve();
   const key=col+'/'+id;const ref=fcol(col).doc(id);qkMark(col,id);const w=WLAST[key]||(WLAST[key]={n:0,b:null});const my=++w.n;w.b=body;
-  /* mover días (args.then): quitar y agregar salen en el mismo instante y en ese orden */
-  const p=!body?fsNow(()=>ref.delete()):args?Promise.all([fsNow(()=>ref.update(...args)),args.then?fsNow(()=>ref.update(...args.then)):null]):fsNow(()=>ref.set(body));
+  /* mover días (args.then): quitar y agregar van en UN lote (batch), en ese orden: el documento nunca existe «con el día quitado y el
+     nuevo sin poner», ni en este equipo ni en el de los demás. Antes eran dos escrituras sueltas y, al mover muchas actividades a la vez
+     (correr el tren, mover en bloque), la foto intermedia llegaba pasado el plazo de QK y las celdas parpadeaban una por una (07-12-2026). */
+  const p=!body?fsNow(()=>ref.delete()):args?fsNow(()=>{if(!args.then)return ref.update(...args);const b=db.batch();b.update(ref,...args);b.update(ref,...args.then);return b.commit()}):fsNow(()=>ref.set(body));
   return bgWrite(p.catch(e=>{const c=e&&e.code;const last=WLAST[key]&&WLAST[key].b;
       /* el documento no existe en el servidor (lo borraron) o un fallo de red raro: se reescribe entero con lo último de este equipo */
       if((c==='not-found'||c==='unavailable')&&last)return fsNow(()=>ref.set(last));throw e})

@@ -45,6 +45,28 @@ test('sin señal, 15 cambios seguidos de una actividad (nombre y mover días) sa
   noErrors(errors, 'actividad sin señal');
 });
 
+test('mover los días de una actividad sale en un solo lote (quitar y agregar juntos): nadie ve el día quitado y el nuevo sin poner', async ({ page }) => {
+  const errors = await openApp(page, { as: 'editor', tab: 'look' });
+  const r = await page.evaluate(async ({ HOY, MANANA }) => {
+    put('acts', 'e0', { ...S.act.get('e0'), days: [HOY, MANANA] });
+    await new Promise(ok => setTimeout(ok, 100));
+    /* el Firebase falso aplica las escrituras al instante, así que el paso intermedio no se alcanza a ver: se comprueba el lote */
+    let lotes = 0; const ob = db.batch; db.batch = function () { lotes++; return ob.apply(this, arguments); };
+    const B = [addD(MANANA, 1), addD(MANANA, 2)];
+    put('acts', 'e0', { ...S.act.get('e0'), days: B });                       /* mover: quita dos y pone dos */
+    await new Promise(ok => setTimeout(ok, 150)); const mover = lotes;
+    put('acts', 'e0', { ...S.act.get('e0'), days: [...B, addD(MANANA, 3)] }); /* solo agregar: una escritura suelta, como siempre */
+    await new Promise(ok => setTimeout(ok, 150)); db.batch = ob;
+    return { mover, agregar: lotes - mover, pend: pending, B: [...B, addD(MANANA, 3)].join(), db: window.__dbGet('acts', 'e0').days.slice().sort().join(), loc: S.act.get('e0').days.join() };
+  }, { HOY, MANANA });
+  expect(r.mover, 'quitar y agregar van en un lote').toBe(1);
+  expect(r.agregar).toBe(0);
+  expect(r.db).toBe(r.B);
+  expect(r.loc).toBe(r.B);
+  expect(r.pend).toBe(0);
+  noErrors(errors, 'mover días en un lote');
+});
+
 test('la protección de lo recién escrito no deja una versión vieja pegada: un cambio de otro llega igual al vencer el plazo', async ({ page }) => {
   const errors = await openApp(page, { as: 'editor', tab: 'look' });
   const r = await page.evaluate(async () => {
