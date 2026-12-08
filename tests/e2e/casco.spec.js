@@ -53,8 +53,9 @@ test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de 
     return { name: R[ri].name, d0, id: x.id, up: R[ri - 1].k, upS: snap(R[ri - 1].k), dn: R[ri + 1].k, all: JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()) };
   });
   await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
-  let n = 0; page.on('dialog', d => { n++; d.accept(n === 1 ? '2' : undefined); });
-  await page.locator('.pop [data-do="sh"]').click();
+  /* sin ventana: el menú solo ofrece correr (+1 +2 +3 +5), pegar, borrar y la ficha */
+  await expect(page.locator('.pop [data-do="ml"], .pop [data-do="mr"], .pop [data-do="cp"], .pop [data-do="ed"]')).toHaveCount(0);
+  await page.locator('.pop [data-do="sh"][data-n="2"]').click();
   const exp = await page.evaluate(d => wshift(d, 2), info.d0);
   await expect.poll(() => page.evaluate(i => S.act.get(i).days.join(), info.id)).toContain(exp);
   const r = await page.evaluate(i => {
@@ -66,6 +67,12 @@ test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de 
   expect(r.up).toBe(true);         /* la partida de arriba no se movió */
   expect(r.dnMin >= exp).toBe(true); /* la de abajo también se corrió */
   expect(r.qty).toBe(true);        /* las cantidades siguieron a sus días */
+  await page.evaluate(() => undo());
+  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  /* Alt+Mayús+→ corre el tren un día desde la celda activa, y se repite */
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  const e1 = await page.evaluate(d => wshift(d, 1), info.d0);
+  await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e1 })).toBe(true);
   await page.evaluate(() => undo());
   await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
   expect(errors).toEqual([]);
