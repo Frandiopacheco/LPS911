@@ -9,5 +9,20 @@
   },
   "enabledPlugins": {
     "codex@openai-codex": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hook-check.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Revisando web/ (check.mjs)…"
+          }
+        ]
+      }
+    ]
   }
 }
