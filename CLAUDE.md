@@ -136,7 +136,7 @@ Este archivo tiene lo esencial. El detalle de cada módulo está aparte para no 
 
 ## Cómo probar
 
-- **Sintaxis:** `node scripts/check.mjs`.
+- **Sintaxis:** `node scripts/check.mjs`. En Claude Code corre solo: un gancho (`.claude/settings.json` → `scripts/hook-check.mjs`) lo lanza después de cada edición de `web/`, de `firebase/firestore.rules` o de `ci.yml` y, si falla, le devuelve los errores a la IA al instante; si pasa, no dice nada. Igual córrelo a mano antes del commit.
 - **Interfaz (Playwright):** `cd tests/e2e && npm install && npx playwright install chromium && npx playwright test`. El ciclo con 16 usuarios a la vez va aparte: `CICLO=1 npx playwright test auditoria-ciclo` (en GitHub es un paso propio). Abre la app en Chromium con un Firebase falso en memoria (`fake-firebase.js`: obra de prueba con pisos, actividades, restricciones, liberaciones y un usuario por rol) y recorre todas las pestañas con cada rol, en PC, celular y modo oscuro, más los flujos principales. `window.__dbGet(col,id)` y `window.__dbAll(col)` leen la base falsa desde la prueba. Los Excel se prueban sirviendo `xlsx-js-style` local (ver `cliente.spec.js`). Agrega una prueba cuando hagas una pestaña o flujo nuevo. Corre en GitHub antes de publicar.
 - **Tareas del servidor:** `cd functions && npm install && npm test`.
 - **Reglas:** se prueban en GitHub. En local:
