@@ -57,8 +57,15 @@ test('mover los días de una actividad sale en un solo lote (quitar y agregar ju
     await new Promise(ok => setTimeout(ok, 150)); const mover = lotes;
     put('acts', 'e0', { ...S.act.get('e0'), days: [...B, addD(MANANA, 3)] }); /* solo agregar: una escritura suelta, como siempre */
     await new Promise(ok => setTimeout(ok, 150)); db.batch = ob;
-    return { mover, agregar: lotes - mover, pend: pending, B: [...B, addD(MANANA, 3)].join(), db: window.__dbGet('acts', 'e0').days.slice().sort().join(), loc: S.act.get('e0').days.join() };
+    const fin = { db: window.__dbGet('acts', 'e0').days.slice().sort().join(), loc: S.act.get('e0').days.join() };
+    /* dos movimientos seguidos, sin esperar (correr el tren dos veces): queda solo el último, sin días de más */
+    const C = [addD(MANANA, 5)], D = [addD(MANANA, 6)];
+    put('acts', 'e0', { ...S.act.get('e0'), days: C }); put('acts', 'e0', { ...S.act.get('e0'), days: D });
+    await new Promise(ok => setTimeout(ok, 200));
+    return { mover, agregar: lotes - mover, B: [...B, addD(MANANA, 3)].join(), ...fin, pend: pending, D: D.join(), db2: window.__dbGet('acts', 'e0').days.join(), loc2: S.act.get('e0').days.join() };
   }, { HOY, MANANA });
+  expect(r.db2).toBe(r.D);
+  expect(r.loc2).toBe(r.D);
   expect(r.mover, 'quitar y agregar van en un lote').toBe(1);
   expect(r.agregar).toBe(0);
   expect(r.db).toBe(r.B);
