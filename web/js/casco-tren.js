@@ -12,7 +12,7 @@ const KTR=new Map();let ktrSub=null;
 function csKtrEnsure(){if(ktrSub||!db||!CS())return;ktrSub=fcol('ktr').onSnapshot(sn=>{KTR.clear();sn.docs.forEach(d=>KTR.set(d.id,{...d.data(),id:d.id}));if(U.tab==='look')requestRender()},()=>{});
   unsubs.push(()=>{if(ktrSub)ktrSub();ktrSub=null;KTR.clear()})}
 /* cur/a: celda activa y ancla de la selección {fid,ri,di} (ri: fila en ctRows(fid), di: columna en CT.days); rows: filas seleccionadas desde su nombre */
-const CT={cur:null,a:null,rows:new Set(),rfr:'',clip:null,rclip:null,days:[],drag:null,ed:null};
+const CT={cur:null,a:null,mk:new Map(),mkf:'',rows:new Set(),rfr:'',clip:null,rclip:null,days:[],drag:null,ed:null};
 const ctEd=()=>typeof csEd==='function'&&csEd()&&(typeof LKED==='undefined'||!!LKED);
 /** frente de un grupo de sectores: sectors.fr; sin frente asignado, el único frente o «la obra» ('_') */
 function ctFrOfSec(s){if(!s)return'_';if(isZG(S.pis.get(s.pisoId)))return'z:'+s.pisoId;if(s.fr&&KFR.has(s.fr))return s.fr;const F=csFrs();return F.length===1?F[0].id:'_'}
@@ -103,7 +103,7 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     pc+=`<td class="${dc(x.d,x.i)}">${a||''}</td>`;ps+=`<td class="${dc(x.d,x.i)}">${s||''}</td>`}
   b+=`<tr class="cssum"><td class="lab">Personal necesario · casa</td>${pc}</tr><tr class="cssum"><td class="lab">Personal necesario · SC</td>${ps}</tr>`;
   const h=`<div class="csbar ctbar" id="ctbar"></div>
-    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed?'Escribe el sector en la celda (S1, T3 S1 o 3S1) y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → mueve un día; arrastra la selección para moverla; la esquina ■ rellena en serie; si te atrasas, clic derecho en la celda › «Correr el tren desde aquí» (+1, +2…) o Alt+Mayús+→; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
+    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed?'Escribe el sector en la celda (S1, T3 S1 o 3S1) y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → mueve un día; arrastra la selección para moverla; la esquina ■ rellena en serie; si te atrasas, clic derecho en la celda › «Correr el tren desde aquí» (+1, +2…) o Alt+Mayús+→; Ctrl+clic marca celdas de varias filas para correr solo esas; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
   if(el._h!==h){const sc=el.querySelector('.cstw');const sl=sc?sc.scrollLeft:0,st=sc?sc.scrollTop:0;el.innerHTML=h;el._h=h;const n=el.querySelector('.cstw');if(n&&(sl||st)){n.scrollLeft=sl;n.scrollTop=st}else if(n){const td=n.querySelector('th.td');if(td)n.scrollLeft=Math.max(0,td.offsetLeft-260)}
     if(n)n.addEventListener('scroll',ctEdPlace,{passive:true})}
   if(!el._ct){el._ct=1;ctWire(el)}
@@ -116,6 +116,7 @@ function ctBarHtml(ed){const nr=CT.rows.size,R=ctRect();
   const leg=dupc+`<span class="csleg"><span>Cada celda: el sector de ese día (arriba, el nivel); un color por sector, el mismo en todos los niveles y partidas</span><span><i class="ctnl"></i> empieza otro nivel</span><span>Borde = vaciado (✓ liberado · ◷ programado)</span><span><i class="csr">R</i> restricción</span><span>Tachado = no cumplido</span></span>`;
   if(!ed)return leg;
   if(nr)return`<b>${nr} fila${nr>1?'s':''}</b><button type="button" class="ib" data-ctra="ins" title="Insertar una fila debajo">Insertar debajo</button><button type="button" class="ib" data-ctra="copy" title="Ctrl+C: copia las filas con sus días">Copiar filas</button>${CT.rclip?'<button type="button" class="ib" data-ctra="paste" title="Ctrl+V: pega debajo de la selección">Pegar debajo</button>':''}<button type="button" class="ib" data-ctra="up">▲</button><button type="button" class="ib" data-ctra="dn">▼</button>${nr===1?'<button type="button" class="ib" data-ctra="ren">Nombre y ejecutor…</button>':''}<button type="button" class="ib" data-ctra="del">Eliminar</button><button type="button" class="ib" data-ctra="x">✕</button>`;
+  if(CT.mk.size>1)return`<b>${CT.mk.size} filas marcadas</b><span class="note">Correr solo estas filas:</span>${[1,2,3,5].map(n=>`<button type="button" class="ib" data-ctmk="${n}" title="Cada fila marcada pasa ${n} día${n>1?'s':''} hábil${n>1?'es':''} desde su celda${n===1?' (Alt+Mayús+→)':''}">+${n}</button>`).join('')}<button type="button" class="ib" data-ctmk="x" title="Esc">✕</button>`;
   const clip=CT.clip?`<span class="note">${CT.clip.cells.length} celda(s) ${CT.clip.cut?'cortadas':'copiadas'}: elige una celda y Ctrl+V.</span>`:CT.rclip?`<span class="note">${CT.rclip.rows.length} fila(s) copiadas.</span>`:'';
   if(R&&(R.r1>R.r0||R.d1>R.d0))return`<b>${(R.r1-R.r0+1)*(R.d1-R.d0+1)} celdas</b><button type="button" class="ib" data-cta="copy" title="Ctrl+C">Copiar</button><button type="button" class="ib" data-cta="cut" title="Ctrl+X">Cortar</button><button type="button" class="ib" data-cta="del" title="Supr">Borrar</button><button type="button" class="ib" data-cta="l" title="Alt+←">‹ 1 día</button><button type="button" class="ib" data-cta="r" title="Alt+→">1 día ›</button><button type="button" class="ib" data-cta="x" title="Esc">✕</button>${clip}`;
   return leg+clip+(CT.clip||CT.rclip?'<button type="button" class="ib" data-cta="clr">Olvidar copia</button>':'')}
@@ -125,13 +126,20 @@ const ctRedraw=()=>{const el=document.getElementById('trw');if(el)el._h='';reque
 function ctRect(){const c=CT.cur;if(!c)return null;const a=CT.a&&CT.a.fid===c.fid?CT.a:c;return{fid:c.fid,r0:Math.min(a.ri,c.ri),r1:Math.max(a.ri,c.ri),d0:Math.min(a.di,c.di),d1:Math.max(a.di,c.di)}}
 const ctTd=c=>c?document.querySelector(`#ctw tr[data-ctf="${CSS.escape(c.fid)}"][data-ri="${c.ri}"] td[data-di="${c.di}"]`):null;
 function ctPaint(){const w=document.getElementById('ctw');if(!w)return;
-  w.querySelectorAll('.ctin,.ctact,.ctfp').forEach(t=>t.classList.remove('ctin','ctact','ctfp'));w.querySelectorAll('.ctfh').forEach(t=>t.remove());
+  w.querySelectorAll('.ctin,.ctact,.ctfp,.ctmk').forEach(t=>t.classList.remove('ctin','ctact','ctfp','ctmk'));
+  for(const[ri,di]of CT.mk){const td=ctTd({fid:CT.mkf,ri,di});if(td)td.classList.add('ctmk')}w.querySelectorAll('.ctfh').forEach(t=>t.remove());
   const R=ctRect();if(R&&!ctTd(CT.cur)){CT.cur=CT.a=null}
   else if(R){for(const tr of w.querySelectorAll(`tr[data-ctf="${CSS.escape(R.fid)}"][data-ri]`)){const ri=+tr.dataset.ri;if(ri<R.r0||ri>R.r1)continue;for(const td of tr.querySelectorAll('td.ctc')){const di=+td.dataset.di;if(di>=R.d0&&di<=R.d1)td.classList.add('ctin')}}
     ctTd(CT.cur).classList.add('ctact');const br=ctTd({fid:R.fid,ri:R.r1,di:R.d1});if(br&&!CT.drag)br.insertAdjacentHTML('beforeend','<i class="ctfh" data-ctfh="1" title="Arrastra a la derecha para rellenar en serie"></i>');
     if(CT.drag&&CT.drag.prev)for(const k of CT.drag.prev){const i=k.indexOf('|');const td=ctTd({fid:R.fid,ri:+k.slice(0,i),di:+k.slice(i+1)});if(td)td.classList.add('ctfp')}}
   const b=document.getElementById('ctbar');if(b){const h=ctBarHtml(ctEd());if(b._h!==h){b.innerHTML=h;b._h=h}}ctEdPlace()}
-function ctSelect(c,extend){if(extend&&CT.cur&&CT.cur.fid===c.fid){if(!CT.a)CT.a=CT.cur;CT.cur=c}else{CT.cur=c;CT.a=null}if(CT.rows.size){CT.rows.clear();document.querySelectorAll('#ctw tr.ctrs').forEach(t=>t.classList.remove('ctrs'))}ctPaint()}
+/* Ctrl+clic: marca celdas de varias filas (una por fila: el día desde el que esa fila se corre) para correrlas juntas (07-12-2026, pedido del dueño).
+   La primera vez entra también la celda que ya estaba activa. Un clic normal o Esc las suelta. */
+function ctMark(c){if(CT.mkf!==c.fid){CT.mk.clear();CT.mkf=c.fid}const u=CT.cur;if(!CT.mk.size&&u&&u.fid===c.fid&&!CT.a&&u.ri!==c.ri)CT.mk.set(u.ri,u.di);
+  if(CT.mk.get(c.ri)===c.di)CT.mk.delete(c.ri);else CT.mk.set(c.ri,c.di);CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;if(CT.rows.size){CT.rows.clear();ctRedraw()}ctPaint()}
+/** filas que corre «solo estas filas»: las marcadas con Ctrl+clic; si no, las del bloque seleccionado (desde su primer día); si no, la de la celda */
+function ctShiftRows(){const c=CT.cur;if(!c)return[];if(CT.mk.size>1&&CT.mkf===c.fid)return[...CT.mk].sort((a,b)=>a[0]-b[0]);const R=ctRect();if(R&&R.r1>R.r0){const L=[];for(let r=R.r0;r<=R.r1;r++)L.push([r,R.d0]);return L}return[[c.ri,c.di]]}
+function ctSelect(c,extend){CT.mk.clear();if(extend&&CT.cur&&CT.cur.fid===c.fid){if(!CT.a)CT.a=CT.cur;CT.cur=c}else{CT.cur=c;CT.a=null}if(CT.rows.size){CT.rows.clear();document.querySelectorAll('#ctw tr.ctrs').forEach(t=>t.classList.remove('ctrs'))}ctPaint()}
 function ctScroll(){const td=ctTd(CT.cur);if(td&&td.scrollIntoView)td.scrollIntoView({block:'nearest',inline:'nearest'})}
 const ctRowAt=(fid,ri)=>ctRows(fid)[ri];
 
@@ -275,26 +283,28 @@ function ctRowMenu(anchor,fid,k){const R=ctRows(fid);const r=R.find(x=>x.k===k);
 /* Correr el tren desde un día (07-12-2026, pedido del dueño: «si un día no cumplo, mover todo el tren a la derecha»):
    desde la fila elegida hacia abajo (o solo esa fila), dentro del frente, todo lo programado de ese día en adelante pasa n días hábiles después.
    No se mueven los días anteriores ni los que ya tienen registro de campo. */
-function ctShiftPlan(fid,ri,d0,n,solo){const R=ctRows(fid);const ks=new Set(R.slice(ri,solo?ri+1:R.length).map(r=>r.k));const ops=[];let nd=0,keep=0;
-  for(const x of ctLive()){if(ctFrOfAct(x)!==fid||!ks.has(ctKey(x)))continue;const D=x.days||[];if(!D.some(d=>d>=d0))continue;
+function ctShiftPlan(fid,L,n){const R=ctRows(fid);const kd=new Map();for(const[ri,di]of L){const r=R[ri];if(r)kd.set(r.k,CT.days[di])}const ops=[];let nd=0,keep=0;
+  for(const x of ctLive()){if(ctFrOfAct(x)!==fid)continue;const d0=kd.get(ctKey(x));if(!d0)continue;const D=x.days||[];if(!D.some(d=>d>=d0))continue;
     const mv=new Map();for(const d of D){if(d<d0)continue;const rc=recOf(d,x.id);if(rc&&rc.status&&!rc._prop){keep++;continue}mv.set(d,wshift(d,n))}
     if(!mv.size)continue;const o={...x};delete o.id;o.days=[...new Set(D.map(d=>mv.get(d)||d))].sort();
     if(x.qty){const q={};for(const d in x.qty){const t=mv.get(d)||d;q[t]=r2((+q[t]||0)+(+x.qty[d]||0))}o.qty=q}
     nd+=mv.size;ops.push(op('acts',x.id,o))}
-  return{ops,nd,keep,rows:ks.size}}
+  return{ops,nd,keep,rows:kd.size}}
 /* Sin ventana para escribir los días (07-12-2026, el dueño: «muy anticuado, debería ser más ágil»): se corre al toque, n días hábiles, desde el
    menú (+1 +2 +3 +5) o con Alt+Mayús+→ (1 día; se repite las veces que haga falta). Queda en ↶. Solo pregunta si es tan grande que no se podrá deshacer. */
-async function ctShift(solo,n){const c=CT.cur;if(!c||!ctEd())return;n=Math.max(1,Math.min(60,parseInt(n,10)||1));const fid=c.fid,ri=c.ri,d0=CT.days[c.di];const row=ctRowAt(fid,ri);if(!row)return;if(ctLock(d0)){toast(LOCKMSG);return}
-  const P=ctShiftPlan(fid,ri,d0,n,solo);if(!P.ops.length){toast('No hay nada programado desde ese día en '+(solo?'esa fila.':'esas partidas.'));return}
-  const big=P.ops.length>450,dn=`${n} día${n>1?'s':''}`,msg=`${solo?'Fila corrida':'Tren corrido'} ${dn} desde el ${fmtD(d0)}: ${P.ops.length} actividad${P.ops.length>1?'es':''}${P.keep?` (${P.keep} día${P.keep>1?'s':''} con registro de campo se quedaron)`:''}`;
+async function ctShift(solo,n){const c=CT.cur;if(!c||!ctEd())return;n=Math.max(1,Math.min(60,parseInt(n,10)||1));const fid=c.fid;if(!ctRowAt(fid,c.ri))return;
+  const L=solo?ctShiftRows():ctRows(fid).map((r,i)=>[i,c.di]).slice(c.ri);if(L.some(([,di])=>ctLock(CT.days[di]))){toast(LOCKMSG);return}
+  const dmin=CT.days[Math.min(...L.map(x=>x[1]))],one=L.every(x=>x[1]===L[0][1]);
+  const P=ctShiftPlan(fid,L,n);if(!P.ops.length){toast('No hay nada programado desde ese día en '+(solo?(L.length>1?'esas filas.':'esa fila.'):'esas partidas.'));return}
+  const big=P.ops.length>450,dn=`${n} día${n>1?'s':''}`,msg=`${solo?(L.length>1?L.length+' filas corridas':'Fila corrida'):'Tren corrido'} ${dn}${one?' desde el '+fmtD(dmin):''}: ${P.ops.length} actividad${P.ops.length>1?'es':''}${P.keep?` (${P.keep} día${P.keep>1?'s':''} con registro de campo se quedaron)`:''}`;
   if(big){if(!await uiAsk({title:`Correr ${dn}`,list:[`${P.ops.length} actividades de ${P.rows} partida${P.rows>1?'s':''} · ${P.nd} días programados se mueven`,P.keep?`${P.keep} día${P.keep>1?'s':''} con registro de campo se quedan donde están`:''],note:'Son muchos cambios: se guardan en bloque y no se podrán deshacer con ↶.',ok:'Correr',tone:'warn'}))return;
     csBatchActs(P.ops).then(()=>{toast(msg+'.');ctRedraw()}).catch(e=>toast('No se pudo guardar todo: '+(e&&e.code||e)));return}
-  apply(P.ops,`Tren: correr ${dn} desde ${fmtD(d0)}`,()=>{toast(msg+'. ↶ lo deshace.');ctRedraw()})}
+  apply(P.ops,`Tren: correr ${dn} desde ${fmtD(dmin)}`,()=>{toast(msg+'. ↶ lo deshace.');ctRedraw()})}
 /* Menú de la celda: solo lo que sirve en un tren (07-12-2026, revisado con el dueño). Mover un día una sola celda la monta sobre la siguiente:
    «Un día antes/después», Copiar, Cortar y Escribir salieron del menú (siguen sus teclas: Alt+← →, Ctrl+C/X, F2 o escribir encima). */
 function ctCellMenu(td){const c=CT.cur;if(!c)return;const row=ctRowAt(c.fid,c.ri);const chips=row?wsCell(ctWS(),c.fid,row.k,CT.days[c.di]):[];
-  const run=(k,t)=>`<div class="pseg ctrun">${[1,2,3,5].map(n=>`<button data-do="${k}" data-n="${n}" title="${t} ${n} día${n>1?'s':''} hábil${n>1?'es':''}${k==='sh'&&n===1?' (Alt+Mayús+→)':''}">+${n}</button>`).join('')}</div>`;
-  openPop(td,`<div class="ph">⇥ Correr el tren desde aquí · días</div>${run('sh','Esta partida y las de abajo pasan')}<div class="ph">Solo esta fila</div>${run('sh1','Esta fila pasa')}<hr>${CT.clip?'<button data-do="ps">Pegar <kbd>Ctrl+V</kbd></button><button data-do="ps1">Pegar en el nivel siguiente</button>':''}<button data-do="dl">Borrar <kbd>Supr</kbd></button>${chips.length?`<hr>${chips.map(y=>`<button data-do="fi" data-a="${esc(y.id)}">Ficha de ${esc(ctTag(S.amb.get(y.ambId)))}</button>`).join('')}`:''}`,
+  const nm=ctShiftRows().length;const run=(k,t)=>`<div class="pseg ctrun">${[1,2,3,5].map(n=>`<button data-do="${k}" data-n="${n}" title="${t} ${n} día${n>1?'s':''} hábil${n>1?'es':''}${k==='sh'&&n===1?' (Alt+Mayús+→)':''}">+${n}</button>`).join('')}</div>`;
+  openPop(td,`<div class="ph">⇥ Correr el tren desde aquí · días</div>${run('sh','Esta partida y las de abajo pasan')}<div class="ph">${nm>1?`Solo las ${nm} filas marcadas`:'Solo esta fila'}</div>${run('sh1',nm>1?'Las filas marcadas pasan':'Esta fila pasa')}<hr>${CT.clip?'<button data-do="ps">Pegar <kbd>Ctrl+V</kbd></button><button data-do="ps1">Pegar en el nivel siguiente</button>':''}<button data-do="dl">Borrar <kbd>Supr</kbd></button>${chips.length?`<hr>${chips.map(y=>`<button data-do="fi" data-a="${esc(y.id)}">Ficha de ${esc(ctTag(S.amb.get(y.ambId)))}</button>`).join('')}`:''}`,
     {ps:()=>ctPaste(0),ps1:()=>ctPaste(1),dl:()=>ctClear(),sh:o=>ctShift(false,o.n),sh1:o=>ctShift(true,o.n),fi:o=>ctFicha(td,o.a)})}
 function ctFrMenu(btn,fid){openPop(btn,`<div class="ph">${esc(ctFrName(fid))}</div><button data-do="pj" data-ctp="${esc(fid)}">⇡ Proyectar a los niveles siguientes…</button><button data-do="add">+ Fila al final</button>${CT.rclip?'<button data-do="paste">Pegar filas al final</button>':''}`,
   {pj:()=>ctProjOpen(fid),add:()=>ctRowInsert(btn,fid,null),paste:()=>ctRowPaste(fid,null)})}
@@ -357,13 +367,14 @@ function ctWire(el){
     if(t.dataset&&t.dataset.ctfh){e.preventDefault();CT.drag={k:'fill',prev:new Set()};DRAGGING=true;return}
     CT.pt=e.pointerType;const c=ctCellOf(t);if(!c)return;if(CT.ed)ctEdCommit(0);
     if(e.pointerType!=='mouse'){/* táctil: un toque elige la celda; otro toque en la misma, escribir */if(CT.cur&&CT.cur.fid===c.fid&&CT.cur.ri===c.ri&&CT.cur.di===c.di&&!CT.a){CT.touchEd=true}return}
-    e.preventDefault();const R=ctRect();
+    e.preventDefault();if(e.ctrlKey||e.metaKey){ctMark(c);return}const R=ctRect();
     if(R&&!e.shiftKey&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1&&(R.r0!==R.r1||R.d0!==R.d1)){CT.drag={k:'move',a:c,d:{r:0,c:0},prev:new Set()};DRAGGING=true;return}
     ctSelect({fid:c.fid,ri:c.ri,di:c.di},e.shiftKey);CT.drag={k:'sel'};DRAGGING=true});
   el.addEventListener('click',e=>{if(!CS())return;const t=e.target;const ed=ctEd();
     if(t.closest('[data-ctcol]')){ctConCols();return}
     const tt=t.closest('[data-cttt]');if(tt){if(typeof KTT!=='undefined')KTT.fr=tt.dataset.cttt;U.lkV='tipo';saveUI();requestRender();return}
     const fm=t.closest('[data-ctfm]');if(fm){ctFrMenu(fm,fm.dataset.ctfm);return}
+    const mb=t.closest('[data-ctmk]');if(mb){if(mb.dataset.ctmk==='x'){CT.mk.clear();ctPaint()}else ctShift(true,mb.dataset.ctmk);return}
     const ba=t.closest('[data-cta]');if(ba){const k=ba.dataset.cta;if(k==='l')ctMoveRect(-1);else if(k==='r')ctMoveRect(1);else if(k==='del')ctClear();else if(k==='copy')ctCopy();else if(k==='cut')ctCopy(true);else if(k==='x'){CT.a=null;ctPaint()}else if(k==='clr'){CT.clip=null;CT.rclip=null;ctRedraw()}return}
     const br=t.closest('[data-ctra]');if(br){const k=br.dataset.ctra;const{fid,sel}=ctRowSel();if(k==='ins')ctRowInsert(br,fid,sel.length?sel[sel.length-1].k:null);else if(k==='copy')ctRowCopy();else if(k==='paste')ctRowPaste(fid,sel.length?sel[sel.length-1].k:null);
       else if(k==='up')ctRowMove(-1);else if(k==='dn')ctRowMove(1);else if(k==='ren')ctRowRen(br);else if(k==='del')ctRowDel();else if(k==='x'){CT.rows.clear();ctRedraw()}return}
@@ -378,7 +389,7 @@ function ctWire(el){
     const ch=e.target.closest('[data-csa]');if(ch){e.preventDefault();ctFicha(ch,ch.dataset.csa)}});
   el.addEventListener('contextmenu',e=>{if(!CS()||!ctEd())return;const t=e.target;
     const lab=t.closest('td.ctlab');if(lab){e.preventDefault();const tr=lab.closest('tr[data-ctr]');ctRowMenu(lab,tr.dataset.ctf,tr.dataset.ctr);return}
-    const c=ctCellOf(t);if(!c)return;e.preventDefault();const R=ctRect();if(!(R&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1))ctSelect({fid:c.fid,ri:c.ri,di:c.di},false);ctCellMenu(c.td)})}
+    const c=ctCellOf(t);if(!c)return;e.preventDefault();const R=ctRect();if(CT.mk.size>1&&CT.mkf===c.fid&&CT.mk.get(c.ri)===c.di){CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint()}else if(!(R&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1))ctSelect({fid:c.fid,ri:c.ri,di:c.di},false);ctCellMenu(c.td)})}
 document.addEventListener('pointermove',e=>{const D=CT.drag;if(!D)return;const el=document.elementFromPoint(e.clientX,e.clientY);const c=ctCellOf(el);if(!c||!CT.cur||c.fid!==CT.cur.fid)return;
   if(D.k==='sel'){if(CT.cur.ri!==c.ri||CT.cur.di!==c.di){if(!CT.a)CT.a=CT.cur;CT.cur={fid:c.fid,ri:c.ri,di:c.di};ctPaint()}}
   else if(D.k==='fill'){if(D.to!==c.di){D.to=c.di;D.prev=new Set(ctFillPlan(c.di).map(p=>p.ri+'|'+p.di));ctPaint()}}
@@ -394,7 +405,8 @@ document.addEventListener('keydown',e=>{if(!CS()||U.tab!=='look'||U.lkV!=='tren'
     if(mod&&e.key.toLowerCase()==='v'&&CT.rclip){stop();const{fid,sel}=ctRowSel();ctRowPaste(fid,sel.length?sel[sel.length-1].k:null);return}
     if(e.key==='Delete'){stop();ctRowDel();return}if(e.key==='Escape'){CT.rows.clear();ctRedraw();return}return}
   const c=CT.cur;if(!c)return;const N=ctRows(c.fid).length,M=CT.days.length;
-  if(e.altKey&&e.shiftKey&&e.key==='ArrowRight'){stop();ctShift(false,1);return}
+  if(e.key==='Escape'&&CT.mk.size){stop();CT.mk.clear();ctPaint();return}
+  if(e.altKey&&e.shiftKey&&e.key==='ArrowRight'){stop();ctShift(CT.mk.size>1,1);return}
   if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stop();ctMoveRect(e.key==='ArrowLeft'?-1:1);ctScroll();return}
   const mv={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
   if(mv&&!mod){stop();const n={fid:c.fid,ri:Math.max(0,Math.min(N-1,c.ri+mv[0])),di:Math.max(0,Math.min(M-1,c.di+mv[1]))};if(e.shiftKey){if(!CT.a)CT.a=c;CT.cur=n}else{CT.cur=n;CT.a=null}ctPaint();ctScroll();return}

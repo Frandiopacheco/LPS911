@@ -137,6 +137,39 @@ test('casco: Lookahead › Tren tipo Excel: escribir sectores, Enter avanza, mov
   expect(errors).toEqual([]);
 });
 
+test('casco: Tren › Ctrl+clic marca celdas de varias filas y «+1» corre solo esas filas, cada una desde su celda', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  const info = await page.evaluate(() => {
+    const R = ctRows('_'); const t = todayIso();
+    const first = ri => { const L = ctLive().filter(x => ctKey(x) === R[ri].k).flatMap(x => (x.days || []).map(d => [d, x.id])).filter(z => z[0] > addD(t, 3)).sort(); return L[0]; };
+    const a = first(2), b = first(5);
+    U.tab = 'look'; U.lkV = 'tren'; U.week = weekOf(a[0]); lkEdit(true); render();
+    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
+    return { na: R[2].name, nb: R[5].name, da: a[0], db: b[0], ia: a[1], ib: b[1], mid: R[3].k, midS: snap(R[3].k), all: JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()) };
+  });
+  await page.locator(cellSel(info.na, info.da)).click();
+  await page.locator(cellSel(info.nb, info.db)).click({ modifiers: ['Control'] });
+  await expect(page.locator('#trw td.ctmk')).toHaveCount(2);
+  await expect(page.locator('#ctbar')).toContainText('2 filas marcadas');
+  await page.locator('#ctbar [data-ctmk="1"]').click();
+  const exp = await page.evaluate(i => [wshift(i.da, 1), wshift(i.db, 1)], info);
+  await expect.poll(() => page.evaluate(i => S.act.get(i.ia).days.includes(i.da) || S.act.get(i.ib).days.includes(i.db), info)).toBe(false);
+  const r = await page.evaluate(i => {
+    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
+    return { a: S.act.get(i.ia).days, b: S.act.get(i.ib).days, mid: snap(i.mid) === i.midS };
+  }, info);
+  expect(r.a).toContain(exp[0]);
+  expect(r.b).toContain(exp[1]);
+  expect(r.mid, 'la fila del medio, sin marcar, no se mueve').toBe(true);
+  await page.evaluate(() => undo());
+  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  /* un clic normal suelta las marcas */
+  await page.locator(cellSel(info.na, info.da)).click();
+  await expect(page.locator('#trw td.ctmk')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('casco: Tren: filas por frente: clic derecho, insertar, duplicar, copiar y pegar debajo, ordenar y eliminar', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);

@@ -185,7 +185,7 @@ window.__pfOpen = true;
   }
   function batch() {
     const L = [];
-    return { set: (r, d, o) => L.push(() => r.set(d, o)), update: (r, ...a) => L.push(() => r.update(...a)), delete: r => L.push(() => r.delete()), commit: async () => { hold = hold || new Set(); holdN++; let ps = null; try { if (window.__dbHold) ps = L.map(f => f()); else for (const f of L) await f(); } finally { if (--holdN === 0) { const h = hold; hold = null; h.forEach(n => changed(n)); } } if (ps) await Promise.all(ps); } };
+    return { set: (r, d, o) => L.push(() => r.set(d, o)), update: (r, ...a) => L.push(() => r.update(...a)), delete: r => L.push(() => r.delete()), commit: async () => { hold = hold || new Set(); holdN++; let ps = null; try { ps = L.map(f => f()); /* todo el lote se aplica junto, como Firestore: nada se cuela entre dos escrituras del lote */ } finally { if (--holdN === 0) { const h = hold; hold = null; h.forEach(n => changed(n)); } } if (ps) await Promise.all(ps); } };
   }
   const fs = { collection: n => colRef(n), doc: p => { const [c, id] = p.split('/'); return docRef(c, id); }, batch, enablePersistence: async () => {}, useEmulator() {},
     runTransaction: async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, ...a) => r.update(...a), delete: r => r.delete() }) };
