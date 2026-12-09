@@ -21,7 +21,13 @@ test('casco › tren tipo: se arma con clics, filas libres, y continúa a los se
     const b = db.batch(); for (const x of S.act.values()) if (ids.has(x.ambId)) b.delete(fcol('acts').doc(x.id)); await b.commit();
     U.tab = 'look'; U.lkV = 'tipo'; U.piso = p.id; lkEdit(true); render(); return { id: p.id, n: A.length, codes: A.map(a => a.code) };
   });
-  await expect(page.locator('#fview button[data-v="tipo"]')).toHaveClass(/on/);
+  /* «Tren tipo» ya no es una vista (quien la tenía guardada cae en el Tren): se abre en una ventana desde la franja del frente */
+  await expect(page.locator('#fview button[data-v="tipo"]')).toHaveCount(0);
+  await expect(page.locator('#fview button[data-v="tren"]')).toHaveClass(/on/);
+  await page.locator('#trw [data-cttt="frA"]').click();
+  await expect(page.locator('#kttov #ttw')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.locator('#kttov')).toHaveCount(0);
+  await page.locator('#trw [data-cttt="frA"]').click();
   await expect.poll(() => page.evaluate(i => [...S.act.values()].filter(x => csAmbs(i, 'E').some(a => a.id === x.ambId)).length, lv.id)).toBe(0);
   /* secuencia típica del catálogo → filas con sus días */
   await page.locator('[data-ktt="tip"]').click();
@@ -54,6 +60,8 @@ test('casco › tren tipo: se arma con clics, filas libres, y continúa a los se
   expect(plan.warn).toBeGreaterThan(0);   /* el frente vacía 1 m³/día: avisa, no bloquea */
   page.once('dialog', d => d.accept());
   await page.locator('[data-ktt="go"]').click();
+  await expect(page.locator('#kttov')).toHaveCount(0);   /* al continuar la ventana se cierra: el resultado queda a la vista en el Tren */
+  await page.evaluate(() => kttOpen('frA'));
   await expect.poll(() => page.evaluate(i => [...S.act.values()].filter(x => !x.arch && csAmbs(i, 'E').some(a => a.id === x.ambId)).length, lv.id)).toBe(plan.add);
   const chk = await page.evaluate(i => { const A = ctSecs(i, 'E', 'frA'); const R = kttRows('frA'); const t = kttIni(); const of = (a, r) => [...S.act.values()].find(x => x.ambId === a.id && ctKey(x) === r.k);
     const r0 = R[0], rl = R[R.length - 1]; const x0 = of(A[0], r0), x1 = of(A[1], r0), xl = of(A[0], rl); const c = MX.cat.get(r0.cat);
@@ -88,6 +96,7 @@ test('casco › tren tipo: se arma con clics, filas libres, y continúa a los se
   await expect.poll(() => page.evaluate(i => [...S.act.values()].filter(x => !x.arch && !x._del && csAmbs(i, 'E').some(a => a.id === x.ambId)).length, lv.id)).toBe(0);
   /* quien solo consulta ve el tren tipo sin poder cambiarlo */
   await page.evaluate(() => { lkEdit(false); });
+  await expect(page.locator('#kttov #ttw .kttt')).toBeVisible();
   await expect(page.locator('#ttw [data-ktt="go"]')).toHaveCount(0);
   await expect(page.locator('#ttw [data-kttf="new"]')).toHaveCount(0);
   expect(errors).toEqual([]);

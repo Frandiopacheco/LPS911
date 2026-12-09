@@ -23,6 +23,15 @@ function kttSave(fid,rows,up,noHist){if(!kttEd())return;if(!noHist){KTT.h.push({
   fcol('ktr').doc(kttId(fid)).set(doc).catch(e=>toast('No se pudo guardar el tren tipo: '+(e&&e.code||e)));kttRedraw()}
 function kttUndo(){const s=KTT.h.pop();if(!s){toast('No hay más cambios del tren tipo que deshacer.');return}kttSave(s.fid,s.rows,{rit:s.rit},true);toast('Cambio del tren tipo deshecho')}
 const kttRedraw=()=>{const el=document.getElementById('ttw');if(el)el._h='';requestRender()};
+/* Ventana flotante (09-12-2026, pedido del dueño): el Tren tipo ya no es una vista aparte de Lookahead › Vista; se abre encima del Tren con
+   «Ver su tren tipo» de cada frente. `#ttw` vive dentro de `#kttov`; `kttSync` lo redibuja con cada render del Lookahead mientras está abierta. */
+function kttOpen(fid){if(fid){KTT.fr=fid;KTT.lv='';KTT.to=''}let m=document.getElementById('kttov');
+  if(!m){m=document.createElement('div');m.id='kttov';m.className='lqm kttov';
+    m.innerHTML='<div class="kttwin" role="dialog" aria-modal="true" aria-label="Tren tipo"><div class="kttwh"><b>Tren tipo</b><span class="mu">la secuencia de un sector: se arma aquí y se continúa a los niveles</span><span class="kttsp"></span><button type="button" class="ib" data-kttx title="Volver al Tren (Esc)">✕ Cerrar</button></div><div id="ttw" class="ttw"></div></div>';
+    document.body.appendChild(m);m.querySelector('[data-kttx]').onclick=kttClose}
+  kttSync()}
+function kttClose(){const m=document.getElementById('kttov');if(m)m.remove();KTT.drag=null;if(typeof closePop==='function')closePop()}
+function kttSync(){const el=document.getElementById('ttw');if(!el)return;if(!CS()||U.tab!=='look'){kttClose();return}csTipoRender(el)}
 /** fila a partir de un nombre escrito: la partida del catálogo de Estructura con ese nombre, o una fila libre */
 function kttRowFor(name,rows){name=String(name||'').trim();if(!name)return null;const used=new Set(rows.map(r=>r.k));const c=csCats('E').find(c=>mnk(c.name)===mnk(name));
   if(c&&!used.has('c:'+c.id))return{k:'c:'+c.id,name:c.name,sc:c.sc||'',cat:c.id,d:[]};return{k:uid('r'),name,sc:c?c.sc||'':'',cat:c?c.id:null,d:[]}}
@@ -74,7 +83,8 @@ async function kttGo(){const f=kttFr(),p=f&&kttLv(f);if(!f||!p||!kttEd())return;
     list:[`Se crean ${P.add} actividad(es)${P.add-P.sinMet>0?`, ${P.add-P.sinMet} con el metrado de su sector`:''}.`,...(P.upd?[`${P.upd} que ya existían cambian sus días futuros (hoy y lo pasado se conservan).`]:[]),...(P.met?[`${P.met} actualizan su metrado con el del plano (las que cambiaste a mano no se tocan).`]:[]),...(P.same?[`${P.same} ya estaban igual: no se tocan.`]:[]),...(P.skip.length?[`Sin sectores aplicados, se saltan: ${P.skip.join(', ')}.`]:[]),...P.warn.slice(0,6),...(P.warn.length>6?[`…y ${P.warn.length-6} aviso(s) más.`]:[])],
     note:big?`Son ${P.ops.length} cambios: se guardan por lotes y no se deshacen con Ctrl+Z. Si prefieres poder deshacer, continúa menos niveles a la vez.`:'Después puedes mover barras y cambiar metrados en la Grilla o en el Tren, como siempre. Con Deshacer.',ok:'Continuar',cancel:'Volver'});if(!ok)return;
   KTT.h=[];   /* desde aquí Ctrl+Z deshace lo programado, no el tren tipo */
-  const fin=()=>toast(`Listo: ${P.add} actividad(es) nuevas${P.upd?` y ${P.upd} actualizadas`:''}. Míralas en el Tren o en la Grilla.`);
+  kttClose();   /* la ventana se cierra: el resultado se ve en el Tren, que está debajo */
+  const fin=()=>toast(`Listo: ${P.add} actividad(es) nuevas${P.upd?` y ${P.upd} actualizadas`:''}. Ya están en el Tren.`);
   if(big)csBatchActs(P.ops).then(fin).catch(e=>toast('No se pudo guardar todo: '+(e&&e.code||e)));else apply(P.ops,many?`Tren tipo → ${P.lvs.length} niveles · ${f.name}`:`Tren tipo → ${p.name} · ${f.name}`,fin);kttRedraw()}
 
 /* ---------- vista ---------- */
@@ -109,7 +119,7 @@ function csTipoRender(el){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat==='func
      ${LVp.length>1?`<label class="kttl" title="Días hábiles de espera entre el último sector de un nivel y el primero del siguiente (0 = tren continuo)">Días entre niveles <input type="number" class="ci kttg" data-kttf="gap" min="0" max="30" value="${+KTT.gap||0}"></label>`:''}
      <span class="seg" role="group" aria-label="Ritmo"><button type="button" data-ktt="rit:1" class="${rit===1?'on':''}"${dis}>1 sector/día</button><button type="button" data-ktt="rit:2" class="${rit===2?'on':''}"${dis}>cada 2 días</button></span>
      <label class="kttl">Empieza <input type="date" class="ci" data-kttf="ini" value="${ini}" min="${csTomorrow()}"></label>
-     ${ed?`<button type="button" class="ib pri" data-ktt="go"${P&&P.ops.length?'':' disabled'}>${LVp.length>1?`▸▸ A ${LVp.length} niveles`:'▸ A los sectores de este nivel'}</button>`:''}<button type="button" class="ib" data-ktt="grid">Ver en la Grilla</button></div>
+     ${ed?`<button type="button" class="ib pri" data-ktt="go"${P&&P.ops.length?'':' disabled'}>${LVp.length>1?`▸▸ A ${LVp.length} niveles`:'▸ A los sectores de este nivel'}</button>`:''}</div>
      ${secT}</div></div>`}
 function kttRowMenu(btn,ri){const f=kttFr();if(!f)return;const R=kttRows(f.id);const r=R[ri];if(!r)return;const sv=()=>kttSave(f.id,R);
   openPop(btn,`<div class="ph">${esc(r.name||'Fila')}</div><button data-do="ia">Insertar fila arriba</button><button data-do="ib">Insertar fila abajo</button><button data-do="du">Duplicar</button><button data-do="cp">Copiar fila</button>${KTT.clip?'<button data-do="pa">Pegar debajo</button>':''}<button data-do="up"${ri?'':' disabled'}>Subir</button><button data-do="dn"${ri<R.length-1?'':' disabled'}>Bajar</button><button data-do="ml"${r.d.length&&r.d[0]>0?'':' disabled'}>Mover un día antes</button><button data-do="mr"${r.d.length?'':' disabled'}>Mover un día después</button><button data-do="de" class="dng">Quitar del tren tipo</button>`,
@@ -123,7 +133,7 @@ async function kttTip(){const f=kttFr();if(!f)return;const T=kttTipica();if(!T.l
 function kttCopyFr(btn){const f=kttFr();if(!f)return;const O=csFrs().filter(x=>x.id!==f.id&&kttRows(x.id).length);if(!O.length){toast('Ningún otro frente tiene tren tipo todavía.');return}const H={};O.forEach((x,i)=>{H['f'+i]=()=>kttSave(f.id,kttRows(x.id).map(r=>({...r})),{rit:kttRit(x.id)})});
   openPop(btn,`<div class="ph">Copiar el tren tipo de…</div>${O.map((x,i)=>`<button data-do="f${i}">${esc(x.name)} · ${kttRows(x.id).length} partida(s)</button>`).join('')}<div class="ptx">Reemplaza el de ${esc(f.name)}. Con ↶ Deshacer.</div>`,H)}
 function kttClick(e){const b=e.target.closest('[data-ktt]');if(!b||b.disabled)return;const[k,v]=b.dataset.ktt.split(':');const f=kttFr();
-  if(k==='fr'){KTT.fr=v;KTT.lv='';kttRedraw()}else if(k==='grid'){U.lkV='grid';saveUI();requestRender()}
+  if(k==='fr'){KTT.fr=v;KTT.lv='';kttRedraw()}
   else if(!kttEd()||!f)return;else if(k==='menu')kttRowMenu(b,+v);else if(k==='undo')kttUndo();else if(k==='tip')kttTip();else if(k==='copyfr')kttCopyFr(b);else if(k==='rit')kttSave(f.id,kttRows(f.id),{rit:+v===2?2:1});else if(k==='go')kttGo()}
 function kttChange(e){const t=e.target,k=t.dataset&&t.dataset.kttf;if(!k)return;const f=kttFr();if(!f)return;
   if(k==='lv'){KTT.lv=t.value;KTT.to='';kttRedraw();return}if(k==='to'){KTT.to=t.value;kttRedraw();return}if(k==='gap'){KTT.gap=Math.max(0,Math.min(30,Math.round(+t.value||0)));kttRedraw();return}if(k==='ini'){KTT.ini=t.value||'';kttRedraw();return}if(!kttEd())return;const R=kttRows(f.id);
@@ -138,6 +148,6 @@ function kttDown(e){const td=e.target.closest('td[data-kttc]');if(!td||!kttEd()|
 function kttOver(e){const g=KTT.drag;if(!g)return;const el=e.type==='pointerdown'?e.target:document.elementFromPoint(e.clientX,e.clientY);const td=el&&el.closest&&el.closest('td[data-kttc]');if(!td||td.parentNode!==g.tr)return;g.set.add(+td.dataset.kttc);td.classList.toggle('on',g.on)}
 function kttUp(){const g=KTT.drag;if(!g)return;KTT.drag=null;const f=kttFr();if(!f||!g.set.size)return;const R=kttRows(f.id);const r=R[g.ri];if(!r)return;const D=new Set(r.d);for(const i of g.set)g.on?D.add(i):D.delete(i);r.d=[...D];kttSave(f.id,R)}
 document.addEventListener('pointermove',e=>{if(KTT.drag)kttOver(e)});document.addEventListener('pointerup',kttUp);document.addEventListener('pointercancel',()=>{if(KTT.drag){KTT.drag=null;kttRedraw()}});
-document.addEventListener('keydown',e=>{if(!CS()||U.tab!=='look'||U.lkV!=='tipo'||!kttEd())return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){if(e.key==='Enter'&&a.dataset&&a.dataset.kttf)a.blur();return}
+document.addEventListener('keydown',e=>{if(!document.getElementById('ttw'))return;if(e.key==='Escape'&&pop.hidden&&!document.getElementById('uask')){e.preventDefault();kttClose();return}if(!kttEd())return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){if(e.key==='Enter'&&a.dataset&&a.dataset.kttf)a.blur();return}
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&KTT.h.length){e.preventDefault();e.stopImmediatePropagation();kttUndo()}},true);
 function kttWire(el){if(el._kw)return;el._kw=1;el.addEventListener('click',kttClick);el.addEventListener('change',kttChange);el.addEventListener('pointerdown',kttDown)}
