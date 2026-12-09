@@ -166,6 +166,18 @@ Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las
 - **Avisos:** un «Detenido» de Casco solo avisa a los editores si su rol tiene Casco en Equipo › Módulos (`avisoDestinos(..., rolesMod)`, lee `meta/mods` de Last Planner); el aviso lleva `ns` (`'cs'`/`'lp'`) y `pushGo` pasa al módulo de la actividad antes de abrir la ficha (`sessionStorage` `lps.det` mientras recarga). Ver `avisos.md`.
 - **Servidor:** si falla la lectura que detecta Casco, `eachSpace` corre Last Planner y relanza el error al final (reintento); antes Casco se saltaba en silencio.
 
+**Parte 2 · Tren (hecha; pruebas en `casco-auditoria-tren.spec.js`):**
+- **Lo que no se ve no se toca:** `wsCell` usa el mismo filtro del dibujo (`wsSee`: nivel elegido arriba y ejecutores de la leyenda). Supr, cortar o reescribir una celda ya no quitan sectores de otro nivel ocultos por el filtro.
+- **Cortar y pegar** (`ctPaste`): primero se ve qué celdas entran en el destino; solo esas salen del origen, y si la celda sigue en la misma actividad se lleva su cantidad del día.
+- **Archivar con el día publicado** (`lockHits`, solo en Casco): archivar una actividad cuenta como quitar sus días; si alguno está publicado en el Plan diario pasa por `lockGuard` (el editor no puede, el administrador confirma). Lo pasado no entra en esa comprobación.
+- **Correr más de 450 actividades** (`ctBatchMove`, reemplaza a `csBatchActs` en `ctShift`): pasa por `lockGuard`, escribe solo `days` y `qty`, salta las actividades que otro movió desde que se armó el plan y, si un lote falla, devuelve los ya guardados.
+- **Nombre y ejecutor** (`ctRowRen`) y **Eliminar filas** guardan sobre las filas de ese momento (`ctRows(fid)` al guardar), no sobre las de cuando se abrió el formulario. Al partir una actividad por cambio de ejecutor, cada tramo se lleva sus cantidades y su parte del metrado; el tramo nuevo guarda `spl` (id de la actividad de origen).
+- **`ctParse`:** con el nivel escrito, el sector tiene que existir en ese nivel; un nivel solo (sin sector) ya no vacía la celda.
+- **Proyectar** parte de mañana para todos, también el administrador (a mano sí puede escribir hoy).
+- **Actualizar desde aquí** descuenta lo ejecutado (`rc.exec`; antes leía un campo que Campo no guarda).
+- **Deshacer/Rehacer** (base.js, vale también en Last Planner): el grupo recuerda si nació en el Lookahead (`ops.strict`) y conserva esa protección de hoy y lo pasado aunque se deshaga desde otra pestaña.
+- **Queda pendiente** (`pendientes.md`): dos editores que escriben a la vez la misma celda nueva crean dos actividades.
+
 ## Pruebas
 - `tests/e2e/casco.spec.js`: obra de ejemplo en `cs_` sin tocar Last Planner, ficha y correr un día con Deshacer, generador (no programa hoy ni el pasado), asistente (balance y aplicar con 5 sectores), entregas como hitos de Last Planner, cambio de módulo con recarga y visibilidad para el editor. Para abrir Casco en una prueba: `localStorage['lps.ns']='cs'` antes de cargar (ver `casco()` en la prueba).
 - Reglas «casco: …» en `tests/rules`.

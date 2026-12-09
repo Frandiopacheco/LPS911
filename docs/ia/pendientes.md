@@ -129,4 +129,5 @@ El dueño pidió que Alistar deje de existir y todo se haga en «Digitalizar la 
 
 Detalle de lo corregido en `casco.md` «Auditoría del 09-12-2026».
 - **Respaldo de Casco con lo compartido (revisión del asesor, falta decisión del dueño):** el respaldo hecho desde Casco incluye las colecciones compartidas (`members`, `inv`, Tareo, Avance) y cargarlo las devuelve a la fecha del archivo, igual que el de Last Planner. Opciones: dejarlas fuera al cargar desde Casco, o confirmarlo aparte.
-
+- **Tren · dos altas a la vez (hallazgo 4 de la parte 2, no corregido):** dos editores que escriben el mismo sector en una fila que aún no lo tenía crean dos actividades (ids distintos) y, al congelar, dos compromisos. La solución de fondo es un identificador fijo por fila y sector para las actividades nuevas (cambio de modelo: hay que ver la Papelera, el historial y las ya creadas). Mientras tanto se nota en la Grilla (dos filas iguales) y se archiva una.
+- **Tren · actividad partida por cambio de ejecutor:** el tramo nuevo guarda `spl` (la actividad de origen), pero «Aplicar registros de campo» del Plan semanal todavía no lo usa: si la semana estaba congelada, el compromiso sigue apuntando a la actividad original.

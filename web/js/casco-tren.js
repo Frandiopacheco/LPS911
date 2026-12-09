@@ -52,7 +52,7 @@ function ctMapAmb(ambId,dLv,fid){const a=S.amb.get(ambId),s=csSecOf(a);if(!a||!s
   if(!dLv&&ctFrOfSec(s)===fid)return ambId;const T=ctSecs(L[i].id,s.grp,fid);return T[csAmbIdx(a)]?T[csAmbIdx(a)].id:null}
 
 /* ---------- conjunto de trabajo: todos los cambios de una acción van en un solo apply (un Deshacer) ---------- */
-function ctWS(){const ws={byRow:new Map(),mod:new Map(),add:[]};for(const x of ctLive()){const key=ctFrOfAct(x)+'|'+ctKey(x);if(!ws.byRow.has(key))ws.byRow.set(key,[]);ws.byRow.get(key).push(x)}return ws}
+function ctWS(){const ws={byRow:new Map(),mod:new Map(),add:[],vs:new Set(visPisos().map(p=>p.id))};for(const x of ctLive()){const key=ctFrOfAct(x)+'|'+ctKey(x);if(!ws.byRow.has(key))ws.byRow.set(key,[]);ws.byRow.get(key).push(x)}return ws}
 const wsRow=(ws,fid,k)=>ws.byRow.get(fid+'|'+k)||[];
 function wsMut(ws,fid,k,x){if(x._new)return x;if(ws.mod.has(x.id))return ws.mod.get(x.id);const m={...x,days:(x.days||[]).slice()};if(x.qty)m.qty={...x.qty};ws.mod.set(x.id,m);const L=wsRow(ws,fid,k);const i=L.indexOf(x);if(i>=0)L[i]=m;return m}
 function wsDel(ws,fid,k,x,d){const m=wsMut(ws,fid,k,x);const q=m.qty&&m.qty[d];m.days=m.days.filter(y=>y!==d);if(m.qty)delete m.qty[d];return q}
@@ -66,8 +66,11 @@ function wsOps(ws){const ops=[];
     if(m.days.join()===(x.days||[]).join()&&JSON.stringify(m.qty||null)===JSON.stringify(x.qty||null))continue;const o={...m};delete o.id;ops.push(op('acts',id,o))}
   for(const o of ws.add){if(!o.days.length)continue;const n={...o};delete n._new;if(n.metrado&&n.qa){const q={};n.days.forEach(d=>q[d]=Math.round(n.metrado/n.days.length*100)/100);n.qty=q}ops.push(op('acts',uid('a'),n))}
   return ops}
-/** actividades de la fila que tienen ese día (orden: nivel y sector) */
-function wsCell(ws,fid,k,d){return wsRow(ws,fid,k).filter(y=>(y.days||[]).includes(d)).sort((p,q)=>ctLvIdx(fid,S.amb.get(p.ambId))-ctLvIdx(fid,S.amb.get(q.ambId))||csAmbIdx(S.amb.get(p.ambId))-csAmbIdx(S.amb.get(q.ambId)))}
+/** ¿se ve en la tabla? El mismo filtro del dibujo (nivel elegido arriba y ejecutores de la leyenda): lo que no se ve no se borra,
+    no se corta ni se reescribe (auditoría 09-12-2026: Supr quitaba también los sectores de otro nivel ocultos por el filtro) */
+function wsSee(ws,y){if(!scOk(y.sc))return false;const s=csSecOf(S.amb.get(y.ambId));return!!s&&ws.vs.has(s.pisoId)}
+/** actividades visibles de la fila que tienen ese día (orden: nivel y sector) */
+function wsCell(ws,fid,k,d){return wsRow(ws,fid,k).filter(y=>(y.days||[]).includes(d)&&wsSee(ws,y)).sort((p,q)=>ctLvIdx(fid,S.amb.get(p.ambId))-ctLvIdx(fid,S.amb.get(q.ambId))||csAmbIdx(S.amb.get(p.ambId))-csAmbIdx(S.amb.get(q.ambId)))}
 const LOCKMSG='Hoy y los días pasados solo los cambia el administrador.';
 
 /* ---------- dibujo ---------- */
@@ -175,8 +178,12 @@ function ctParse(txt,fid,row,ri,di){const C=ctCands(fid,row);const out=[];let lv
     let hit=C.filter(a=>{const code=String(a.code).toUpperCase();return t.endsWith(code)&&t.length>code.length&&ctLvTags(a).includes(t.slice(0,t.length-code.length))});
     if(!hit.length&&lv)hit=C.filter(a=>String(a.code).toUpperCase()===t&&lv.has(csSecOf(a).pisoId));
     if(hit.length){out.push(hit[0]);continue}
+    /* con el nivel escrito, el sector tiene que existir en ESE nivel (antes «T2 S2» caía en otro nivel que sí tenía S2) */
+    if(lv&&C.some(a=>String(a.code).toUpperCase()===t))return{bad:((toks[toks.indexOf(t)-1]||'')+' '+t).trim(),out};
     if(C.some(a=>String(a.code).toUpperCase()===t)){const a=ctLvFor(fid,row,t,ri,di,out[out.length-1],C);if(a){out.push(a);continue}}
     return{bad:t,out}}
+  /* un nivel solo, sin sector, no es «vaciar la celda» */
+  if(lv&&!out.length&&toks.length)return{bad:toks[toks.length-1],out};
   return{out}}
 function ctSugs(){const E=CT.ed;if(!E)return[];const row=ctRowAt(E.fid,E.ri);if(!row)return[];const v=E.inp.value.toUpperCase().replace(/·/g,' ');const last=(v.match(/[^\s,;]*$/)||[''])[0];const pre=v.slice(0,v.length-last.length);
   const C=ctCands(E.fid,row);const codes=[...new Set(C.map(a=>String(a.code).toUpperCase()))];const out=[];
@@ -226,8 +233,14 @@ function ctCopy(cut){const R=ctRect();if(!R)return;const Rw=ctRows(R.fid);const 
 /** pega lo copiado desde la celda activa (dLv: niveles hacia arriba; 1 = «en el nivel siguiente») */
 function ctPaste(dLv){const C=CT.clip,c=CT.cur;if(!C||!c)return;const d=CT.days[c.di];if(!isWork(d)){toast(nwReason(d)+': no es día laborable.');return}
   const Rw=ctRows(c.fid);const ws=ctWS();let skip=0,lk=0,n=0;
-  if(C.cut)for(const x of C.cells){const y=S.act.get(x.src.id);if(!y||!(y.days||[]).includes(x.src.d))continue;if(ctLock(x.src.d)){lk++;continue}const L=wsRow(ws,C.fid,x.src.k);const z=L.find(q=>q.id===x.src.id);if(z)wsDel(ws,C.fid,x.src.k,z,x.src.d)}
-  for(const x of C.cells){const row=Rw[c.ri+x.dr];const amb=row?ctMapAmb(x.ambId,dLv||0,c.fid):null;if(!row||!amb){skip++;continue}const t=wshift(d,x.off);if(ctLock(t)){lk++;continue}if(!isWork(t)){skip++;continue}wsAdd(ws,c.fid,row,amb,t);n++}
+  /* primero se ve qué celdas entran en el destino; al cortar, solo esas salen del origen (antes se quitaban todas aunque no cupieran)
+     y, si la celda sigue en la misma actividad, se lleva su cantidad del día */
+  const go=[];
+  for(const x of C.cells){const row=Rw[c.ri+x.dr];const amb=row?ctMapAmb(x.ambId,dLv||0,c.fid):null;if(!row||!amb){skip++;continue}const t=wshift(d,x.off);if(ctLock(t)){lk++;continue}if(!isWork(t)){skip++;continue}
+    if(C.cut){const y=S.act.get(x.src.id);if(!y||y.arch||!(y.days||[]).includes(x.src.d)){skip++;continue}if(ctLock(x.src.d)){lk++;continue}}
+    go.push({x,row,amb,t,q:null})}
+  if(C.cut)for(const g of go){const z=wsRow(ws,C.fid,g.x.src.k).find(q=>q.id===g.x.src.id);if(z)g.q=wsDel(ws,C.fid,g.x.src.k,z,g.x.src.d)}
+  for(const g of go){const tg=wsRow(ws,c.fid,g.row.k).find(y=>y.ambId===g.amb);wsAdd(ws,c.fid,g.row,g.amb,g.t,C.cut&&tg&&tg.id===g.x.src.id&&g.q!=null?+g.q:null);n++}
   if(!n){toast('Nada que pegar aquí'+(lk?' (días bloqueados)':skip?` (${skip} celda(s) fuera del frente o sin sector equivalente)`:''));return}
   const ops=wsOps(ws);if(C.cut)CT.clip=null;apply(ops,C.cut?'Tren: mover lo cortado':'Tren: pegar');
   const dr=Math.max(...C.cells.map(x=>x.dr)),off=Math.max(...C.cells.map(x=>x.off));const de=CT.days.indexOf(wshift(d,off));CT.a={...c};CT.cur={fid:c.fid,ri:Math.min(Rw.length-1,c.ri+dr),di:de>=0?de:c.di};
@@ -277,16 +290,21 @@ async function ctRowDel(){const{fid,R,sel}=ctRowSel();if(!sel.length)return;cons
   for(const r of sel)for(const y of ctRowActs(fid,r.k)){const past=(y.days||[]).filter(d=>d<=t);if(past.length&&!isAdmin){hist++;const o={...y,days:past};delete o.id;ops.push(op('acts',y.id,o))}else{const a=arc('acts',y.id);if(a)ops.push(a)}}
   if(!(await uiAsk({title:`¿Eliminar ${sel.length} fila(s)?`,text:'Sus actividades se archivan (se recuperan con Deshacer o en la Papelera).',list:[...sel.map(r=>r.name),...(hist?[`${hist} actividad(es) con días pasados: se conservan esos días (solo el administrador borra historia)`]:[])],ok:'Eliminar',tone:'warn'})))return;
   const keep=new Set(hist?sel.filter(r=>ctRowActs(fid,r.k).some(y=>(y.days||[]).some(d=>d<=t))).map(r=>r.k):[]);
-  ctRowsSave(fid,R.filter(r=>!sel.includes(r)||keep.has(r.k)));if(ops.length)apply(ops,`Tren: eliminar ${sel.length} fila(s)`);CT.rows.clear();toast('Filas eliminadas',ops.length?'Deshacer':null,ops.length?undo:null)}
+  {const ks=new Set(sel.map(r=>r.k));ctRowsSave(fid,ctRows(fid).filter(r=>!ks.has(r.k)||keep.has(r.k)))}if(ops.length)apply(ops,`Tren: eliminar ${sel.length} fila(s)`);CT.rows.clear();toast('Filas eliminadas',ops.length?'Deshacer':null,ops.length?undo:null)}
 function ctRowRen(anchor){const{fid,R,sel}=ctRowSel();const r=sel[0];if(!r)return;const cons=[...S.con.values()].sort((a,b)=>a.name.localeCompare(b.name));
   openPop(anchor,`<div class="ph">${esc(r.name)}</div><label class="ptx">Nombre<input class="tin" id="ctrn" value="${esc(r.name)}"></label><label class="ptx">Ejecutor<select class="tin" id="ctrs"><option value="">Sin ejecutor</option>${cons.map(c=>`<option value="${c.id}"${c.id===r.sc?' selected':''}>${esc(c.name)}${c.casa?' (casa)':''}</option>`).join('')}</select></label><p class="ptx">El ejecutor se aplica a los días futuros de la fila; los pasados conservan el suyo.</p><button data-do="ok">Guardar</button>`,
     {ok:()=>{const nm=(document.getElementById('ctrn')||{}).value,sc=(document.getElementById('ctrs')||{}).value;const name=String(nm||'').trim()||r.name;const t=todayIso();const ops=[];
       for(const y of ctRowActs(fid,r.k)){const fut=(y.days||[]).filter(d=>d>t),past=(y.days||[]).filter(d=>d<=t);const o={...y,name};delete o.id;
-        if(sc!==(y.sc||'')&&fut.length){if(past.length){o.days=past;ops.push(op('acts',y.id,o));const n={...o,days:fut,sc,trw:y.trw||undefined};if(!n.trw)delete n.trw;ops.push(op('acts',uid('a'),n))}else{o.sc=sc;ops.push(op('acts',y.id,o))}}
+        if(sc!==(y.sc||'')&&fut.length){if(past.length){/* se parte en dos: cada tramo se lleva SUS cantidades y su parte del metrado (antes ambos quedaban con el total) */
+            const mt=+y.metrado||0,hq=!!(y.qty&&Object.keys(y.qty).length);const sub=D=>{const q={};D.forEach(d=>{if(y.qty[d]!=null)q[d]=y.qty[d]});return q};
+            const mp=hq?r2(past.reduce((s,d)=>s+(+y.qty[d]||0),0)):r2(mt*past.length/(past.length+fut.length));
+            o.days=past;if(hq)o.qty=sub(past);if(mt>0)o.metrado=Math.min(mt,mp);ops.push(op('acts',y.id,o));
+            const n={...o,days:fut,sc,trw:y.trw||undefined,spl:y.id};if(!n.trw)delete n.trw;if(hq)n.qty=sub(fut);if(mt>0)n.metrado=r2(Math.max(0,mt-o.metrado));ops.push(op('acts',uid('a'),n))}else{o.sc=sc;ops.push(op('acts',y.id,o))}}
         else ops.push(op('acts',y.id,o))}
       /* la fila deja de depender del nombre o la partida: todas sus actividades se anclan con trw */
       const nk=r.k.startsWith('c:')||r.k.startsWith('n:')?uid('r'):r.k;ops.forEach(o=>{if(o.after)o.after.trw=nk});
-      R.splice(R.indexOf(r),1,{...r,k:nk,name,sc});ctRowsSave(fid,R);CT.rows.clear();if(ops.length)apply(ops,`Tren: fila «${name}»`)}})}
+      /* sobre las filas de AHORA, no las de cuando se abrió el formulario (otro editor pudo agregar una mientras tanto) */
+      const Rn=ctRows(fid);const i=Rn.findIndex(z=>z.k===r.k);if(i>=0)Rn.splice(i,1,{...Rn[i],k:nk,name,sc});else Rn.push({...r,k:nk,name,sc});ctRowsSave(fid,Rn);CT.rows.clear();if(ops.length)apply(ops,`Tren: fila «${name}»`)}})}
 function ctRowPick(fid,k){CT.cur=CT.a=null;if(CT.rfr!==fid){CT.rows.clear();CT.rfr=fid}CT.rows=new Set([fid+'|'+k])}
 
 /* ---------- menús (clic derecho y ⋯ del frente) ---------- */
@@ -312,13 +330,25 @@ function ctGapRows(fid,L){if(L.length<2)return[];const R=ctRows(fid);const sel=n
   for(let i=lo+1;i<hi;i++){if(sel.has(i)||!R[i])continue;if(ctLive().some(y=>ctFrOfAct(y)===fid&&ctKey(y)===R[i].k&&(y.days||[]).some(d=>d>=d0)))out.push(R[i].name)}return out}
 /* Sin ventana para escribir los días (07-12-2026, el dueño: «muy anticuado, debería ser más ágil»): se corre al toque desde el menú (−2 −1 +1 +2 +3 +5),
    la barra del bloque (‹ 1 día · 1 día ›) o Alt+← / Alt+→. Queda en ↶. Solo pregunta si es tan grande que no se podrá deshacer. */
+/** guardado en bloque de «correr el tren» (más de 450 actividades, sin ↶). Auditoría 09-12-2026: escribe solo días y cantidades (no pisa
+    el nombre, el metrado ni el ejecutor que otra persona cambió), salta las actividades que alguien movió desde que se armó el plan, pasa
+    por el control de plan publicado (lo llama ctShift) y, si un lote falla, devuelve los lotes ya guardados a como estaban. */
+async function ctBatchMove(ops){const same=(c,b)=>(c.days||[]).join()===((b||{}).days||[]).join()&&canon(c.qty||null)===canon((b||{}).qty||null);
+  const live=ops.filter(o=>{const c=S.act.get(o.id);return c&&!c.arch&&same(c,o.before)});const DEL=firebase.firestore.FieldValue.delete();
+  const up=(b,o,v)=>b.update(fcol('acts').doc(o.id),{days:(v&&v.days)||[],qty:(v&&v.qty)||DEL});const done=[];
+  try{for(let i=0;i<live.length;i+=400){const L=live.slice(i,i+400);const b=db.batch();L.forEach(o=>up(b,o,o.after));await b.commit();done.push(L)}}
+  catch(e){let back=true;for(const L of done){try{const b=db.batch();L.forEach(o=>up(b,o,o.before));await b.commit()}catch(x){back=false}}
+    const err=new Error(String(e&&e.code||e&&e.message||e));err.back=back;err.saved=back?0:done.reduce((s,L)=>s+L.length,0);throw err}
+  return{n:live.length,skip:ops.length-live.length}}
 async function ctShift(n){const c=CT.cur;if(!c||!ctEd())return;n=Math.max(-60,Math.min(60,parseInt(n,10)||0));if(!n)return;const fid=c.fid;if(!ctRowAt(fid,c.ri))return;
   const L=ctShiftRows();if(L.some(([,di])=>ctLock(CT.days[di]))){toast(LOCKMSG);return}
   const dmin=CT.days[Math.min(...L.map(x=>x[1]))],one=L.every(x=>x[1]===L[0][1]);
   const P=ctShiftPlan(fid,L,n);if(P.block){toast(P.block);return}if(!P.ops.length){toast('No hay nada programado desde ese día en '+(L.length>1?'esas filas.':'esa fila.'));return}
   const a=Math.abs(n),big=P.ops.length>450,dn=`${a} día${a>1?'s':''}`,vb=n>0?['corridas','corrida','Correr']:['adelantadas','adelantada','Adelantar'],msg=`${L.length>1?L.length+' filas '+vb[0]:'Fila '+vb[1]} ${dn}${one?' desde el '+fmtD(dmin):''}: ${P.ops.length} actividad${P.ops.length>1?'es':''}${P.keep?` (${P.keep} día${P.keep>1?'s':''} con registro de campo se quedaron)`:''}`;
   if(big){if(!await uiAsk({title:`${vb[2]} ${dn}`,list:[`${P.ops.length} actividades de ${P.rows} partida${P.rows>1?'s':''} · ${P.nd} días programados se mueven`,P.keep?`${P.keep} día${P.keep>1?'s':''} con registro de campo se quedan donde están`:''],note:'Son muchos cambios: se guardan en bloque y no se podrán deshacer con ↶.',ok:vb[2],tone:'warn'}))return;
-    csBatchActs(P.ops).then(()=>{toast(msg+'.');ctRedraw()}).catch(e=>toast('No se pudo guardar todo: '+(e&&e.code||e)));return}
+    const go=()=>{if(typeof lockGuard==='function'&&!lockGuard(P.ops,go))return;
+      ctBatchMove(P.ops).then(r=>{toast(msg+(r.skip?` · ${r.skip} no se movieron: otra persona las cambió mientras tanto`:'')+'.');ctRedraw()})
+        .catch(e=>toast(e.back?`No se pudo guardar (${e.message}): no se movió nada. Vuelve a intentarlo.`:`Se guardó solo una parte (${e.saved} actividades) y no se pudo devolver (${e.message}): revisa el tren antes de repetir.`))};go();return}
   apply(P.ops,`Tren: ${n>0?'correr':'adelantar'} ${dn} desde ${fmtD(dmin)}`,()=>{toast(msg+'. ↶ lo deshace.');ctRedraw()})}
 /* «Actualizar el tren desde aquí» (09-12-2026, idea del dueño: «mañana programo el sector que realmente voy a hacer, clic derecho y el tren se
    sincera»). Reemplazó a «No se cumplió: reprogramar». Se escribe el sector real (p. ej. A6) en su día T; el atraso sale solo: los días hábiles
@@ -338,7 +368,7 @@ function ctSyncPlan(fid,id,T,keys){const y=S.act.get(id),out={ops:[],delta:0,row
     /* lo vencido sin cumplir se vuelve a programar solo si el sector no tiene ya un día futuro (si lo tiene, ya se reprogramó antes: se mueve ese y no se duplica) */
     const hasF=D.some(d=>d>t);
     for(const d of D){const rc=recOf(d,x.id),real=rc&&rc.status&&!rc._prop,qv=x.qty&&x.qty[d]!=null?+x.qty[d]:null;
-      if(d<=t||real){put(d,qv);if(!hasF&&!(rc&&rc.status==='ok'&&!rc._prop)&&d<=t){const n=wshift(d,delta);if(n>t){put(n,qv==null?null:Math.max(0,qv-(real&&+rc.qty>0?+rc.qty:0)));tg.push([k,n])}}continue}
+      if(d<=t||real){put(d,qv);if(!hasF&&!(rc&&rc.status==='ok'&&!rc._prop)&&d<=t){const n=wshift(d,delta);if(n>t){put(n,qv==null?null:Math.max(0,qv-(real&&+rc.exec>0?+rc.exec:0)));tg.push([k,n])}}continue}
       const n=wshift(d,delta);if(ctLock(n)){out.block='No se puede adelantar hasta hoy o antes: '+LOCKMSG;return out}put(n,qv);tg.push([k,n])}
     const days=[...nd].sort();if(days.join()===(x.days||[]).slice().sort().join())continue;const o={...x,days};delete o.id;if(x.qty)o.qty=q;out.ops.push(op('acts',x.id,o));used.add(k)}
   if(delta<0)for(const[k,n]of tg)if(stay.has(k)&&stay.get(k).has(n)){const r=R.find(z=>z.k===k);out.block=`No hay espacio para adelantar: «${r?r.name:'la fila'}» ya tiene programado el ${fmtD(n)}.`;break}
@@ -412,7 +442,7 @@ function ctProjPlan(fid,cfg){const LV=ctSeq(fid);const m=LV.findIndex(p=>p.id===
     /* cada sector empieza `step` días hábiles después del anterior (por defecto lo que dura: uno tras otro) y dura `run` */
     const keep=new Set();const step=+cfg.rit>0?+cfg.rit:run;let cur=last,st=run>1?wshift(lastD,-(run-1)):lastD;
     for(;;){const nx=ctNextAmb(cur,fid);if(!nx)break;const li=ctLvIdx(fid,nx);if(li>to)break;st=wshift(st,step+(li!==ctLvIdx(fid,cur)?gap:0));cur=nx;
-      for(let k=0;k<run;k++){const day=k?wshift(st,k):st;if(ctLock(day)){out.past++;continue}keep.add(nx.id+'|'+day);const had=wsRow(ws,fid,row.k).some(y=>y.ambId===nx.id&&y.days.includes(day));if(had)continue;wsAdd(ws,fid,row,nx.id,day);per[li].nw++;out.add++}}
+      for(let k=0;k<run;k++){const day=k?wshift(st,k):st;/* Proyectar parte de mañana para todos, también el administrador (a mano sí puede escribir hoy) */if(day<=t){out.past++;continue}keep.add(nx.id+'|'+day);const had=wsRow(ws,fid,row.k).some(y=>y.ambId===nx.id&&y.days.includes(day));if(had)continue;wsAdd(ws,fid,row,nx.id,day);per[li].nw++;out.add++}}
     /* reemplazar: en los niveles siguientes se quita lo programado desde mañana que no coincide con la serie */
     if(cfg.rep)for(const y of wsRow(ws,fid,row.k).slice()){const li=ctLvIdx(fid,S.amb.get(y.ambId));if(li<=m||li>to)continue;for(const d of y.days.slice())if(d>t&&!ctLock(d)&&!keep.has(y.ambId+'|'+d)){wsDel(ws,fid,row.k,y,d);per[li].rem++;out.rem++}}}
   if(!out.rows){out.warn=cfg.rows?'Esas filas no tienen sectores programados en el nivel modelo.':'Ninguna fila de este frente tiene sectores programados en el nivel modelo. Escribe el primer sector (S1) en cada partida o usa «Cargar secuencia típica».';return out}
