@@ -145,7 +145,7 @@ async function csaCopyMany(){const X=csaCtx(),f=X.f;if(!f||!csEd()||!X.C||!X.C.p
   if(CSZ.dirty)csSzSave(true);const piso0=U.piso;let n=0;const fail=[];
   for(const p of T){U.piso=p.id;csaCtx();const r=await csaCopy(src,true);if(!r){fail.push(p.name);continue}const f2=csSzFr();if(!CSZ.v&&!csSzCur(f2))csSzNew(f2);await csSzApply(p.id,true);if(ctSecs(p.id,'E',f.id).length)n++;else fail.push(p.name)}
   U.piso=piso0;CSZ.v=null;CSZ.vid='';csaCtx();csSzDraw();
-  toast(`Sectores copiados a ${n} nivel${n===1?'':'es'}.`+(fail.length?` No se pudo en: ${fail.join(', ')}.`:'')+' Ya puedes continuar el tren tipo a esos niveles.')}
+  toast(`Sectores copiados a ${n} nivel${n===1?'':'es'}.`+(fail.length?` No se pudo en: ${fail.join(', ')}.`:'')+' Ya puedes proyectar el tren a esos niveles (Lookahead › Tren › ⇡ Proyectar).')}
 function csaCopyPop(btn){const X=csaCtx();if(!X.f)return;const L=csaSrcs(X.f,X.ref);if(!L.length){toast('Ningún otro nivel de este frente tiene sectores todavía.');return}const H={};L.forEach((p,i)=>{H['c'+i]=()=>csaCopy(p.id)});
   openPop(btn,L.map((p,i)=>`<button data-do="c${i}">${esc(p.name)}</button>`).join(''),H)}
 const csaVert=j=>Math.abs(j[2]-j[0])<=Math.abs(j[3]-j[1]);

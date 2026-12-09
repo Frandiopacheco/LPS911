@@ -4814,7 +4814,7 @@ html.csfs-on{overflow:hidden}
 .cstr thead .ctl{font-weight:600}.cstr thead .ctl .pn,.cstr thead .ctl .ex,.cstr thead .ctl span{color:var(--muted);font-size:11.5px;font-weight:600}
 .ctsq{flex:none;width:11px;height:11px;border-radius:3px;background:var(--c)}
 tr.csgr.ctfrh td{background:var(--accent-soft);border-bottom:2px solid var(--accent)}tr.ctfrh td.lab{padding:4px 10px}
-.ctfrn{font-size:14px}.ctfri{display:inline!important;margin-left:10px;font-weight:400!important;font-size:12px!important;white-space:nowrap!important}.ctftt{margin-left:10px;height:28px;font-size:12px;font-weight:400}
+.ctfrn{font-size:14px}.ctfri{display:inline!important;margin-left:10px;font-weight:400!important;font-size:12px!important;white-space:nowrap!important}.ctftt{margin-left:10px;height:28px;font-size:12px;font-weight:400}.ctftt+.ctftt{margin-left:0}
 .cstr td.d .csk.ktsc{background:var(--c);color:var(--ci)}
 .cstr td.d .csk{flex-direction:column;overflow:hidden;gap:0}
 .cstr td.d .csk small{display:block;font:500 8px/9px var(--f-mono);opacity:.85;letter-spacing:0}.cstr td.d .csk b{display:block;font:700 10.5px/12px var(--f-mono)}
@@ -4823,17 +4823,8 @@ tr.csgr.ctfrh td{background:var(--accent-soft);border-bottom:2px solid var(--acc
 .cstr td.d .csk .csl{position:absolute;right:1px;bottom:0;font:700 8px/9px var(--f-ui);font-style:normal}
 @media (max-width:1200px){.ctl .tcs,.ctl .tcd,.ctl .tcf{display:none}.cstr .ctl .ex{width:120px}}
 @media (max-width:760px){.cstr .lab{width:auto;min-width:0;max-width:none}.ctl .tci,.ctl .tcu,.ctl .tcm,.cstr .ctl .ex,.ctfri{display:none!important}.cstr .ctl .pn{width:130px}}
-.ttw{overflow:auto;flex:1;min-height:0;padding:12px}.kttov{padding:12px}.kttwin{background:var(--bg);color:var(--ink);border-radius:var(--r-dlg,14px);box-shadow:var(--sh-2,var(--shadow));width:min(1320px,100%);height:calc(100vh - 24px);height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden;animation:lps-pop var(--t,.18s) var(--ease,ease)}
-.kttwh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:15px}.kttwh .mu{font-size:12.5px}
-@media (max-width:760px){.kttov{padding:0}.kttwin{height:100vh;height:100dvh;border-radius:0}.kttwh .ib{min-height:40px}.ttw{padding:8px}}
-.ctmh{color:var(--warn);font-weight:600}.kttg{width:64px}.kttw{display:flex;flex-direction:column;gap:10px;max-width:1280px}.kttcard{padding:0;overflow:hidden}
-.ktth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.kttsp{flex:1}.kttl{display:inline-flex;align-items:center;gap:6px;font-size:13px}
-.kttsc{overflow:auto}table.kttt{border-collapse:collapse;font-size:13px;width:100%}.kttt th,.kttt td{border:1px solid var(--line);padding:2px 6px;white-space:nowrap}
-.kttt th{background:var(--panel);font:600 11px var(--f-mono,monospace);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:left}
-.kttt .kttm{width:40px;padding:0;text-align:center;border-right:0}.kttt .kttb{min-width:40px;min-height:36px;border:0;background:none;justify-content:center}.kttt .kttn{min-width:240px}.kttt .kttn .ci{width:100%}
-.kttt th.kttd{text-align:center;min-width:38px}.kttt td.kttc{min-width:38px;height:36px;padding:0;touch-action:none}.kttt.ed td.kttc{cursor:pointer}.kttt.ed td.kttc:hover{background:var(--panel)}
-.kttt td.kttc.on,.kttt.ed td.kttc.on:hover{background:var(--accent)}.kttt .kttadd td{border-style:dashed}.kttp{margin:0;padding:8px 12px;font-size:12.5px}.ktts{font-size:12px}
-table.ktts2{margin:8px 12px 0;width:auto;min-width:420px}.kttfr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctmh{color:var(--warn);font-weight:600}
+.ctseed{display:flex;flex-direction:column;gap:8px;padding:6px 8px;min-width:250px}.ctseed label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}.ctseed .ci{min-height:34px}
 .csatip{flex:1;min-width:0;font-size:12px;line-height:1.35}.csaver.si{color:var(--ok)}.csaver.no{color:var(--bad)}.csbal.ok{background:var(--ok-soft);color:var(--ok)}.csbal.warn{background:var(--warn-soft);color:var(--warn)}.csbal.bad{background:var(--bad-soft);color:var(--bad)}
 .csmet .csn{width:84px}
 @media (max-width:760px){.cstr .lab{width:150px;min-width:150px;max-width:150px}.trw{padding:6px}}

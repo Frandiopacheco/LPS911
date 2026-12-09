@@ -271,6 +271,57 @@ test('casco: Proyectar continúa la serie de cada fila (S1 en diagonal → todo 
   expect(errors).toEqual([]);
 });
 
+/* El tren tipo se arma en el Tren mismo (09-12-2026): secuencia típica en el primer sector, proyectar con ritmo y por filas; ya no hay ventana */
+test('casco: Tren › cargar la secuencia típica en el primer sector, proyectar (ritmo y solo unas filas) y copiar de otro frente', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  const lv = await page.evaluate(async () => {
+    const L = niveles(); await fcol('kfr').doc('frA').set({ name: 'Frente A', code: 'A', color: '#1D9E75', from: L[0].id, to: L[L.length - 1].id, order: 0, cua: {}, vac: 1 });
+    const b = db.batch(); for (const x of S.act.values()) b.delete(fcol('acts').doc(x.id)); await b.commit();
+    U.tab = 'look'; U.lkV = 'tren'; U.piso = ''; lkEdit(true); render(); return { p0: L[0].id, p1: L[1].id };
+  });
+  await expect.poll(() => page.evaluate(() => S.act.size)).toBe(0);
+  await expect(page.locator('#trw [data-cttt]')).toHaveCount(0);
+  await expect(page.locator('#fview button[data-v="tipo"]')).toHaveCount(0);
+  /* frente vacío: el botón está en la franja; pone cada partida en el primer sector del nivel, en su día */
+  await page.locator('#trw [data-ctsd="frA"]').click();
+  await expect(page.locator('#pop #ctsd_p')).toHaveValue(lv.p0);
+  await page.locator('#pop [data-do="go"]').click();
+  const n = await page.evaluate(() => ctTipica().length);
+  await expect.poll(() => page.evaluate(() => S.act.size)).toBe(n);
+  const sd = await page.evaluate(p0 => { const t = csTomorrow(); const A = ctSecs(p0, 'E', 'frA'); const T = ctTipica(); const X = [...S.act.values()];
+    return { s1: X.every(x => x.ambId === A[0].id), days: T.every(it => { const x = X.find(y => ctKey(y) === it.row.k); return x && x.days.join() === it.offs.map(o => o > 0 ? wshift(t, o) : t).join(); }),
+      mp: X.filter(x => x.metrado > 0).every(x => x.mp === x.metrado), model: (ctModelLv('frA') || {}).id }; }, lv.p0);
+  expect(sd.s1).toBe(true); expect(sd.days).toBe(true); expect(sd.mp).toBe(true); expect(sd.model).toBe(lv.p0);
+  await expect(page.locator('#trw [data-ctsd="frA"]')).toHaveCount(0);   /* ya tiene tren: el atajo queda solo en ⋯ */
+  /* cargar otra vez no pisa nada */
+  expect(await page.evaluate(p0 => { const P = ctSeedPlan('frA', p0, csTomorrow(), ctTipica()); return [P.ops.length, P.skip]; }, lv.p0)).toEqual([0, n]);
+  /* ritmo: por defecto un sector tras otro; «cada 2 días» separa los inicios dos días hábiles; «solo estas filas» no toca las demás */
+  const pr = await page.evaluate(l => { const R = ctRows('frA'); const k0 = ctTipica()[0].row.k; const x0 = [...S.act.values()].find(y => ctKey(y) === k0); const A = ctSecs(l.p0, 'E', 'frA');
+    const first = (cfg) => { const P = ctProjPlan('frA', { model: l.p0, to: l.p1, gap: 0, rep: true, ...cfg }); const o = P.ops.map(z => z.after || z.v || z).find(z => z && z.ambId === A[1].id && ctKey(z) === k0); return { d: o && o.days[0], n: P.ops.length }; };
+    const a = first({}), b = first({ rit: 2 }), c = first({ rows: new Set([k0]) });
+    return { run: x0.days.length, d0: x0.days[0], a, b, c, secs: A.length + ctSecs(l.p1, 'E', 'frA').length }; }, lv);
+  expect(pr.a.d).toBe(await page.evaluate(o => wshift(o.d0, o.run), pr));
+  expect(pr.b.d).toBe(await page.evaluate(o => wshift(o.d0, 2), pr));
+  expect(pr.c.n).toBe(pr.secs - 1); expect(pr.a.n).toBeGreaterThan(pr.c.n);
+  /* el botón ⇡ Proyectar de la franja abre la ventanita y proyecta */
+  await page.locator('#trw [data-ctpj="frA"]').click();
+  await page.locator('#ctp_to').selectOption(lv.p1);
+  await expect(page.locator('#ctp_prev')).toContainText('Se agregan');
+  await page.locator('#ctpm [data-ctp2="ok"]').click();
+  await expect.poll(() => page.evaluate(p1 => ctSecs(p1, 'E', 'frA').every(a => [...S.act.values()].some(y => y.ambId === a.id)), lv.p1)).toBe(true);
+  /* clic derecho en una celda: «Proyectar esta fila…» */
+  const cell = await page.evaluate(() => { const x = [...S.act.values()].find(y => ctKey(y) === ctTipica()[0].row.k && csAmbIdx(S.amb.get(y.ambId)) === 0); return { name: x.name, d: x.days[0] }; });
+  await page.locator(cellSel(cell.name, cell.d)).first().click({ button: 'right' });
+  await page.locator('.pop [data-do="pjr"]').click();
+  await expect(page.locator('#ctpt')).toContainText('una fila');
+  await page.keyboard.press('Escape');
+  /* otro frente toma el tren de este: mismas separaciones, en su primer sector */
+  const cp = await page.evaluate(l => { const it = ctSeedOf('frA'); return { n: it.length, min: Math.min(...it.flatMap(i => i.offs)), srcs: ctSeedSrcs('frB').map(f => f.id) }; }, lv);
+  expect(cp.n).toBe(n); expect(cp.min).toBe(0); expect(cp.srcs).toEqual(['frA']);
+  expect(errors).toEqual([]);
+});
+
 test('casco: publica las entregas como hitos del piso en Last Planner', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
