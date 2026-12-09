@@ -4887,7 +4887,8 @@ table.ktts2{margin:8px 12px 0;width:auto;min-width:420px}.kttfr{display:flex;fle
 .csszr input.ci.csn{width:64px}
 
 /* Casco › Lookahead › Tren editable (casco-tren.js) */
-.ctbar{min-height:36px;gap:6px 8px}
+.ctbar{gap:6px 8px;position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:40;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card,10px);box-shadow:var(--sh-2);padding:6px 10px}.ctbar:empty{display:none}
+@media (max-width:760px){.ctbar{bottom:76px}}
 .ctbar>b{font-size:13px}
 .csk.ctsel{outline:2px solid var(--accent);outline-offset:1px;z-index:1}
 .cstr tr.ctrs td.lab{background:var(--accent-soft)}
