@@ -85,16 +85,22 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* ---------- tocar un aviso: abre la ficha de la actividad en Campo ---------- */
 /* tocar un aviso: abre el resumen de la actividad en solo lectura (decisión del dueño: el aviso solo informa; reanudar y
    verificar se hacen en Campo), con un botón a la hoja de Detenciones del día */
-function pushGo(aid,d){if(!aid)return;let n=0;
+function pushGo(aid,d,ns){if(!aid)return;let n=0,nm=0;
   const go=()=>{if(!ready||!me){if(++n<100)setTimeout(go,300);return}
+    /* el aviso dice de qué módulo es ('cs' Casco, 'lp' Last Planner): si la ventana está en el otro, se pasa a ese (recarga) y la
+       ficha se abre al volver; sin acceso al módulo, se avisa en vez de buscarla donde no está */
+    if((ns==='cs'||ns==='lp')&&(ns==='cs')!==CS()){const m=ns==='cs'?'cas':'lps';if(typeof modOk!=='function'||!modOk(m)){/* al abrir, todavía puede no saberse si la obra tiene Casco */if(++nm<12){setTimeout(go,400);return}}
+      if(typeof modOk==='function'&&modOk(m)){try{sessionStorage.setItem('lps.det',JSON.stringify({aid,d:d||'',ns}))}catch(e){}goMod(m)}else toast(ns==='cs'?'Esa detención es del módulo Casco, que no tienes habilitado.':'Esa detención es de Last Planner.');return}
     if(!S.act.get(aid)){toast('Esa actividad ya no está en el lookahead.');return}
     if(typeof goMod==='function'&&offLps())goMod(LPM());
     /* abierta desde el aviso, la app aún no pidió los reportes en vivo del día: la ficha se completa sola cuando llegan */
     if(typeof ensureDaily==='function')ensureDaily(d||todayIso());
     setTimeout(()=>{if(typeof dashPop==='function')dashPop(aid,d||todayIso(),'<div class="kbtns"><button class="kbig ghost" data-jor="opendet">📊 Ver todas las detenciones de hoy</button></div>')},150)};
   go()}
-{const q=new URLSearchParams(location.search);const aid=q.get('det');if(aid){const d=q.get('d')||'';try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}pushGo(aid,/^\d{4}-\d\d-\d\d$/.test(d)?d:'')}}
-if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(m.t==='det')pushGo(m.aid,m.d)});
+{const q=new URLSearchParams(location.search);const aid=q.get('det');if(aid){const d=q.get('d')||'';const ns=['cs','lp'].includes(q.get('ns'))?q.get('ns'):'';try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}pushGo(aid,/^\d{4}-\d\d-\d\d$/.test(d)?d:'',ns)}
+  /* ficha pendiente tras cambiar de módulo por un aviso */
+  else{let p=null;try{p=JSON.parse(sessionStorage.getItem('lps.det')||'null');sessionStorage.removeItem('lps.det')}catch(e){}if(p&&p.aid&&(p.ns==='cs')===CS())pushGo(p.aid,p.d,p.ns)}}
+if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(m.t==='det')pushGo(m.aid,m.d,m.ns)});
 /* botón 🔔 arriba (responsables de piso y administrador) y renovación del registro al entrar */
 function pushTop(){const b=$('#bpush');if(!b)return;const ok=pushRole()&&!(typeof IN_FRAME!=='undefined'&&IN_FRAME);if(b.hidden!==!ok)b.hidden=!ok;b.classList.toggle('on',ok&&pushActive());
   if(ok&&!PUSH_REF){PUSH_REF=true;setTimeout(pushRefresh,4000)}}

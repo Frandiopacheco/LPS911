@@ -35,7 +35,9 @@ const store={get(k,d){try{const v=localStorage.getItem('lps911.'+(CS()?'cs.':'')
 
 /* ---------- estado ---------- */
 let FDB=null;/* todas las rutas de datos pasan por aquí (preparación multiempresa: luego será obras/<id>/<colección>) */
-const fcol=n=>(db||FDB).collection(DNS&&!DSHARED.has(n)?DNS+n:n);
+/** nombre real de la colección en la base (con cs_ en Casco, salvo las compartidas): lo usa también la carga por la API REST */
+const fcolName=n=>DNS&&!DSHARED.has(n)?DNS+n:n;
+const fcol=n=>(db||FDB).collection(fcolName(n));
 /** colección de Last Planner (sin prefijo) aunque se esté en Casco: la entrega de un sector a Arquitectura escribe sus hitos */
 const fcolLp=n=>(db||FDB).collection(n);
 const PLANO_SRC='plano.js?v=33';
@@ -97,6 +99,8 @@ const modRole=m=>{if(!me)return false;if(me.role==='admin')return true;const l=m
 function modSub(){let un=null;const open=()=>{un=fcolLp('meta').doc('mods').onSnapshot(d=>{/* sin conexión y sin copia local del documento: no es «apagado», todavía no se sabe (se conserva lo último conocido) */
       if(d&&!d.exists&&d.metadata&&d.metadata.fromCache)return;
       const v=d&&d.exists?(d.data()||{}):{};MODCFG={ava:v.ava,cas:v.cas,pla:v.pla};try{localStorage.setItem('lps.mods',JSON.stringify(MODCFG))}catch(e){}
+      /* si a este rol le acaban de habilitar Casco, la lectura del arranque fue denegada: se vuelve a mirar si la obra tiene Casco */
+      if(!CASCO_ON)cascoProbe();
       /* dentro de Casco nada más lo revisa: si a este rol se le quitó Casco, vuelve a Last Planner */
       if(CS()&&me&&!modOk('cas')){let ok=false;try{localStorage.removeItem('lps.ns');ok=localStorage.getItem('lps.ns')!=='cs'}catch(e){}
         if(ok)setTimeout(()=>location.reload(),1500);/* un momento, para que termine de guardarse lo que estuviera en curso; si no se pudo cambiar de espacio no se recarga (sería un bucle) */return}
@@ -116,6 +120,8 @@ const avaReg=()=>!!me&&canAva()&&(me.role==='admin'||me.role==='editor'||me.role
 /* módulos de la app: [id, nombre] de los que este usuario puede abrir (el selector aparece si hay más de uno) */
 /* Casco: lo ve quien ve Last Planner (menos el capataz) cuando la obra ya tiene Casco (cs_meta/project, CASCO_ON); el administrador siempre, para crearlo */
 let CASCO_ON=CS();
+/** ¿la obra ya tiene Casco? Se mira al entrar y otra vez cuando «Módulos por rol» habilita Casco a este rol con la sesión abierta */
+function cascoProbe(){if(!db||!me||CS()||!canLps()||me.role==='capataz'||!modRole('cas'))return;fcolLp('cs_meta').doc('project').get().then(d=>{const on=!!(d&&d.exists);if(on!==CASCO_ON){CASCO_ON=on;modselApply()}}).catch(()=>{})}
 const LPM=()=>CS()?'cas':'lps';
 /* Planos: el control por rol va aquí y no en canPla(), que también habilita las láminas dentro de Last Planner (▦ del Lookahead, Capas del Plan diario) */
 const modOk=m=>m==='tar'?canTar():m==='pla'?canPla()&&modRole('pla'):m==='ava'?canAva():m==='cas'?canLps()&&me.role!=='capataz'&&(CASCO_ON||me.role==='admin')&&modRole('cas'):canLps();
@@ -425,7 +431,7 @@ const op=(col,id,after)=>({col,id,before:clone(getDoc(col,id)),after:after?clone
 function apply(ops,label,after){ops=ops.filter(Boolean);if(!ops.length)return;const CLM=typeof cliTabOn==='function'&&cliTabOn();
   /* pestaña Cliente: solo actividades (lo demás lo rechaza cliPut con aviso; no entra al deshacer) */
   if(CLM){ops=ops.filter(o=>o.col==='acts');if(!ops.length){toast('En la versión cliente solo se cambian las actividades: pisos, sectores y ambientes vienen del lookahead interno.');requestRender();return}}
-  if(!CLM&&typeof lockGuard==='function'&&!lockGuard(ops,()=>apply(ops,label,after)))return false;ops.forEach(o=>put(o.col,o.id,o.after));ops.label=label||'';if(!CLM&&typeof lhLog==='function')ops.lid=lhLog(ops,label);undoS.push(ops);if(undoS.length>150)undoS.shift();redoS.length=0;updUndo();requestRender();if(label)toast(label,'Deshacer',()=>{if((typeof cliTabOn==='function'&&cliTabOn())!==CLM){toast('Ese cambio es de la otra pestaña (Lookahead / Cliente): vuelve a ella para deshacerlo.');return}undo()});if(!CLM&&typeof mxApplyWarn==='function')mxApplyWarn(ops);if(after)after()}
+  if(!CLM&&typeof lockGuard==='function'&&!lockGuard(ops,()=>apply(ops,label,after)))return false;ops.forEach(o=>put(o.col,o.id,o.after));ops.label=label||'';ops.strict=U.tab==='look';if(!CLM&&typeof lhLog==='function')ops.lid=lhLog(ops,label);undoS.push(ops);if(undoS.length>150)undoS.shift();redoS.length=0;updUndo();requestRender();if(label)toast(label,'Deshacer',()=>{if((typeof cliTabOn==='function'&&cliTabOn())!==CLM){toast('Ese cambio es de la otra pestaña (Lookahead / Cliente): vuelve a ella para deshacerlo.');return}undo()});if(!CLM&&typeof mxApplyWarn==='function')mxApplyWarn(ops);if(after)after()}
 function canon(o){if(o==null)return'null';if(Array.isArray(o))return'['+o.map(canon).join(',')+']';if(typeof o==='object')return'{'+Object.keys(o).filter(k=>k!=='id').sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}';return JSON.stringify(o)}
 function replay(g,from,to,done){let skipped=0;for(const o of g){const cur=getDoc(o.col,o.id);if(canon(cur)!==canon(o[from])){skipped++;continue}put(o.col,o.id,o[to]);if(done)done.push({col:o.col,id:o.id,before:o[from],after:o[to]})}return skipped}
 /* deshacer y rehacer también quedan en el historial (solo lo que de verdad se revirtió), con referencia al cambio original */
@@ -434,11 +440,11 @@ function undo(){if(!canWrite){toast('No puedes deshacer aquí: la edición está
   /* oct 2026: una decisión de propuesta que aún se está guardando: se deshace apenas se confirme (antes quedaba la base a medias) */
   if(g.wait&&!g.done){undoS.push(g);g.wait.then(()=>{g.done=true;if(undoS[undoS.length-1]===g)undo()});return}
   /* deshacer tampoco cambia un día ya cerrado (publicado) sin aviso: pasa por el mismo control que cualquier cambio */
-  if(typeof lockGuard==='function'&&!lockGuard(g.map(o=>({col:o.col,id:o.id,before:o.after,after:o.before})),()=>undo())){undoS.push(g);return}const dn=[];const sk=replay(g.slice().reverse(),'after','before',dn);if(!(typeof cliTabOn==='function'&&cliTabOn()))replayLog(g,dn,true);redoS.push(g);updUndo();requestRender();
+  if(typeof lockGuard==='function'&&!lockGuard(g.map(o=>({col:o.col,id:o.id,before:o.after,after:o.before})),()=>undo(),g.strict)){undoS.push(g);return}const dn=[];const sk=replay(g.slice().reverse(),'after','before',dn);if(!(typeof cliTabOn==='function'&&cliTabOn()))replayLog(g,dn,true);redoS.push(g);updUndo();requestRender();
   toast(sk?`Deshecho en parte: ${sk} cambio(s) no se revirtieron porque otra persona los modificó después`:'Cambio deshecho','Rehacer',redo);
   /* una propuesta aceptada vuelve a pendientes al deshacer (propuestas.js) */
   if((g.prop||g.props)&&!sk&&typeof propUndoHook==='function')propUndoHook(g,true)}
-function redo(){if(!canWrite)return;const g=redoS.pop();if(!g)return;if(typeof lockGuard==='function'&&!lockGuard(g,()=>redo())){redoS.push(g);return}const dn=[];const sk=replay(g,'before','after',dn);if(!(typeof cliTabOn==='function'&&cliTabOn()))replayLog(g,dn,false);undoS.push(g);updUndo();requestRender();if(sk)toast(`${sk} cambio(s) no se rehicieron porque otra persona los modificó`);if((g.prop||g.props)&&!sk&&typeof propUndoHook==='function')propUndoHook(g,false)}
+function redo(){if(!canWrite)return;const g=redoS.pop();if(!g)return;if(typeof lockGuard==='function'&&!lockGuard(g,()=>redo(),g.strict)){redoS.push(g);return}const dn=[];const sk=replay(g,'before','after',dn);if(!(typeof cliTabOn==='function'&&cliTabOn()))replayLog(g,dn,false);undoS.push(g);updUndo();requestRender();if(sk)toast(`${sk} cambio(s) no se rehicieron porque otra persona los modificó`);if((g.prop||g.props)&&!sk&&typeof propUndoHook==='function')propUndoHook(g,false)}
 function updUndo(){$('#bundo').disabled=!undoS.length||!canWrite;$('#bredo').disabled=!redoS.length||!canWrite}
 
 /* ---------- toast & popover ---------- */
@@ -586,7 +592,7 @@ async function startSession(u,fdb){
   me.rsig=roleSig(m.data());me.realAdmin=m.data().role==='admin'||isOwnerEmail(me.email);const md=vaApply(m.data());me.role=(md.role==='planner'?'lector':md.role)||'lector';/* planner: rol del plan maestro (retirado, oct 2026): ve como lector */me.sc=md.sc||'';me.scs=memScs(md);me.area=md.area||'';me.cli=md.cli===true;me.tpub=md.tpub===true;me.tasis=md.tasis===true;if(me.role!=='capataz')U.tab='hoy';{const ht=location.hash.slice(1);if(['hoy','dash','look','pull','mat','restr','plan','mapa','campo','cap','lib','ind','prod','planos','cfg','team'].includes(ht)){U.tab=ht;U.mod=LPM()}else if(TAR_TABS.includes(ht)){U.tab=ht;U.mod='tar'}}
   /* módulo: el de solo tareo siempre en Tareo; el resto vuelve al último que usó si puede verlo (render() lleva a la pestaña inicial) */
   if(TAR_ONLY())U.mod='tar';else if(!offLps()||!modOk(U.mod))U.mod=LPM();isAdmin=me.role==='admin';canWrite=isAdmin||me.role==='editor';canDaily=canWrite||me.role==='campo';if(location.hash==='#plano')U.tab='mapa';if(me.role==='capataz')U.tab='cap';document.body.classList.toggle('cap-mode',me.role==='capataz');
-  db=fdb;hideLogin();if(!TAR_ONLY())modSub();if(!CS()&&canLps()&&me.role!=='capataz')fcolLp('cs_meta').doc('project').get().then(d=>{CASCO_ON=!!(d&&d.exists);modselApply()}).catch(()=>{});$('#blogout').hidden=false;$('#tabTeam').hidden=false;
+  db=fdb;hideLogin();if(!TAR_ONLY())modSub();cascoProbe();$('#blogout').hidden=false;$('#tabTeam').hidden=false;
   $('#meBox').textContent=(md.name||me.email)+' · '+(ROLE[me.role]||me.role)+(me.role==='campo'&&me.tasis?' y asistente de tareo':'');
   /* los roles de solo tareo no cargan nada de Last Planner (en el celular pesa y las reglas no se lo permiten) */
   if(!TAR_ONLY()){for(const[col,k]of Object.entries(COLS))subCol(col,k,true);
@@ -718,12 +724,16 @@ function lockWhy(d,pid){const o=dplanOf(d,pid);if(d<todayIso())return'ya pasó';
 /* oct 2026 (decidido con el dueño): desde la pestaña Lookahead, hoy y los días pasados solo los cambia el administrador (strict),
    aunque ya tengan registro de campo. Campo y el Plan diario siguen con la regla de antes (reprogramar un «No va», pasar el saldo). */
 function lockHits(ops,strict){const H=[];const t=todayIso();for(const o of ops){if(!o||o.col!=='acts')continue;const b=o.before||{},a=o.after||{};const pid=pisoOfAmb(a.ambId||b.ambId);if(!pid)continue;
-    const bd=new Set(b.days||[]),ad=new Set(a.days||[]);const T=new Set();ad.forEach(d=>{if(!bd.has(d))T.add(d)});bd.forEach(d=>{if(!ad.has(d))T.add(d)});
+    /* Casco (auditoría 09-12-2026): archivar una actividad es sacarla de sus días; si alguno ya está publicado en el Plan diario, pasa
+       por el mismo control que quitar ese día (antes se archivaba sin aviso y Campo dejaba de ofrecerla). Lo pasado no entra aquí, y hoy
+       solo si el plan de hoy está publicado (sin publicar se archiva como en Last Planner). */
+    const gone=CS()&&!!a.arch&&!b.arch;
+    const bd=new Set(b.days||[]),ad=new Set(gone?[]:a.days||[]);const T=new Set();ad.forEach(d=>{if(!bd.has(d))T.add(d)});bd.forEach(d=>{if(!ad.has(d))T.add(d)});
     const bq=b.qty||{},aq=a.qty||{};new Set([...Object.keys(bq),...Object.keys(aq)]).forEach(d=>{if(canon(bq[d]??null)!==canon(aq[d]??null))T.add(d)});
-    for(const d of T)if((strict&&d<=t)||(dayLocked(d,pid)&&!recReal(d,o.id)))H.push({d,pid,id:o.id})}return H}
+    for(const d of T){if(gone&&d===t&&!(dplanOf(d,pid)||{}).ids)continue;if((strict&&!gone&&d<=t)||(dayLocked(d,pid)&&!recReal(d,o.id)))H.push({d,pid,id:o.id})}}return H}
 /* se llama desde apply: false = no se aplica. El administrador puede seguir (queda registrado en el día). */
 let LKOK=false;
-function lockGuard(ops,retry){if(!me)return true;if(typeof cliTabOn==='function'&&cliTabOn())return true;/* en modo propuesta el SC solo arma su propuesta: el cierre se revisa al aceptarla */if(typeof PM==='function'&&PM())return true;const H=lockHits(ops,U.tab==='look');if(!H.length)return true;const ds=[...new Set(H.map(h=>h.d))].sort();const lab=ds.map(d=>fmtD(d)).join(', ');
+function lockGuard(ops,retry,strict){if(!me)return true;if(typeof cliTabOn==='function'&&cliTabOn())return true;/* en modo propuesta el SC solo arma su propuesta: el cierre se revisa al aceptarla */if(typeof PM==='function'&&PM())return true;/* strict: un cambio nacido en el Lookahead conserva esa protección al deshacerlo o rehacerlo desde otra pestaña */const H=lockHits(ops,strict||U.tab==='look');if(!H.length)return true;const ds=[...new Set(H.map(h=>h.d))].sort();const lab=ds.map(d=>fmtD(d)).join(', ');
   if(isAdmin){if(!LKOK){uiAsk({title:`El plan del ${lab} ya está cerrado`,text:`${lockWhy(ds[0],H[0].pid)}.`,note:'Como administrador puedes cambiarlo igual: quedará registrado en el día. El PPC del día se sigue midiendo contra lo que se publicó.',ok:'Cambiarlo igual',tone:'warn'}).then(ok=>{if(ok&&retry){LKOK=true;try{retry()}finally{LKOK=false}}});return false}
     for(const k of new Set(H.map(h=>h.d+'_'+h.pid))){const[d,pid]=[k.slice(0,10),k.slice(11)];dplanLog(d,pid,{t:NOW(),by:me.email,n:me.name||me.email,what:'cambio en el lookahead'})}return true}
   toast(`El plan del ${lab} ya está cerrado (${lockWhy(ds[0],H[0].pid)}): no se reprograma. ${ds[0]>todayIso()?'Para corregirlo, deshaz la publicación en el Plan diario.':'Registra el cumplimiento en Campo y reprograma desde mañana. En el lookahead, hoy y los días pasados solo los cambia un administrador.'}`);return false}

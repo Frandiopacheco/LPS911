@@ -830,22 +830,24 @@ function avisoNo(p, live, e, now = Date.now()) {
   if (live.close && live.close.t && e.t >= live.close.t - 60000) return 'reportado al cierre';
   return '';
 }
-/* a quién: members [{id, role, pisos, off}], prefs { correo: { pisos: [] } } (solo administradores) */
-function avisoDestinos(members, pid, by, prefs = {}) {
+/* a quién: members [{id, role, pisos, off}], prefs { correo: { pisos: [] } } (solo administradores).
+   rolesMod: solo para un aviso de Casco, los roles que tienen Casco en Equipo › Módulos (meta/mods.cas; sin lista, ninguno):
+   a un editor sin el módulo no le llega (las reglas tampoco le dejan leer Casco). Sin rolesMod (Last Planner), como siempre. */
+function avisoDestinos(members, pid, by, prefs = {}, rolesMod = null) {
   const out = new Set(); const seen = new Set();
   const admOk = em => { const f = prefs[em] && Array.isArray(prefs[em].pisos) && prefs[em].pisos.length ? prefs[em].pisos : null; return !f || f.includes(pid); };
   for (const m of members || []) {
     if (!m || !m.id) continue; const em = String(m.id).toLowerCase(); seen.add(em);
     if (m.off === true && em !== OWNER) continue;
     if (m.role === 'admin' || em === OWNER) { if (admOk(em)) out.add(em); continue; }
-    if (m.role === 'editor' && Array.isArray(m.pisos) && m.pisos.includes(pid)) out.add(em);
+    if (m.role === 'editor' && Array.isArray(m.pisos) && m.pisos.includes(pid) && (rolesMod === null || rolesMod.includes('editor'))) out.add(em);
   }
   if (!seen.has(OWNER) && admOk(OWNER)) out.add(OWNER);
   out.delete(String(by || '').toLowerCase());
   return [...out].filter(em => em.includes('@'));
 }
 /* texto del aviso (los datos de un push web van como texto) */
-function avisoTexto({ aid, date, e, act, amb, piso, con, lvMot }) {
+function avisoTexto({ aid, date, e, act, amb, piso, con, lvMot, ns }) {
   const mot = String(e.m || 'Detenido');
   let note = String(e.x || '');
   if (!note && lvMot && String(lvMot).indexOf(' — ') > 0) note = String(lvMot).slice(String(lvMot).indexOf(' — ') + 3).trim();
@@ -853,7 +855,8 @@ function avisoTexto({ aid, date, e, act, amb, piso, con, lvMot }) {
   return {
     title: `⏸ Detenido${pl ? ' · ' + pl : ''} · ${(con && con.name) || '—'}`,
     body: `${(act && act.name) || 'Actividad'} · ${(amb && amb.name) || ''}\n${mot}${note ? ' — ' + note : ''} · ${limaHM(e.t)}`,
-    tag: 'det-' + aid, aid: String(aid), d: String(date), url: `./?det=${encodeURIComponent(aid)}&d=${date}`
+    /* ns: de qué módulo es la actividad ('cs' Casco, 'lp' Last Planner), para abrir la ficha en el que corresponde */
+    tag: 'det-' + aid, aid: String(aid), d: String(date), ns: ns ? 'cs' : 'lp', url: `./?det=${encodeURIComponent(aid)}&d=${date}&ns=${ns ? 'cs' : 'lp'}`
   };
 }
 

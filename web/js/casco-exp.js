@@ -46,7 +46,7 @@ async function csxPdf(){const R=csxData();if(!R||!R.FR.length){toast('No hay fre
     for(const F of R.FR){F.sec.forEach((q,i)=>{const m=F.dig[i];body.push([F.f.name,q.n,csxN(csxAr(m)),F.vd[i]>0.05?csxN(F.vd[i]):'—',csxN(m.ver.conc),csxN(m.hor),csxN(m.vig.enc+m.los.enc)])});
       const m=F.tot;body.push([{content:`Total ${F.f.name}`,colSpan:2,styles:{fontStyle:'bold'}},...[csxAr(m),null,m.ver.conc,m.hor,m.vig.enc+m.los.enc].map(x=>({content:x==null?'':csxN(x),styles:{fontStyle:'bold'}}))])}
     doc.autoTable({startY:20,margin:{left:Mg,right:Mg},head:[['Frente','Sector','m²','Huecos m²','m³ verticales','m³ techo','Encofrado m²']],body,styles:{fontSize:9,cellPadding:1.6},headStyles:{fillColor:[28,74,94]},columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}},didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right'}});
-    const jb=[];for(const F of R.FR)F.J.forEach((j,i)=>{const q=F.QJ[i];jb.push([F.f.name,'J'+(i+1),q.viol?'Consultar al proyectista':'Cumple 6.4.4 y 6.4.5',csxJd(q)])});
+    const jb=[];for(const F of R.FR)F.J.forEach((j,i)=>{const q=F.QJ[i];jb.push([F.f.name,'J'+(i+1),csaVer(q).t,csxJd(q)])});
     if(jb.length){let y=doc.lastAutoTable.finalY+12;if(y>H-40){doc.addPage();y=16}doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Juntas · E.060 6.4.4 (tercio central) y 6.4.5',Mg,y);
       doc.autoTable({startY:y+4,margin:{left:Mg,right:Mg},head:[['Frente','Junta','Veredicto','Detalle']],body:jb,styles:{fontSize:9,cellPadding:1.6},headStyles:{fillColor:[28,74,94]},didParseCell:d=>{if(d.section==='body'&&d.column.index===2)d.cell.styles.textColor=/^Cumple/.test(d.cell.raw)?[21,128,61]:[185,28,28]}})}
     doc.save(csxFile(R,'pdf'));toast('PDF descargado')}catch(e){toast('No se pudo generar el PDF: '+(e&&e.message||e))}}
@@ -55,7 +55,9 @@ async function csxPdf(){const R=csxData();if(!R||!R.FR.length){toast('No hay fre
 function csxDxfText(R){const D=R.D,M=D.M,mpp=M.mpp,f=D.f;const G=typeof plDxfLam==='function'?plDxfLam(R.X.lam):null;const EJ=(G&&G.ej)||[];
   /* origen: cruce del primer eje vertical (más a la izquierda) con el primer eje horizontal (más abajo) */
   let ox=null,oy=null,org='';const ver=EJ.filter(e=>Math.abs(e.p[2]-e.p[0])<Math.abs(e.p[3]-e.p[1])).sort((a,b)=>a.p[0]-b.p[0])[0],hor=EJ.filter(e=>Math.abs(e.p[2]-e.p[0])>=Math.abs(e.p[3]-e.p[1])).sort((a,b)=>b.p[1]-a.p[1])[0];
-  if(ver&&hor){ox=(ver.p[0]+ver.p[2])/2;oy=(hor.p[1]+hor.p[3])/2;org=`cruce de los ejes ${ver.n} y ${hor.n}`}
+  /* el cruce de las dos rectas (con ejes inclinados, el punto medio de cada una no es el cruce y todo el DXF salía corrido) */
+  const cx=ver&&hor?(()=>{const p=ver.p,q=hor.p,d1x=p[2]-p[0],d1y=p[3]-p[1],d2x=q[2]-q[0],d2y=q[3]-q[1],den=d1x*d2y-d1y*d2x;if(Math.abs(den)<1e-9)return null;const t=((q[0]-p[0])*d2y-(q[1]-p[1])*d2x)/den;return{x:p[0]+d1x*t,y:p[1]+d1y*t}})():null;
+  if(cx){ox=cx.x;oy=cx.y;org=`cruce de los ejes ${ver.n} y ${hor.n}`}
   else{ox=Infinity;oy=-Infinity;for(const F of R.FR)for(let i=0;i+1<F.c.pts.length;i+=2){ox=Math.min(ox,F.c.pts[i]);oy=Math.max(oy,F.c.pts[i+1])}org='esquina inferior izquierda del conjunto de frentes'}
   const k=mpp/f;const r=v=>(Math.round(v*1000)/1000).toString();const X=x=>r((x-ox)*k),Y=y=>r((oy-y)*k);const asc=t=>String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/²/g,'2').replace(/³/g,'3').replace(/[^\x20-\x7E]/g,'');
   const LY=[['CSZ-FRENTE',5],['CSZ-SECTOR',3],['CSZ-JUNTA',1],['CSZ-TEXTO',7],['REF-EJES',8],['REF-COLUMNAS',8],['REF-VIGAS',9],['REF-CONTORNO',8]];const o=[];const w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(String(a[i]),String(a[i+1]))};

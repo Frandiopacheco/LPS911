@@ -113,7 +113,7 @@ async function csSeqTip(){if(!csEd())return;const D=csSeqDiff();if(!D.length){to
   csCats().filter(c=>c.grp!=='E').forEach((c,i)=>b.set(fcol('mcat').doc(c.id),{tr:CS_DEMO_CAT.filter(r=>r[2]==='E').length+1+i},{merge:true}));
   try{await b.commit();toast('Secuencia típica aplicada al catálogo. Revisa los ejecutores y vuelve a generar el tren desde mañana.')}catch(e){toast('No se pudo: '+(e&&e.code||e))}}
 async function csCatTip(){if(!csEd()||csCats().length)return;if(!(await uiAsk({title:'Cargar catálogo típico',text:`Se agregan ${CS_DEMO_CAT.length} partidas típicas (estructura, escalera, albañilería, tabiques, tarrajeo y entrega) con su secuencia, rendimientos y metrados de referencia. Luego asigna los ejecutores y ajusta los valores a tu obra.`,ok:'Cargar'})))return;
-  const b=db.batch(),t=NOW();CS_DEMO_CAT.forEach(([k,name,grp,,und,mets,rend,off,dur,vac,ent],i)=>b.set(fcol('mcat').doc('k-'+k),{ref:'k-'+k,name,grp,sc:'',und,mets,rend,rat:CS_RAT[k]??null,off,dur,vac:!!vac,ent:!!ent,tr:i+1,ord:i+1,cl:'t',al:[mnk(name)],by:me.email,t},{merge:true}));
+  const b=db.batch(),t=NOW();CS_DEMO_CAT.forEach(([k,name,grp,,und,mets,rend,off,dur,vac,ent],i)=>b.set(fcol('mcat').doc('k-'+k),{ref:'k-'+k,name,grp,sc:'',und,mets,rend,rat:CS_RAT[k]??null,off,dur,vac:!!vac,ent:!!ent,tr:i+1,ord:i+1,cl:'t',al:[mnk(name)],by:me.email,t,/* si «Vaciar Casco» la había archivado, vuelve a estar activa */arch:firebase.firestore.FieldValue.delete()},{merge:true}));
   try{await b.commit();toast('Catálogo típico cargado')}catch(e){toast('No se pudo: '+(e&&e.code||e))}}
 async function csCatDel(id){const c=MX.cat.get(id);if(!c)return;if(!(await uiAsk({title:'Quitar del catálogo',text:`«${c.name}» deja de usarse en el generador. Las actividades ya programadas no cambian.`,ok:'Quitar',tone:'warn'})))return;
   fcol('mcat').doc(id).set({arch:{t:NOW(),by:me.email,n:me.name||me.email}},{merge:true}).then(()=>toast('Quitada del catálogo')).catch(e=>toast('No se pudo: '+(e&&e.code||e)))}
@@ -146,7 +146,7 @@ async function csDemo(){if(!isAdmin||window.LPS_ENV!=='pruebas')return;if(csHasD
   const proj=S.meta.get('project')?{}:await csLpProject();W.push(['meta','project',{...proj,casco:true,cascoDemo:true,name:proj.name||P().name||'Obra · Casco'}]);
   CS_DEMO_CON.forEach(([id,name,color,casa,partida])=>W.push(['contractors',id,{name,color,casa,partida}]));
   const cid=k=>'k-'+k;
-  CS_DEMO_CAT.forEach(([k,name,grp,sc,und,mets,rend,off,dur,vac,ent],i)=>W.push(['mcat',cid(k),{ref:cid(k),name,grp,sc,und,mets,rend,rat:CS_RAT[k]??null,off,dur,vac:!!vac,ent:!!ent,tr:i+1,ord:i+1,cl:'t',al:[mnk(name)],by,t}]));
+  CS_DEMO_CAT.forEach(([k,name,grp,sc,und,mets,rend,off,dur,vac,ent],i)=>W.push(['mcat',cid(k),{ref:cid(k),name,grp,sc,und,mets,rend,rat:CS_RAT[k]??null,off,dur,vac:!!vac,ent:!!ent,tr:i+1,ord:i+1,cl:'t',al:[mnk(name)],by,t,/* archivada por «Vaciar Casco»: vuelve a estar activa (sin esto el ejemplo quedaba sin tren) */arch:firebase.firestore.FieldValue.delete()}]));
   const LV=[{id:'n0',name:'Sótano',code:'SÓT',tc:'TS',pc:'PS'}];for(let n=1;n<=8;n++)LV.push({id:'n'+n,name:'Nivel '+n,code:'N'+n,tc:'T'+n,pc:'P'+n});
   const met=(s,k)=>{const c=CS_DEMO_CAT.find(x=>x[0]===k);return!c||c[5]==null?null:Math.round(c[5]*CS_DEMO_WA[s]*10)/10};
   LV.forEach((p,i)=>{W.push(['pisos',p.id,{name:p.name,code:p.code,tc:p.tc,pc:p.pc,order:i}]);
@@ -171,12 +171,12 @@ let CS_DEMO_GEN=false;
    las reglas no dejan borrar (lhlog, mlog, mver) y todo lo compartido (equipo, módulo Planos, Tareo). Opcional: ejecutores y
    catálogo (el catálogo se archiva: las reglas no permiten borrar mcat). También borra las entregas que Casco publicó como
    hitos en Last Planner (hitos con cs:true), que quedarían huérfanas. Pide escribir BORRAR y recarga la página al terminar. */
-const CS_VAC=['acts','ambientes','sectors','pisos','weeks','wsnap','restr','daily','fotos','live','lib','dplan','pdz','pzon','planos','laminas','lamimg','ksec','kcat','hitos','nprog','doneidx','pcrit','pav','pull','frev','pmet','lhidx','lhver','lkcom'];
+const CS_VAC=['acts','ambientes','sectors','pisos','weeks','wsnap','restr','daily','fotos','live','lib','dplan','pdz','pzon','planos','laminas','lamimg','ksec','kfr','ktr','kmet','kcat','hitos','nprog','doneidx','pcrit','pav','pull','frev','pmet','lhidx','lhver','lkcom'];
 async function csDelCol(col,ref,keep){const sn=await ref.get();const ids=sn.docs.filter(d=>!keep||keep(d.data())).map(d=>d.id);
   for(let i=0;i<ids.length;i+=400){const b=db.batch();ids.slice(i,i+400).forEach(id=>b.delete(ref.doc(id)));await b.commit()}return ids.length}
 async function csVaciar(){if(!isAdmin||window.LPS_ENV!=='pruebas'||!CS()||DNS!=='cs_')return;
   const o={con:true,cat:false};
-  const html=`<p style="margin:0 0 8px">Se borran <b>definitivamente</b> (no van a la Papelera) los niveles, sectores y actividades de Casco, y todo lo registrado en ellos: semanas congeladas, restricciones, avance, plan diario, liberaciones, láminas de Sectorización, versiones del asistente de sectorización y las entregas publicadas en Last Planner.</p>
+  const html=`<p style="margin:0 0 8px">Se borran <b>definitivamente</b> (no van a la Papelera) los niveles, sectores y actividades de Casco, y todo lo registrado en ellos: semanas congeladas, restricciones, avance, plan diario, liberaciones, láminas de Sectorización, frentes y versiones de sectorización, filas propias del Tren, planillas de Metrados y las entregas publicadas en Last Planner.</p>
     <label class="chk" style="display:flex;margin:4px 0"><input type="checkbox" id="csvCon" checked> Borrar también los ejecutores (${S.con.size})</label>
     <label class="chk" style="display:flex;margin:4px 0"><input type="checkbox" id="csvCat"> Quitar también el catálogo de casco (${csCats().length} partidas)</label>
     <p class="mu" style="margin:8px 0 0">Se conservan la configuración de Casco (semanas, calendario, horas de corte), el equipo, el módulo Planos y todo Last Planner.</p>`;
@@ -241,15 +241,31 @@ function csGenPlan(cfg){
 /* ---------- entrega por sector a Arquitectura (hitos de Last Planner) ---------- */
 const csEntActs=()=>[...S.act.values()].filter(x=>!x._del&&(x.days||[]).length&&(csCatOf(x)||{}).ent);
 const csEntCount=()=>csEntActs().length;
-async function csEntPublish(){if(!csEd())return;const L=csEntActs();if(!L.length){toast('No hay entregas programadas (partida con «Entrega» en el catálogo).');return}
-  let ok=0,skip=0,chg=0;const t=NOW();
+async function csEntPublish(){if(!csEd())return;
+  /* sin el catálogo cargado ninguna actividad figura como entrega: no se publica (ni se retira) nada a ciegas */
+  if(!MX.ld.cat){toast('El catálogo de Casco aún se está cargando: vuelve a intentarlo en un momento.');return}
+  const L=csEntActs();
+  let ok=0,skip=0,chg=0,ret=0;const t=NOW();const keep=new Set();
+  /* el «Cumplido» de una entrega antigua puede estar en días que la página aún no leyó (al entrar solo baja los últimos 14) */
+  {const d0=L.map(x=>x.days[x.days.length-1]).filter(d=>d<todayIso()).sort()[0];if(d0&&typeof ensureDaily==='function'){try{await ensureDaily(d0)}catch(e){}}}
   for(const x of L){const a=S.amb.get(x.ambId),s=csSecOf(a),p=S.pis.get(s&&s.pisoId);if(!p||!csLpOk(p)){skip++;continue}
     const d=x.days[x.days.length-1];const ref=fcolLp('hitos').doc('cs_'+x.id);let cur=null;try{const g=await ref.get();cur=g.exists?g.data():null}catch(e){}
-    const rc=recOf(d,x.id);const done=!!(rc&&rc.status==='ok');
+    keep.add('cs_'+x.id);const rc=recOf(d,x.id);const done=!!(rc&&rc.status==='ok');
     const doc={n:`Entrega de Casco · ${csPcOf(p)||p.name} ${a?a.code:''}`,tipo:'ini',d,d0:cur&&cur.d0||d,piso:csLpOk(p),st:done?'done':(cur&&cur.st)||'open',cs:true,csAct:x.id,by:me.email,bn:me.name||me.email,t};
     if(done)doc.real=d;const h=Array.isArray(cur&&cur.h)?cur.h.slice():[];if(cur&&cur.d&&cur.d!==d){h.push({from:cur.d,to:d,by:me.email,n:me.name||me.email,t});chg++}doc.h=h;
+    /* la retiró una publicación anterior y volvió a programarse: se repone (si la archivó una persona en Last Planner, se respeta) */
+    if(cur&&cur.arch&&cur.arch.cs)doc.arch=firebase.firestore.FieldValue.delete();
     try{await ref.set(doc,{merge:true});ok++}catch(e){toast('No se pudo publicar: '+(e&&e.code||e));return}}
-  toast(`${ok} entrega(s) publicada(s) en Last Planner${chg?` (${chg} con fecha nueva)`:''}${skip?` · ${skip} sin piso vinculado (Configuración › Casco)`:''}`)}
+  /* entregas publicadas antes que ya no existen en Casco (actividad archivada o sin días, nivel sin piso vinculado): su hito
+     abierto se archiva en Last Planner; antes quedaba vigente con la fecha vieja. Las cumplidas quedan como historia. */
+  try{const sn=await fcolLp('hitos').get();const arch={t,by:me.email||'',n:'Entrega retirada en Casco',cs:true};
+    const out=sn.docs.filter(g=>{const h=g.data()||{};return h.cs===true&&!h.arch&&h.st!=='done'&&!keep.has(g.id)});
+    /* se confirma con la lista a la vista: en Last Planner los hitos no tienen Papelera (vuelven al publicar de nuevo) */
+    if(out.length&&await uiAsk({title:`Retirar ${out.length} entrega(s) de Last Planner`,text:'Ya no están programadas en Casco (actividad archivada o sin días, o nivel sin piso vinculado). Sus hitos dejan de verse en el Lookahead de Arquitectura; si vuelven a programarse, se reponen al publicar.',list:out.slice(0,12).map(g=>`${(g.data()||{}).n||g.id} · ${fmtD((g.data()||{}).d)}`).concat(out.length>12?[`… y ${out.length-12} más`]:[]),ok:'Retirar',cancel:'Dejarlas',tone:'warn'}))
+      for(const g of out){await fcolLp('hitos').doc(g.id).set({arch},{merge:true});ret++}}
+  catch(e){toast('No se pudieron revisar las entregas retiradas: '+(e&&e.code||e))}
+  if(!ok&&!ret&&!skip){toast('No hay entregas programadas (partida con «Entrega» en el catálogo).');return}
+  toast(`${ok} entrega(s) publicada(s) en Last Planner${chg?` (${chg} con fecha nueva)`:''}${ret?` · ${ret} retirada(s) porque ya no están programadas`:''}${skip?` · ${skip} sin piso vinculado (Configuración › Casco)`:''}`)}
 
 /* ---------- asistente de sectorización (versiones por rango de niveles: cs_ksec) ---------- */
 const KSEC=new Map();let ksecSub=null;
@@ -283,6 +299,10 @@ function csGeoTarget(v,pid){const API=window.__plano;if(!API||!v.vista||!v.geo)r
   const b=API.basesOf(pid).find(x=>x.plb&&ref.plb&&x.plb.id===ref.plb.id);if(b)return{id:b.id,k:ref.w>0?b.w/ref.w:1};
   /* nivel con otra lámina alineada en Sectorización › Niveles (casco-niv.js, laminas.al): el dibujo pasa con la alineación */
   if(typeof csMap==='function'){const l=csLamOf(pid,v.grp);const m=l&&csMap(ref,l);if(m)return{id:l.id,m}}return null}
+/** id del grupo de sectores de un nivel, grupo y frente. Lleva la letra del frente; si ese id ya es de OTRO frente (dos frentes con la
+    misma letra: auditoría 09-12-2026, el segundo se quedaba con el grupo y las actividades del primero), usa el id del frente. */
+function csSecSid(pid,grp,fr,frc){const b=pid+'-'+String(grp).toLowerCase();if(!fr)return b;const taken=id=>S.sec.has(id)||ARCH.sec.has(id);
+  let sid=b+'-'+String(frc||fr).toLowerCase();if(taken(sid))sid=b+'-'+String(fr).toLowerCase();if(taken(sid))sid=b+'-'+uid('f');return sid}
 async function csSecApply(v){const L=pisos();const i0=L.findIndex(p=>p.id===v.from),i1=L.findIndex(p=>p.id===v.to);const ops=[];let keep=0,nw=0,mod=0,geoN=0;const t=NOW();
   if(v.geo&&Object.keys(v.geo).length&&typeof loadPlanoMod==='function'){try{await loadPlanoMod();if(window.__plano.ensureLam)window.__plano.ensureLam()}catch(e){}}
   const used=new Set([...S.act.values()].filter(x=>!x._del).map(x=>x.ambId));
@@ -291,7 +311,7 @@ async function csSecApply(v){const L=pisos();const i0=L.findIndex(p=>p.id===v.fr
   const skip=new Set(v.skip||[]);
   for(let i=i0;i<=i1;i++){const p=L[i];if(skip.has(p.id))continue;let sec=[...S.sec.values()].find(s=>s.pisoId===p.id&&s.grp===v.grp&&(s.fr||'')===(v.fr||''));
     if(!sec&&v.fr&&one){const lg=[...S.sec.values()].find(s=>s.pisoId===p.id&&s.grp===v.grp&&!s.fr);if(lg){sec=lg;const o={...lg};delete o.id;ops.push(op('sectors',lg.id,{...o,fr:v.fr}))}}
-    if(!sec){const sid=p.id+'-'+v.grp.toLowerCase()+(v.fr?'-'+String(v.frc||v.fr).toLowerCase():'');const gn=v.grp==='A'?'Albañilería':'Estructura';sec={id:sid,pisoId:p.id,code:v.grp==='A'?'A':'E',name:v.fr?gn+' · '+(v.frn||v.frc):gn,grp:v.grp,order:v.grp==='A'?3:1};const d={pisoId:sec.pisoId,code:sec.code,name:sec.name,grp:sec.grp,order:sec.order};if(v.fr)d.fr=v.fr;ops.push(op('sectors',sid,d))}
+    if(!sec){const sid=csSecSid(p.id,v.grp,v.fr,v.frc);const gn=v.grp==='A'?'Albañilería':'Estructura';sec={id:sid,pisoId:p.id,code:v.grp==='A'?'A':'E',name:v.fr?gn+' · '+(v.frn||v.frc):gn,grp:v.grp,order:v.grp==='A'?3:1};const d={pisoId:sec.pisoId,code:sec.code,name:sec.name,grp:sec.grp,order:sec.order};if(v.fr)d.fr=v.fr;ops.push(op('sectors',sid,d))}
     /* reemplaza lo ajustado a mano en Niveles: el grupo deja de estar «ajustado» */
     if(sec.hand&&S.sec.has(sec.id)&&!ops.some(o=>o.id===sec.id)){const o={...sec};delete o.id;delete o.hand;ops.push(op('sectors',sec.id,o))}
     const cur=[...S.amb.values()].filter(a=>a.sectorId===sec.id&&!a.fus).sort(byOrder);
@@ -405,7 +425,7 @@ function csLvSet(id,f,v){if(!csEd())return;const p=S.pis.get(id);if(!p)return;v=
 async function csLvDel(id){if(!csEd())return;const p=S.pis.get(id);if(!p)return;const secs=[...S.sec.values()].filter(s=>s.pisoId===id);const ambs=[...S.amb.values()].filter(a=>secs.some(s=>s.id===a.sectorId));const acts=[...S.act.values()].filter(x=>!x._del&&ambs.some(a=>a.id===x.ambId));
   if(!(await uiAsk({title:`¿Eliminar ${p.name}?`,tone:acts.length?'warn':'info',text:'Se archiva (no se borra): se recupera en Configuración › Papelera y se puede deshacer.',list:[`${ambs.length} sector(es)`,...(acts.length?[`${acts.length} actividad(es) programadas: también se archivan`]:[])],ok:'Eliminar',cancel:'Cancelar'})))return;
   const ops=[];for(const x of acts)ops.push(arc('acts',x.id));for(const a of ambs)ops.push(arc('ambientes',a.id));for(const s0 of secs)ops.push(arc('sectors',s0.id));ops.push(arc('pisos',id));
-  if(U.piso===id){U.piso='';saveUI()}apply(ops,`${p.name} eliminado`);toast(`${p.name} eliminado`,'Deshacer',undo)}
+  apply(ops,`${p.name} eliminado`,()=>{if(U.piso===id){U.piso='';saveUI()}toast(`${p.name} eliminado`,'Deshacer',undo)})}
 
 /* ---------- eventos (delegados: funcionan en Configuración y en el Lookahead) ---------- */
 document.addEventListener('click',e=>{if(!CS())return;const t=e.target;

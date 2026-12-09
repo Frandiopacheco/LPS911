@@ -34,9 +34,9 @@ const SHARED = new Set(['members', 'inv', 'clock', 'push', 'pushp', 'pushlog', '
   'tareo', 'tfot', 'tpub', 'tpubidx', 'tpexc', 'tpauto', 'tper', 'tperbk', 'tperp', 'tpc', 'tpcbk', 'tcfg', 'avp', 'avm', 'ava']);
 const nsWrap = (fs, ns) => new Proxy(fs, { get(t, p) { if (p === 'collection') return n => t.collection(SHARED.has(n) ? n : ns + n); const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; } });
 const db = () => { const ns = NSC.getStore() || ''; return ns ? nsWrap(admin.firestore(), ns) : admin.firestore(); };
-async function spaces() { const out = ['']; try { if ((await admin.firestore().collection('cs_meta').doc('project').get()).exists) out.push('cs_'); } catch (e) { logger.warn('No se pudo revisar si hay Casco', e); } return out; }
+async function spaces() { const out = ['']; let err = null; try { if ((await admin.firestore().collection('cs_meta').doc('project').get()).exists) out.push('cs_'); } catch (e) { logger.warn('No se pudo revisar si hay Casco', e); err = e; } return { out, err }; }
 /** corre la tarea en Last Planner y, si existe, en Casco; un error en uno no impide el otro (al final se relanza para el reintento) */
-async function eachSpace(name, fn) { let err = null; for (const ns of await spaces()) { try { await NSC.run(ns, fn); } catch (e) { logger.error(`${name}${ns ? ' (Casco)' : ''}: falló`, e); err = err || e; } } if (err) throw err; }
+async function eachSpace(name, fn) { const sp = await spaces(); /* si no se pudo saber si hay Casco, Last Planner corre igual y el error se relanza al final: el reintento vuelve a mirar (antes Casco se saltaba en silencio) */ let err = null; for (const ns of sp.out) { try { await NSC.run(ns, fn); } catch (e) { logger.error(`${name}${ns ? ' (Casco)' : ''}: falló`, e); err = err || e; } } err = err || sp.err; if (err) throw err; }
 const all = async name => { const m = new Map(); (await db().collection(name).get()).docs.forEach(d => m.set(d.id, { ...d.data(), id: d.id })); return m; };
 
 exports.versionDominical = onSchedule({ schedule: '5 12 * * 0', timeZone: 'America/Lima', retryCount: 2 }, async () => eachSpace('versionDominical', async () => {
@@ -493,10 +493,13 @@ async function avisoDetenidoNs(req) {
   const [ams, ps, cs] = await Promise.all([act && act.ambId ? db().collection('ambientes').doc(String(act.ambId)).get() : null, pid ? db().collection('pisos').doc(String(pid)).get() : null,
     (act && act.sc) || after.sc ? db().collection('contractors').doc(String((act && act.sc) || after.sc)).get() : null]);
   const P = {}; prefs.docs.forEach(d => { P[d.id.toLowerCase()] = d.data(); });
-  const dest = avisoDestinos(mem.docs.map(d => ({ ...d.data(), id: d.id })), pid, e.by, P);
+  /* Casco: solo los roles que tienen el módulo en Equipo › Módulos (meta/mods de Last Planner, como modOn('cas') en las reglas) */
+  const ns = NSC.getStore() || ''; let rolesMod = null;
+  if (ns) { const md = await admin.firestore().collection('meta').doc('mods').get(); const c = md.exists ? (md.data() || {}).cas : null; rolesMod = Array.isArray(c) ? c : []; }
+  const dest = avisoDestinos(mem.docs.map(d => ({ ...d.data(), id: d.id })), pid, e.by, P, rolesMod);
   if (!dest.length) { logger.info(`Detenido ${id}: nadie a quien avisar en el piso ${pid}`); return { enviado: false, motivo: 'sin destinatarios' }; }
   const list = await pushTokens(dest);
-  const data = avisoTexto({ aid, date: after.date, e, act, amb: ams && ams.exists ? ams.data() : null, piso: ps && ps.exists ? ps.data() : null, con: cs && cs.exists ? cs.data() : null, lvMot: after.mot });
+  const data = avisoTexto({ aid, date: after.date, e, act, amb: ams && ams.exists ? ams.data() : null, piso: ps && ps.exists ? ps.data() : null, con: cs && cs.exists ? cs.data() : null, lvMot: after.mot, ns });
   const r = await pushSend(list, data);
   logger.info(`Detenido ${id}: aviso a ${dest.length} persona(s), ${list.length} equipo(s) · enviados ${r.ok} · fallidos ${r.fail}`);
   return { enviado: true, personas: dest.length, equipos: list.length, ok: r.ok };

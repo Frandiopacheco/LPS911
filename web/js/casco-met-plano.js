@@ -63,10 +63,11 @@ function kvSync(pid,quiet){if(!pid||!KM.ok||!csEd())return[];const L=kvVigas(pid
     if(JSON.stringify(V0.ejes.map(e=>[e.n,e.d]))!==JSON.stringify(V.ejes.map(e=>[e.n,e.d])))ch.push(`${V.cod||'Viga'}: cambiaron los ejes o sus distancias`);
     if(JSON.stringify(V0.sec)!==JSON.stringify(V.sec)&&!ch.some(t=>t.startsWith((V.cod||'Viga')+':')))ch.push(`${V.cod||'Viga'}: sectores ${V.sec.join(' · ')}`);
     any=true;vids.push(V.id);return V});
-  if(!any)return[];kmPut('v_'+pid,{L:out},'Vigas actualizadas desde la sectorización');MET.kvAviso={pid,vids,ch:ch.length?ch:['Se actualizaron las vigas vinculadas'],t:NOW()};
+  if(!any)return[];kmPut('v_'+pid,{L:out},'Vigas actualizadas desde la sectorización');MET.kvAviso={pid,vids,/* cómo estaban, para «Dejar como estaban» */prev:Object.fromEntries(L.filter(v=>vids.includes(v.id)).map(v=>[v.id,JSON.stringify(v)])),ch:ch.length?ch:['Se actualizaron las vigas vinculadas'],t:NOW()};
   if(!quiet)toast(`La sectorización cambió: ${ch.length||1} cambio(s) en las vigas vinculadas`,'Dejar como estaban',kvAvisoUndo);requestRender();return ch}
 /** «Dejar como estaban»: deshace la actualización y desvincula esas vigas (si no, volverían a seguir a la sectorización) */
-function kvAvisoUndo(){const A=MET.kvAviso;MET.kvAviso=null;if(!A)return;kmUndo();const L=JSON.parse(JSON.stringify(kvVigas(A.pid)));L.forEach(v=>{if(A.vids.includes(v.id))delete v.pl});
+function kvAvisoUndo(){const A=MET.kvAviso;MET.kvAviso=null;if(!A)return;/* se devuelve la geometría guardada de ESAS vigas, no «el último cambio» de Metrados (si se editó algo después, deshacía eso y dejaba la geometría nueva) */
+  const L=JSON.parse(JSON.stringify(kvVigas(A.pid)));L.forEach(v=>{if(!A.vids.includes(v.id))return;const p=A.prev&&A.prev[v.id]?JSON.parse(A.prev[v.id]):null;if(p)for(const k of['ejes','jun','sec','tramos','corr','bas'])v[k]=p[k];delete v.pl});
   kmPut('v_'+A.pid,{L},'Desvincular vigas del plano');requestRender();toast('Las vigas quedaron como estaban y ya no siguen a la sectorización.')}
 let kvSyncT=null;
 const kvSyncSoon=pid=>{clearTimeout(kvSyncT);kvSyncT=setTimeout(()=>kvSync(pid,U.tab==='met'),0)};

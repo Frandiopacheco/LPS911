@@ -105,7 +105,7 @@ self.addEventListener('push', e => {
   let p = {}; try { p = e.data ? e.data.json() : {}; } catch (x) { p = {}; }
   const d = p.data || {}, n = p.notification || {};
   const title = d.title || n.title || 'LPS 911';
-  const opt = { body: d.body || n.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './', aid: d.aid || '', d: d.d || '' } };
+  const opt = { body: d.body || n.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './', aid: d.aid || '', d: d.d || '', ns: d.ns || '' } };
   if (d.tag) { opt.tag = d.tag; opt.renotify = true; }
   e.waitUntil(self.registration.showNotification(title, opt));
 });
@@ -113,7 +113,7 @@ self.addEventListener('notificationclick', e => {
   e.notification.close(); const dt = e.notification.data || {};
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => { try { return new URL(x.url).origin === self.location.origin; } catch (y) { return false; } });
-    if (c) { if (dt.aid) c.postMessage({ t: 'det', aid: dt.aid, d: dt.d }); return c.focus(); }
+    if (c) { if (dt.aid) c.postMessage({ t: 'det', aid: dt.aid, d: dt.d, ns: dt.ns || '' }); return c.focus(); }
     return self.clients.openWindow(dt.url || './');
   }));
 });

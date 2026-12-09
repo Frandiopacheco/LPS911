@@ -153,6 +153,56 @@ Reemplaza a «Láminas» en la barra de Casco (Láminas se abre con «Láminas d
 - Se conservan siempre `cs_meta` (configuración), lo que las reglas no dejan borrar (`lhlog`, `mlog`, `mver`…), lo compartido (equipo, Planos, Tareo) y todo Last Planner. Solo corre si `DNS==='cs_'`.
 - Borra por colección (lotes de 400); si una falla, sigue con las demás y lo dice. Al terminar recarga la página (en las pruebas, `window.__e2eNoReload`).
 
+## Auditoría del 09-12-2026 (Codex, 4 partes; aprobada por el dueño)
+
+Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las regresiones están en `tests/e2e/casco-auditoria.spec.js`.
+
+**Parte 1 · Datos, permisos y servidor (hecha):**
+- **Respaldo y carga:** la carga por la API REST usa `fcolName(col)` (base.js: el nombre real, con `cs_` en Casco); antes escribía sin prefijo y un respaldo cargado desde Casco caía en Last Planner (las pruebas no lo veían: la base falsa va por el SDK). El respaldo guarda `modulo` (`'cas'`/`'lp'`, `bkMod()`): `importJson` no carga uno del otro módulo y, en Casco, pide confirmar un archivo sin `modulo` (los anteriores). En Casco el respaldo y la carga incluyen `BK_CS` (`kfr`, `ksec`, `ktr`, `kmet`). Un archivo sin `modulo` se reconoce por `meta.project.casco`. **Queda por decidir** (`pendientes.md`): el respaldo de Casco también lleva lo compartido (equipo, Tareo, Avance) y cargarlo lo devuelve a esa fecha.
+- **Entregas:** `csEntPublish` archiva en Last Planner (`arch:{…, cs:true}`) los hitos abiertos de Casco cuya actividad ya no es una entrega programada (archivada, sin días o nivel sin piso vinculado) (pide confirmar con la lista; no hace nada si el catálogo aún no cargó) y los repone si vuelve a programarse (solo los que archivó ella: uno archivado a mano en Last Planner se respeta). Antes de calcular «cumplida» pide el registro diario desde la entrega más antigua (`ensureDaily`).
+- **Catálogo típico:** `csCatTip` y la obra de ejemplo quitan `arch` de las partidas `k-…` (tras «Vaciar Casco» con catálogo, el ejemplo quedaba sin tren).
+- **Vaciar Casco** también borra `kfr`, `ktr` y `kmet`.
+- **Módulos por rol:** `cascoProbe()` vuelve a mirar `cs_meta/project` cuando `modSub` recibe la lista y Casco aún figura apagado (habilitar el rol ya no exige recargar).
+- **Avisos:** un «Detenido» de Casco solo avisa a los editores si su rol tiene Casco en Equipo › Módulos (`avisoDestinos(..., rolesMod)`, lee `meta/mods` de Last Planner); el aviso lleva `ns` (`'cs'`/`'lp'`) y `pushGo` pasa al módulo de la actividad antes de abrir la ficha (`sessionStorage` `lps.det` mientras recarga). Ver `avisos.md`.
+- **Servidor:** si falla la lectura que detecta Casco, `eachSpace` corre Last Planner y relanza el error al final (reintento); antes Casco se saltaba en silencio.
+
+**Parte 2 · Tren (hecha; pruebas en `casco-auditoria-tren.spec.js`):**
+- **Lo que no se ve no se toca:** `wsCell` usa el mismo filtro del dibujo (`wsSee`: nivel elegido arriba y ejecutores de la leyenda). Supr, cortar o reescribir una celda ya no quitan sectores de otro nivel ocultos por el filtro.
+- **Cortar y pegar** (`ctPaste`): primero se ve qué celdas entran en el destino; solo esas salen del origen, y si la celda sigue en la misma actividad se lleva su cantidad del día.
+- **Archivar con el día publicado** (`lockHits`, solo en Casco): archivar una actividad cuenta como quitar sus días; si alguno está publicado en el Plan diario pasa por `lockGuard` (el editor no puede, el administrador confirma). Lo pasado no entra en esa comprobación.
+- **Correr más de 450 actividades** (`ctBatchMove`, reemplaza a `csBatchActs` en `ctShift`): pasa por `lockGuard`, escribe solo `days` y `qty`, salta las actividades que otro movió desde que se armó el plan y, si un lote falla, devuelve los ya guardados.
+- **Nombre y ejecutor** (`ctRowRen`) y **Eliminar filas** guardan sobre las filas de ese momento (`ctRows(fid)` al guardar), no sobre las de cuando se abrió el formulario. Al partir una actividad por cambio de ejecutor, cada tramo se lleva sus cantidades y su parte del metrado; el tramo nuevo guarda `spl` (id de la actividad de origen).
+- **`ctParse`:** con el nivel escrito, el sector tiene que existir en ese nivel; un nivel solo (sin sector) ya no vacía la celda.
+- **Proyectar** parte de mañana para todos, también el administrador (a mano sí puede escribir hoy).
+- **Actualizar desde aquí** descuenta lo ejecutado (`rc.exec`; antes leía un campo que Campo no guarda).
+- **Deshacer/Rehacer** (base.js, vale también en Last Planner): el grupo recuerda si nació en el Lookahead (`ops.strict`) y conserva esa protección de hoy y lo pasado aunque se deshaga desde otra pestaña.
+- **Revisión del asesor (mismo día):**
+  - **Efectos solo si `apply` se aplicó:** `ctRowDel`, `ctRowRen`, `ctClear`, `ctPaste` y `csLvDel` guardan las filas, limpian el portapapeles y avisan en el `after` de `apply`. Antes, si el control de cierre frenaba el cambio, la fila se quitaba igual y el aviso decía «Filas eliminadas».
+  - **Partir por ejecutor** reparte también `mp` (el metrado del plano) en la misma proporción; si no, «Volver al metrado del plano» duplicaba el metrado.
+  - **Hoy sin publicar:** al archivar, hoy solo cuenta como cerrado si el plan de hoy está publicado (`dplanOf(d,pid).ids`); sin publicar se archiva como en Last Planner.
+  - **Sector ya partido:** `wsAdd` y `ctPaste` escriben en el tramo del ejecutor de la fila, no en el tramo viejo.
+  - **Alcance del filtro:** «lo que no se ve no se toca» vale para las celdas. Correr filas, Actualizar y Eliminar filas siguen actuando sobre toda la fila, incluidos niveles y ejecutores ocultos.
+- **Queda pendiente** (`pendientes.md`): dos editores que escriben a la vez la misma celda nueva crean dos actividades.
+
+**Parte 3 · Sectorización (hecha; pruebas en `casco-auditoria-sz.spec.js`):**
+- **Frentes con la misma letra:** el id del grupo de sectores sale de `csSecSid(pid,grp,fr,frc)` (casco.js; lo usan `csSecApply` y `cnvSecEnsure`): la letra del frente y, si ese id ya es de otro frente, el id del frente. Antes el segundo frente se quedaba con el grupo y las actividades del primero.
+- **Juntar y Eliminar sectores** comparten `cnvActsMove` (casco-niv.js): los días que pasan al vecino llevan sus cantidades y su parte del metrado; lo que queda como historia conserva lo suyo.
+- **Veredicto de juntas** (`csaVer`, pantalla y PDF): «Consultar al proyectista» si hay faltas; «**Revisión incompleta**» si hay paños sin tipo de losa y ninguna falta; «Cumple 6.4.4 y 6.4.5» solo con todo evaluado. La tolerancia del tercio central bajó de 2 % a **0,2 % de la luz** (`csaQ`, decidido con el dueño: solo la precisión del dibujo).
+- **Copiar de otro nivel** (`csaCopy`) lleva los nombres propios (`nm`) y reemplaza también cuando el origen tiene un solo sector o ninguna alternativa (antes quedaban las juntas viejas del destino).
+- **Unir** (`csaJoin`) exige que el polígono resultante contenga un punto interior de cada uno de los dos sectores elegidos (el área sola unía otro par en cuadrantes iguales).
+- **Autoguardado:** cambiar de frente o de grupo guarda antes lo pendiente (`csSzSave(true)`); **Deshacer** recupera también `ord` y `auto`.
+- **Metrado por sector** (`dxfCellsIn`, planos-res.js, y los huecos en casco-auto.js): borde izquierdo incluido y derecho no; una junta por el centro de una columna de celdas ya no cuenta la franja en los dos sectores.
+- **Exportar DXF:** el origen es el cruce real de las dos rectas de los ejes (no el punto medio de cada una).
+- **Duda abierta de la auditoría (no se cambió):** si el criterio de 6.4.5 que usa `csaQ` (vigas paralelas al corte a menos de 2 anchos) equivale al de la norma en plantas oblicuas; lo revisa el dueño.
+
+**Parte 4 · Metrados (hecha; pruebas en `casco-auditoria-met.spec.js`):**
+- **Dos editores en el mismo nivel** (`kmSave`, `kmMerge`, `KMB`): antes de escribir se lee el documento de la base y se combina por id de fila, tipo o viga: lo que uno no tocó toma la versión de la base; lo que tocó, la suya; las filas nuevas del otro se agregan. Los parámetros (`par`) se guardan enteros como antes.
+- **Aplicar a los sectores** (`kmApply`): varias salidas hacia la misma partida se suman (con unidades distintas, se avisa y no se aplica la segunda); lo que Metrados había calculado en un sector (marca `mo:'c'`) y ya no tiene aporte se retira (antes el sector se quedaba con el metrado viejo al mover o quitar la fila). Lo escrito a mano no se toca.
+- **Vigas** (`kvCalc`): devuelve `secs` (cada sector una vez; `names` sigue siendo por banda, para dibujar). `kvMerge`, la lista y las tablas usan `secs`: una viga que entra dos veces al mismo sector ya no duplica su metrado. Una viga trazada en el plano con una banda fuera de todo sector la llama `(sin sector)` (`KV_NOSEC`; antes «S2», que podía existir) y «Aplicar» la avisa. Apoyos que se montan: aviso y vano sin metrar (antes restaba). El traslape de junta cuenta, con su largo real, en el tramo que se vacía primero al revisar la longitud comercial.
+- **Editar distancias entre ejes** conserva la excentricidad `o` de cada apoyo.
+- **«Dejar como estaban»** (`kvAvisoUndo`) devuelve la geometría guardada de esas vigas (`MET.kvAviso.prev`), no «el último cambio» de Metrados.
+- **Altura con coma** («2,80»): `kmVert` y los muros la leen con `kmNum`.
+
 ## Pruebas
 - `tests/e2e/casco.spec.js`: obra de ejemplo en `cs_` sin tocar Last Planner, ficha y correr un día con Deshacer, generador (no programa hoy ni el pasado), asistente (balance y aplicar con 5 sectores), entregas como hitos de Last Planner, cambio de módulo con recarga y visibilidad para el editor. Para abrir Casco en una prueba: `localStorage['lps.ns']='cs'` antes de cargar (ver `casco()` en la prueba).
 - Reglas «casco: …» en `tests/rules`.

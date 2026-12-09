@@ -79,7 +79,7 @@ function dxfCellsIn(geo,P){const cnt=new Map();if(!geo||!geo.W)return cnt;const{
   for(let j=0;j<H;j++){const y=y0+(j+.5)*c;let X=null;
     if(P){X=[];for(let i=0,k=n-1;i<n;k=i++){const yi=P[2*i+1],yk=P[2*k+1];if((yi>y)!==(yk>y))X.push(P[2*i]+(y-yi)*(P[2*k]-P[2*i])/(yk-yi))}if(!X.length)continue;X.sort((a,b)=>a-b)}
     const run=(a,b)=>{for(let i=a;i<=b;i++){const z=zc[j*W+i];if(z)cnt.set(z-1,(cnt.get(z-1)||0)+1)}};
-    if(!P)run(0,W-1);else for(let q=0;q+1<X.length;q+=2){const a=Math.max(0,Math.ceil((X[q]-x0)/c-.5)),b=Math.min(W-1,Math.floor((X[q+1]-x0)/c-.5));if(b>=a)run(a,b)}}
+    if(!P)run(0,W-1);else for(let q=0;q+1<X.length;q+=2){/* izquierda incluida, derecha no: una celda con el centro justo en el borde entre dos polígonos vecinos (una junta) se cuenta en uno solo (antes en los dos: la suma de los sectores superaba al frente) */const a=Math.max(0,Math.ceil((X[q]-x0)/c-.5)),b=Math.min(W-1,Math.ceil((X[q+1]-x0)/c-.5)-1);if(b>=a)run(a,b)}}
   return cnt}
 function dxfMetIn(M,P){const mpp=M.mpp,hp=M.hp,e0=M.e0;const r2=v=>Math.round(v*100)/100;const inP=(x,y)=>!P||dxfPip(P,x,y);
   const o={ver:{n:0,conc:0,enc:0,mur:0},vig:{n:0,L:0,conc:0,enc:0,sin:0,fon:0,cos:0},los:{n:0,a:0,conc:0,enc:0,sin:0},hue:{esc:0,duc:0,vac:0},rev:0};

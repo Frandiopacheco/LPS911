@@ -163,7 +163,7 @@ function csSzNew(f,from){const v=from?csSzNorm(from):{mode:'j',jun:[],shp:[],met
 function csSzSave(now){clearTimeout(CSZ.svT);CSZ.svT=null;const go=()=>{CSZ.svT=null;if(!CSZ.v||!CSZ.vid||!csEd())return;const d={...CSZ.v,t:NOW(),by:me.email,jun:(CSZ.v.jun||[]).map(p=>({p})),shp:(CSZ.v.shp||[]).map(p=>({p}))};delete d.id;
     const gen=CSZ.gen=(CSZ.gen||0)+1;KSEC.set(CSZ.vid,{...d,id:CSZ.vid});   /* también en memoria: al cambiar de nivel o de frente se lee de aquí sin esperar a la base */fcol('ksec').doc(CSZ.vid).set(d).then(()=>{if(CSZ.gen===gen&&!CSZ.svT)CSZ.dirty=false;   /* con otro guardado en espera (se editó mientras este viajaba) sigue pendiente: si no, al redibujar se releía la versión vieja y se perdían las juntas */const el=document.getElementById('csszsv');if(el)el.textContent='Guardado ✓'}).catch(e=>toast('No se pudo guardar: '+(e&&e.code||e)))};
   const el=document.getElementById('csszsv');if(el)el.textContent='Guardando…';if(now)go();else CSZ.svT=setTimeout(go,600)}
-function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev,nm:CSZ.v.nm||null}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
+function csSzEdit(fn){if(!CSZ.v||!csEd())return;CSZ.hist.push(JSON.stringify({jun:CSZ.v.jun,shp:CSZ.v.shp,mode:CSZ.v.mode,met:CSZ.v.met,rev:CSZ.v.rev,nm:CSZ.v.nm||null,/* también el orden y el criterio de la propuesta: sin ellos Deshacer dejaba el dibujo anterior con los controles nuevos */ord:CSZ.v.ord||null,auto:CSZ.v.auto||null}));if(CSZ.hist.length>50)CSZ.hist.shift();fn(CSZ.v);CSZ.dirty=true;csSzSave();csSzDraw()}
 function csSzUndo(){const h=CSZ.hist.pop();if(!h||!CSZ.v)return false;Object.assign(CSZ.v,JSON.parse(h));CSZ.sel=null;CSZ.dirty=true;csSzSave();csSzDraw();return true}
 
 function csSzRender(main){if(typeof ensureMcat==='function')ensureMcat();csKsecEnsure();csKfrEnsure();if(typeof ensurePlanos==='function')try{ensurePlanos()}catch(e){}
@@ -321,8 +321,9 @@ async function csSzApply(only,quiet){   /* quiet: «Copiar a los demás niveles�
 
 /* ---- eventos ---- */
 function csSzClick(e){if(typeof csaClick==='function'&&csaClick(e))return;if(typeof csEjeEdit==='function'&&csEjeEdit(e))return;if(typeof csNivClick==='function'&&csNivClick(e))return;const t=e.target;const nv=t.closest('[data-cszv]');if(nv){U.csSzV=nv.dataset.cszv;saveUI();CSZ.tmp=[];render();return}
-  const fb=t.closest('[data-cszf]');if(fb){CSZ.fr=fb.dataset.cszf;CSZ.tmp=[];CSZ.ftool='';CSZ.v=null;CSZ.vid='';csSzDraw();return}
-  const gb=t.closest('[data-cszg]');if(gb){CSZ.fg=gb.dataset.cszg;CSZ.tmp=[];CSZ.v=null;CSZ.vid='';csSzDraw();return}
+  /* lo que espera el autoguardado (600 ms) se guarda antes de soltar la alternativa: cambiar de frente o de grupo en seguida perdía la última edición */
+  const fb=t.closest('[data-cszf]');if(fb){if(CSZ.dirty)csSzSave(true);CSZ.fr=fb.dataset.cszf;CSZ.tmp=[];CSZ.ftool='';CSZ.v=null;CSZ.vid='';csSzDraw();return}
+  const gb=t.closest('[data-cszg]');if(gb){if(CSZ.dirty)csSzSave(true);CSZ.fg=gb.dataset.cszg;CSZ.tmp=[];CSZ.v=null;CSZ.vid='';csSzDraw();return}
   const tb=t.closest('[data-cszt]');if(tb){const root=document.getElementById('cssz');const k=tb.dataset.cszt;if(root.dataset.v==='fr')CSZ.ftool=CSZ.ftool===k?'':k;else{CSZ.tool=CSZ.tool===k?'':k;CSZ.sel=null}CSZ.tmp=[];csSzDraw();return}
   const mv=t.closest('[data-cszmv]');if(mv){const f=csSzFr();const n=csSzSectors({...CSZ.v,ord:null,rev:false},f).length;const i=+mv.dataset.cszmv,j=i+(+mv.dataset.d);if(j<0||j>=n)return;
     csSzEdit(x=>{const p=csSzPerm(x,n).slice();[p[i],p[j]]=[p[j],p[i]];x.ord=p;x.rev=false});CSZ.sel={k:'s',i:j};return}
