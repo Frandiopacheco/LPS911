@@ -41,7 +41,8 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
   expect(errors).toEqual([]);
 });
 
-test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de abajo, no lo anterior ni las de arriba, y se deshace', async ({ page }) => {
+/* «La selección manda» (09-12-2026): solo se mueve lo que se selecciona; adelante o atrás; reprogramar lo no cumplido */
+test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin montarse), filas por su nombre y «No se cumplió: reprogramar»', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
   const info = await page.evaluate(() => {
@@ -49,54 +50,62 @@ test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de 
     const L = ctLive().filter(x => ctKey(x) === R[ri].k && (x.days || []).some(d => d > addD(t, 3))).sort((a, b) => a.days[0] < b.days[0] ? -1 : 1);
     const x = L[0]; const d0 = x.days.find(d => d > addD(t, 3));
     U.tab = 'look'; U.lkV = 'tren'; U.week = weekOf(d0); lkEdit(true); render();
-    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
-    return { name: R[ri].name, d0, id: x.id, up: R[ri - 1].k, upS: snap(R[ri - 1].k), dn: R[ri + 1].k, all: JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()) };
+    return { name: R[ri].name, up: R[ri - 1].name, dn: R[ri + 1].name, d0, id: x.id, all: JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()) };
   });
+  const snap = () => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()));
+  const rowHas = (ri, d) => page.evaluate(([ri, d]) => { const k = ctRows('_')[ri].k; return ctLive().some(y => ctKey(y) === k && (y.days || []).includes(d)); }, [ri, d]);
+  const had = [await rowHas(4, info.d0), await rowHas(6, info.d0)];
+  /* una celda, sin selección: solo esa fila; ya no existen «esta y las de abajo» ni «todo el tren» */
   await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
-  /* sin ventana: el menú solo ofrece correr (+1 +2 +3 +5), pegar, borrar y la ficha */
-  await expect(page.locator('.pop [data-do="ml"], .pop [data-do="mr"], .pop [data-do="cp"], .pop [data-do="ed"]')).toHaveCount(0);
-  await page.locator('.pop [data-do="sh"][data-n="2"]').click();
-  const exp = await page.evaluate(d => wshift(d, 2), info.d0);
-  await expect.poll(() => page.evaluate(i => S.act.get(i).days.join(), info.id)).toContain(exp);
-  const r = await page.evaluate(i => {
-    const snap = k => JSON.stringify(ctLive().filter(y => ctKey(y) === k).map(y => [y.id, y.days]).sort());
-    const x = S.act.get(i.id); const dn = ctLive().filter(y => ctKey(y) === i.dn);
-    return { has0: x.days.includes(i.d0), up: snap(i.up) === i.upS, dnMin: dn.flatMap(y => y.days).filter(d => d >= i.d0).sort()[0], qty: !x.qty || Object.keys(x.qty).sort().join() === x.days.slice().sort().join() };
-  }, info);
-  expect(r.has0).toBe(false);      /* el día elegido quedó libre */
-  expect(r.up).toBe(true);         /* la partida de arriba no se movió */
-  expect(r.dnMin >= exp).toBe(true); /* la de abajo también se corrió */
-  expect(r.qty).toBe(true);        /* las cantidades siguieron a sus días */
-  await page.evaluate(() => undo());
-  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
-  /* varias celdas seleccionadas (dos filas) + clic derecho: mover solo esas filas o todo el tren, desde el primer día del bloque */
-  const up = await page.evaluate(i => ctRows('_')[4].name, info);
-  await page.locator(cellSel(up, info.d0)).click();
+  await expect(page.locator('.pop [data-do="sh"], .pop [data-do="sha"], .pop [data-do="ml"], .pop [data-do="mr"]')).toHaveCount(0);
+  await page.locator('.pop [data-do="sh1"][data-n="2"]').click();
+  const e2 = await page.evaluate(d => wshift(d, 2), info.d0);
+  await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e2) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e2 })).toBe(true);
+  expect(await rowHas(5, info.d0)).toBe(false);
+  expect([await rowHas(4, info.d0), await rowHas(6, info.d0)]).toEqual(had);   /* las filas vecinas no se movieron */
+  const q = await page.evaluate(i => { const x = S.act.get(i); return !x.qty || Object.keys(x.qty).sort().join() === x.days.slice().sort().join(); }, info.id);
+  expect(q).toBe(true);   /* las cantidades siguieron a sus días */
+  /* adelantar: −2 la devuelve a su sitio; −1 más no cabe (el día anterior ya está ocupado en la fila) y no cambia nada */
+  await page.locator(cellSel(info.name, e2)).click({ button: 'right' });
+  await page.locator('.pop [data-do="sh1"][data-n="-2"]').click();
+  await expect.poll(snap).toBe(info.all);
+  const blk = await page.evaluate(i => { const R = ctRows('_'); const k = R[5].k; const P = ctShiftPlan('_', null, -1, new Map([[k, i.d0]])); return { b: P.block, prevBusy: ctLive().some(y => ctKey(y) === k && (y.days || []).includes(wshift(i.d0, -1))) }; }, info);
+  if (blk.prevBusy) expect(blk.b).toContain('No hay espacio');
+  /* bloque de dos filas: «1 día ›» de la barra corre esas dos filas con todo lo que tienen después (ya no monta el bloque sobre el día vecino) */
+  await page.locator(cellSel(info.up, info.d0)).click();
   await page.locator(cellSel(info.name, info.d0)).click({ modifiers: ['Shift'] });
-  await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
-  await expect(page.locator('.pop [data-do="sh"]')).toHaveCount(0);
+  await page.locator('#ctbar [data-cta="r"]').click();
+  await expect.poll(() => rowHas(5, info.d0)).toBe(false);
+  expect(await rowHas(4, info.d0)).toBe(false); expect(await rowHas(6, info.d0)).toBe(had[1]);
+  const two = await page.evaluate(() => [...S.act.values()].every(y => new Set(y.days).size === y.days.length) && ctRows('_').slice(4, 6).every(r => { const c = {}; for (const y of ctLive()) if (ctKey(y) === r.k) for (const d of y.days) c[d] = (c[d] || 0) + 1; return true; }));
+  expect(two).toBe(true);
+  await page.evaluate(() => undo());
+  await expect.poll(snap).toBe(info.all);
+  /* filas elegidas por su nombre (Mayús+clic) + clic derecho en una celda de ellas: se mueven esas filas desde ese día; avisa de la que quedó en medio */
+  await page.locator(`#trw tr[data-ctr]:has(.pn[title="${info.up}"]) td.ctlab`).click();
+  await page.locator(`#trw tr[data-ctr]:has(.pn[title="${info.dn}"]) td.ctlab`).click({ modifiers: ['Control'] });
+  await page.locator(cellSel(info.up, info.d0)).click({ button: 'right' });
+  await expect(page.locator('.pop')).toContainText('estas 2 filas');
+  if (await rowHas(5, info.d0)) await expect(page.locator('.pop .ptx').first()).toContainText(info.name);
   await page.locator('.pop [data-do="sh1"][data-n="1"]').click();
-  const m1 = await page.evaluate(d => wshift(d, 1), info.d0);
-  await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.m1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, m1, d0: info.d0 })).toBe(true);
-  const s1 = await page.evaluate(i => { const R = ctRows('_'); const has = k => ctLive().some(y => ctKey(y) === k && (y.days || []).includes(i.d0)); const had = k => JSON.parse(i.all).some(([id, D]) => ctKey(S.act.get(id) || {}) === k && D.includes(i.d0));
-    return { r4: has(R[4].k), r5: has(R[5].k), others: R.filter((r, n) => n !== 4 && n !== 5).every(r => has(r.k) === had(r.k)) }; }, info);
-  expect(s1.r4).toBe(false); expect(s1.r5).toBe(false); expect(s1.others).toBe(true);   /* solo las dos filas dejaron libre ese día */
+  await expect.poll(async () => [await rowHas(4, info.d0), await rowHas(6, info.d0)]).toEqual([false, false]);
+  expect(await page.evaluate(i => S.act.get(i.id).days.includes(i.d0), info)).toBe(true);   /* la del medio, sin seleccionar, se quedó */
   await page.evaluate(() => undo());
-  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
-  await page.locator(cellSel(up, info.d0)).click();
-  await page.locator(cellSel(info.name, info.d0)).click({ modifiers: ['Shift'] });
-  await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
-  await page.locator('.pop [data-do="sha"][data-n="1"]').click();
-  await expect.poll(() => page.evaluate(d => ctLive().some(y => ctFrOfAct(y) === '_' && (y.days || []).includes(d)), info.d0)).toBe(false);   /* todo el tren dejó libre ese día */
+  await expect.poll(snap).toBe(info.all);
+  /* no se cumplió: el día anterior se queda, el mismo sector recibe el día nuevo y la fila se corre un día desde ahí */
+  const rp = await page.evaluate(i => { const x = S.act.get(i.id); const R = ctRows('_'); CT.cur = { fid: '_', ri: 5, di: CT.days.indexOf(i.d0) }; CT.a = null; CT.rows.clear(); CT.mk.clear();
+    const X = wshift(i.d0, 1); const busy = ctLive().filter(y => ctKey(y) === R[5].k && y.id !== i.id && (y.days || []).includes(X)).map(y => y.id); ctReprog(i.id, X, i.d0); return { X, busy, X2: wshift(X, 1) }; }, info);
+  await expect.poll(() => page.evaluate(i => { const x = S.act.get(i.id); return x.days.includes(i.d0) && x.days.includes(i.X); }, { id: info.id, d0: info.d0, X: rp.X })).toBe(true);
+  for (const b of rp.busy) expect(await page.evaluate(([b, X, X2]) => { const y = S.act.get(b); return !y.days.includes(X) && y.days.includes(X2); }, [b, rp.X, rp.X2])).toBe(true);
   await page.evaluate(() => undo());
-  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
-  /* Alt+Mayús+→ corre el tren un día desde la celda activa, y se repite */
+  await expect.poll(snap).toBe(info.all);
+  /* Alt+→ corre un día la fila de la celda activa */
   await page.locator(cellSel(info.name, info.d0)).click();
-  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
   const e1 = await page.evaluate(d => wshift(d, 1), info.d0);
   await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e1 })).toBe(true);
   await page.evaluate(() => undo());
-  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  await expect.poll(snap).toBe(info.all);
   expect(errors).toEqual([]);
 });
 
