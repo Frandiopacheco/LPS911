@@ -725,11 +725,12 @@ function lockWhy(d,pid){const o=dplanOf(d,pid);if(d<todayIso())return'ya pasó';
    aunque ya tengan registro de campo. Campo y el Plan diario siguen con la regla de antes (reprogramar un «No va», pasar el saldo). */
 function lockHits(ops,strict){const H=[];const t=todayIso();for(const o of ops){if(!o||o.col!=='acts')continue;const b=o.before||{},a=o.after||{};const pid=pisoOfAmb(a.ambId||b.ambId);if(!pid)continue;
     /* Casco (auditoría 09-12-2026): archivar una actividad es sacarla de sus días; si alguno ya está publicado en el Plan diario, pasa
-       por el mismo control que quitar ese día (antes se archivaba sin aviso y Campo dejaba de ofrecerla). Lo pasado no entra aquí. */
+       por el mismo control que quitar ese día (antes se archivaba sin aviso y Campo dejaba de ofrecerla). Lo pasado no entra aquí, y hoy
+       solo si el plan de hoy está publicado (sin publicar se archiva como en Last Planner). */
     const gone=CS()&&!!a.arch&&!b.arch;
     const bd=new Set(b.days||[]),ad=new Set(gone?[]:a.days||[]);const T=new Set();ad.forEach(d=>{if(!bd.has(d))T.add(d)});bd.forEach(d=>{if(!ad.has(d))T.add(d)});
     const bq=b.qty||{},aq=a.qty||{};new Set([...Object.keys(bq),...Object.keys(aq)]).forEach(d=>{if(canon(bq[d]??null)!==canon(aq[d]??null))T.add(d)});
-    for(const d of T)if((strict&&!gone&&d<=t)||(dayLocked(d,pid)&&!recReal(d,o.id)))H.push({d,pid,id:o.id})}return H}
+    for(const d of T){if(gone&&d===t&&!(dplanOf(d,pid)||{}).ids)continue;if((strict&&!gone&&d<=t)||(dayLocked(d,pid)&&!recReal(d,o.id)))H.push({d,pid,id:o.id})}}return H}
 /* se llama desde apply: false = no se aplica. El administrador puede seguir (queda registrado en el día). */
 let LKOK=false;
 function lockGuard(ops,retry,strict){if(!me)return true;if(typeof cliTabOn==='function'&&cliTabOn())return true;/* en modo propuesta el SC solo arma su propuesta: el cierre se revisa al aceptarla */if(typeof PM==='function'&&PM())return true;/* strict: un cambio nacido en el Lookahead conserva esa protección al deshacerlo o rehacerlo desde otra pestaña */const H=lockHits(ops,strict||U.tab==='look');if(!H.length)return true;const ds=[...new Set(H.map(h=>h.d))].sort();const lab=ds.map(d=>fmtD(d)).join(', ');

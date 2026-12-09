@@ -425,7 +425,7 @@ function csLvSet(id,f,v){if(!csEd())return;const p=S.pis.get(id);if(!p)return;v=
 async function csLvDel(id){if(!csEd())return;const p=S.pis.get(id);if(!p)return;const secs=[...S.sec.values()].filter(s=>s.pisoId===id);const ambs=[...S.amb.values()].filter(a=>secs.some(s=>s.id===a.sectorId));const acts=[...S.act.values()].filter(x=>!x._del&&ambs.some(a=>a.id===x.ambId));
   if(!(await uiAsk({title:`¿Eliminar ${p.name}?`,tone:acts.length?'warn':'info',text:'Se archiva (no se borra): se recupera en Configuración › Papelera y se puede deshacer.',list:[`${ambs.length} sector(es)`,...(acts.length?[`${acts.length} actividad(es) programadas: también se archivan`]:[])],ok:'Eliminar',cancel:'Cancelar'})))return;
   const ops=[];for(const x of acts)ops.push(arc('acts',x.id));for(const a of ambs)ops.push(arc('ambientes',a.id));for(const s0 of secs)ops.push(arc('sectors',s0.id));ops.push(arc('pisos',id));
-  if(U.piso===id){U.piso='';saveUI()}apply(ops,`${p.name} eliminado`);toast(`${p.name} eliminado`,'Deshacer',undo)}
+  apply(ops,`${p.name} eliminado`,()=>{if(U.piso===id){U.piso='';saveUI()}toast(`${p.name} eliminado`,'Deshacer',undo)})}
 
 /* ---------- eventos (delegados: funcionan en Configuración y en el Lookahead) ---------- */
 document.addEventListener('click',e=>{if(!CS())return;const t=e.target;

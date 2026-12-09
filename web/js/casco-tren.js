@@ -56,7 +56,7 @@ function ctWS(){const ws={byRow:new Map(),mod:new Map(),add:[],vs:new Set(visPis
 const wsRow=(ws,fid,k)=>ws.byRow.get(fid+'|'+k)||[];
 function wsMut(ws,fid,k,x){if(x._new)return x;if(ws.mod.has(x.id))return ws.mod.get(x.id);const m={...x,days:(x.days||[]).slice()};if(x.qty)m.qty={...x.qty};ws.mod.set(x.id,m);const L=wsRow(ws,fid,k);const i=L.indexOf(x);if(i>=0)L[i]=m;return m}
 function wsDel(ws,fid,k,x,d){const m=wsMut(ws,fid,k,x);const q=m.qty&&m.qty[d];m.days=m.days.filter(y=>y!==d);if(m.qty)delete m.qty[d];return q}
-function wsAdd(ws,fid,row,ambId,d,q){const L=wsRow(ws,fid,row.k);let x=L.find(y=>y.ambId===ambId);
+function wsAdd(ws,fid,row,ambId,d,q){const L=wsRow(ws,fid,row.k);let x=L.find(y=>y.ambId===ambId&&(y.sc||'')===(row.sc||''))||L.find(y=>y.ambId===ambId);/* sector partido por ejecutor: el tramo del ejecutor de la fila */
   if(x){x=wsMut(ws,fid,row.k,x);if(!x.days.includes(d)){x.days.push(d);x.days.sort()}if(q!=null){x.qty=x.qty||{};x.qty[d]=(+x.qty[d]||0)+q}return x}
   const c=row.cat?MX.cat.get(row.cat):null;const a=S.amb.get(ambId);const mt=c&&a&&a.met&&a.met[c.id]>0?+a.met[c.id]:null;
   const o={_new:1,ambId,sc:row.sc||'',name:row.name,und:(c&&c.und)||'',days:[d],order:(c?(+c.tr||0):99)*10};if(!row.k.startsWith('c:')&&!row.k.startsWith('n:'))o.trw=row.k;if(mt){o.metrado=mt;o.mp=mt;o.qa=true}/* mp: el metrado del plano, para «Volver al metrado del plano» en la ficha */
@@ -172,14 +172,14 @@ function ctLvFor(fid,row,code,ri,di,prev,C){const same=C.filter(a=>String(a.code
   const here=at(li);if(here&&(csSecOf(here)||{}).grp===(sl||{}).grp&&csAmbIdx(here)<csAmbIdx(last)){for(let l=li+1;l<ctLevels(fid).length;l++){const n=at(l);if(n)return n}return here}
   if(here)return here;for(let l=li+1;l<ctLevels(fid).length;l++){const n=at(l);if(n)return n}return same[0]}
 /** interpreta lo escrito: «S1», «S1 S2», «T3 S1», «T3S1», «3S1», «T3·S1» → [amb] o {bad} */
-function ctParse(txt,fid,row,ri,di){const C=ctCands(fid,row);const out=[];let lv=null;
+function ctParse(txt,fid,row,ri,di){const C=ctCands(fid,row);const out=[];let lv=null,lvT='';
   const toks=String(txt||'').toUpperCase().replace(/·/g,' ').split(/[\s,;]+/).filter(Boolean);
-  for(const t of toks){const lvHit=C.filter(a=>ctLvTags(a).includes(t));if(lvHit.length&&!C.some(a=>String(a.code).toUpperCase()===t)){lv=new Set(lvHit.map(a=>csSecOf(a).pisoId));continue}
+  for(const t of toks){const lvHit=C.filter(a=>ctLvTags(a).includes(t));if(lvHit.length&&!C.some(a=>String(a.code).toUpperCase()===t)){lv=new Set(lvHit.map(a=>csSecOf(a).pisoId));lvT=t;continue}
     let hit=C.filter(a=>{const code=String(a.code).toUpperCase();return t.endsWith(code)&&t.length>code.length&&ctLvTags(a).includes(t.slice(0,t.length-code.length))});
     if(!hit.length&&lv)hit=C.filter(a=>String(a.code).toUpperCase()===t&&lv.has(csSecOf(a).pisoId));
     if(hit.length){out.push(hit[0]);continue}
     /* con el nivel escrito, el sector tiene que existir en ESE nivel (antes «T2 S2» caía en otro nivel que sí tenía S2) */
-    if(lv&&C.some(a=>String(a.code).toUpperCase()===t))return{bad:((toks[toks.indexOf(t)-1]||'')+' '+t).trim(),out};
+    if(lv&&C.some(a=>String(a.code).toUpperCase()===t))return{bad:(lvT+' '+t).trim(),out};
     if(C.some(a=>String(a.code).toUpperCase()===t)){const a=ctLvFor(fid,row,t,ri,di,out[out.length-1],C);if(a){out.push(a);continue}}
     return{bad:t,out}}
   /* un nivel solo, sin sector, no es «vaciar la celda» */
@@ -225,7 +225,7 @@ function ctEdEnd(){const E=CT.ed;if(!E)return;CT.ed=null;E.inp.remove();E.sg.rem
 /* ---------- borrar, copiar, cortar, pegar, mover ---------- */
 function ctClear(){const R=ctRect();if(!R)return;const Rw=ctRows(R.fid);const ws=ctWS();let lk=0;
   for(let ri=R.r0;ri<=R.r1;ri++){const row=Rw[ri];if(!row)continue;for(let di=R.d0;di<=R.d1;di++){const d=CT.days[di];const L=wsCell(ws,R.fid,row.k,d);if(!L.length)continue;if(ctLock(d)){lk++;continue}L.forEach(y=>wsDel(ws,R.fid,row.k,y,d))}}
-  if(lk)toast(LOCKMSG);const ops=wsOps(ws);if(ops.length){apply(ops,'Tren: borrar');if(!lk)toast('Borrado','Deshacer',undo)}}
+  if(lk)toast(LOCKMSG);const ops=wsOps(ws);if(ops.length)apply(ops,'Tren: borrar',()=>{if(!lk)toast('Borrado','Deshacer',undo)})}
 function ctCopy(cut){const R=ctRect();if(!R)return;const Rw=ctRows(R.fid);const ws=ctWS();const cells=[];const d0=CT.days[R.d0];
   for(let ri=R.r0;ri<=R.r1;ri++){const row=Rw[ri];if(!row)continue;for(let di=R.d0;di<=R.d1;di++){const d=CT.days[di];for(const y of wsCell(ws,R.fid,row.k,d))cells.push({dr:ri-R.r0,off:wdist(d0,d),ambId:y.ambId,src:{k:row.k,d,id:y.id}})}}
   if(!cells.length){toast('No hay nada que copiar en la selección.');return}CT.clip={fid:R.fid,cells,cut:!!cut};CT.rclip=null;
@@ -240,11 +240,13 @@ function ctPaste(dLv){const C=CT.clip,c=CT.cur;if(!C||!c)return;const d=CT.days[
     if(C.cut){const y=S.act.get(x.src.id);if(!y||y.arch||!(y.days||[]).includes(x.src.d)){skip++;continue}if(ctLock(x.src.d)){lk++;continue}}
     go.push({x,row,amb,t,q:null})}
   if(C.cut)for(const g of go){const z=wsRow(ws,C.fid,g.x.src.k).find(q=>q.id===g.x.src.id);if(z)g.q=wsDel(ws,C.fid,g.x.src.k,z,g.x.src.d)}
-  for(const g of go){const tg=wsRow(ws,c.fid,g.row.k).find(y=>y.ambId===g.amb);wsAdd(ws,c.fid,g.row,g.amb,g.t,C.cut&&tg&&tg.id===g.x.src.id&&g.q!=null?+g.q:null);n++}
+  for(const g of go){const Lg=wsRow(ws,c.fid,g.row.k);const tg=Lg.find(y=>y.ambId===g.amb&&(y.sc||'')===(g.row.sc||''))||Lg.find(y=>y.ambId===g.amb);wsAdd(ws,c.fid,g.row,g.amb,g.t,C.cut&&tg&&tg.id===g.x.src.id&&g.q!=null?+g.q:null);n++}
   if(!n){toast('Nada que pegar aquí'+(lk?' (días bloqueados)':skip?` (${skip} celda(s) fuera del frente o sin sector equivalente)`:''));return}
-  const ops=wsOps(ws);if(C.cut)CT.clip=null;apply(ops,C.cut?'Tren: mover lo cortado':'Tren: pegar');
+  const ops=wsOps(ws);
+  /* el portapapeles, el cursor y el aviso solo cambian si el cambio se aplicó de verdad (el control de cierre puede frenarlo) */
+  apply(ops,C.cut?'Tren: mover lo cortado':'Tren: pegar',()=>{if(C.cut)CT.clip=null;
   const dr=Math.max(...C.cells.map(x=>x.dr)),off=Math.max(...C.cells.map(x=>x.off));const de=CT.days.indexOf(wshift(d,off));CT.a={...c};CT.cur={fid:c.fid,ri:Math.min(Rw.length-1,c.ri+dr),di:de>=0?de:c.di};
-  toast(`Pegado${skip||lk?` · ${skip+lk} celda(s) no entraron (fuera del frente, sin sector equivalente o en días bloqueados)`:''}`,'Deshacer',undo);ctPaint()}
+  toast(`Pegado${skip||lk?` · ${skip+lk} celda(s) no entraron (fuera del frente, sin sector equivalente o en días bloqueados)`:''}`,'Deshacer',undo);ctPaint()})}
 /** mueve el bloque seleccionado: dd días hábiles (Alt+← →) o, arrastrando, a otra columna (toD) y otra fila (dr) */
 function ctMoveRect(dd,dr,toCol){const R=ctRect();if(!R)return false;const Rw=ctRows(R.fid);const ws=ctWS();const mv=[];dr=dr||0;
   for(let ri=R.r0;ri<=R.r1;ri++){const row=Rw[ri];if(!row)continue;for(let di=R.d0;di<=R.d1;di++){const d=CT.days[di];const L=wsCell(ws,R.fid,row.k,d);if(!L.length)continue;
@@ -290,21 +292,24 @@ async function ctRowDel(){const{fid,R,sel}=ctRowSel();if(!sel.length)return;cons
   for(const r of sel)for(const y of ctRowActs(fid,r.k)){const past=(y.days||[]).filter(d=>d<=t);if(past.length&&!isAdmin){hist++;const o={...y,days:past};delete o.id;ops.push(op('acts',y.id,o))}else{const a=arc('acts',y.id);if(a)ops.push(a)}}
   if(!(await uiAsk({title:`¿Eliminar ${sel.length} fila(s)?`,text:'Sus actividades se archivan (se recuperan con Deshacer o en la Papelera).',list:[...sel.map(r=>r.name),...(hist?[`${hist} actividad(es) con días pasados: se conservan esos días (solo el administrador borra historia)`]:[])],ok:'Eliminar',tone:'warn'})))return;
   const keep=new Set(hist?sel.filter(r=>ctRowActs(fid,r.k).some(y=>(y.days||[]).some(d=>d<=t))).map(r=>r.k):[]);
-  {const ks=new Set(sel.map(r=>r.k));ctRowsSave(fid,ctRows(fid).filter(r=>!ks.has(r.k)||keep.has(r.k)))}if(ops.length)apply(ops,`Tren: eliminar ${sel.length} fila(s)`);CT.rows.clear();toast('Filas eliminadas',ops.length?'Deshacer':null,ops.length?undo:null)}
+  /* las filas se quitan solo si las actividades se archivaron de verdad (el control de cierre puede frenar el cambio) */
+  const fin=()=>{const ks=new Set(sel.map(r=>r.k));ctRowsSave(fid,ctRows(fid).filter(r=>!ks.has(r.k)||keep.has(r.k)));CT.rows.clear();toast('Filas eliminadas',ops.length?'Deshacer':null,ops.length?undo:null);requestRender()};
+  if(ops.length)apply(ops,`Tren: eliminar ${sel.length} fila(s)`,fin);else fin()}
 function ctRowRen(anchor){const{fid,R,sel}=ctRowSel();const r=sel[0];if(!r)return;const cons=[...S.con.values()].sort((a,b)=>a.name.localeCompare(b.name));
   openPop(anchor,`<div class="ph">${esc(r.name)}</div><label class="ptx">Nombre<input class="tin" id="ctrn" value="${esc(r.name)}"></label><label class="ptx">Ejecutor<select class="tin" id="ctrs"><option value="">Sin ejecutor</option>${cons.map(c=>`<option value="${c.id}"${c.id===r.sc?' selected':''}>${esc(c.name)}${c.casa?' (casa)':''}</option>`).join('')}</select></label><p class="ptx">El ejecutor se aplica a los días futuros de la fila; los pasados conservan el suyo.</p><button data-do="ok">Guardar</button>`,
     {ok:()=>{const nm=(document.getElementById('ctrn')||{}).value,sc=(document.getElementById('ctrs')||{}).value;const name=String(nm||'').trim()||r.name;const t=todayIso();const ops=[];
       for(const y of ctRowActs(fid,r.k)){const fut=(y.days||[]).filter(d=>d>t),past=(y.days||[]).filter(d=>d<=t);const o={...y,name};delete o.id;
         if(sc!==(y.sc||'')&&fut.length){if(past.length){/* se parte en dos: cada tramo se lleva SUS cantidades y su parte del metrado (antes ambos quedaban con el total) */
             const mt=+y.metrado||0,hq=!!(y.qty&&Object.keys(y.qty).length);const sub=D=>{const q={};D.forEach(d=>{if(y.qty[d]!=null)q[d]=y.qty[d]});return q};
-            const mp=hq?r2(past.reduce((s,d)=>s+(+y.qty[d]||0),0)):r2(mt*past.length/(past.length+fut.length));
-            o.days=past;if(hq)o.qty=sub(past);if(mt>0)o.metrado=Math.min(mt,mp);ops.push(op('acts',y.id,o));
-            const n={...o,days:fut,sc,trw:y.trw||undefined,spl:y.id};if(!n.trw)delete n.trw;if(hq)n.qty=sub(fut);if(mt>0)n.metrado=r2(Math.max(0,mt-o.metrado));ops.push(op('acts',uid('a'),n))}else{o.sc=sc;ops.push(op('acts',y.id,o))}}
+            const mPast=hq?r2(past.reduce((s,d)=>s+(+y.qty[d]||0),0)):r2(mt*past.length/(past.length+fut.length));
+            o.days=past;if(hq)o.qty=sub(past);if(mt>0)o.metrado=Math.min(mt,mPast);const mp0=y.mp!=null&&mt>0?+y.mp:null;if(mp0!=null)o.mp=r2(mp0*o.metrado/mt);ops.push(op('acts',y.id,o));
+            const n={...o,days:fut,sc,trw:y.trw||undefined,spl:y.id};if(!n.trw)delete n.trw;if(hq)n.qty=sub(fut);if(mt>0)n.metrado=r2(Math.max(0,mt-o.metrado));if(mp0!=null)n.mp=r2(Math.max(0,mp0-o.mp));ops.push(op('acts',uid('a'),n))}else{o.sc=sc;ops.push(op('acts',y.id,o))}}
         else ops.push(op('acts',y.id,o))}
       /* la fila deja de depender del nombre o la partida: todas sus actividades se anclan con trw */
       const nk=r.k.startsWith('c:')||r.k.startsWith('n:')?uid('r'):r.k;ops.forEach(o=>{if(o.after)o.after.trw=nk});
       /* sobre las filas de AHORA, no las de cuando se abrió el formulario (otro editor pudo agregar una mientras tanto) */
-      const Rn=ctRows(fid);const i=Rn.findIndex(z=>z.k===r.k);if(i>=0)Rn.splice(i,1,{...Rn[i],k:nk,name,sc});else Rn.push({...r,k:nk,name,sc});ctRowsSave(fid,Rn);CT.rows.clear();if(ops.length)apply(ops,`Tren: fila «${name}»`)}})}
+      const fin=()=>{const Rn=ctRows(fid).filter(z=>z.k!==nk||z.k===r.k);const i=Rn.findIndex(z=>z.k===r.k);if(i>=0)Rn.splice(i,1,{...Rn[i],k:nk,name,sc});else Rn.push({...r,k:nk,name,sc});ctRowsSave(fid,Rn);CT.rows.clear();requestRender()};
+      if(ops.length)apply(ops,`Tren: fila «${name}»`,fin);else fin()}})}
 function ctRowPick(fid,k){CT.cur=CT.a=null;if(CT.rfr!==fid){CT.rows.clear();CT.rfr=fid}CT.rows=new Set([fid+'|'+k])}
 
 /* ---------- menús (clic derecho y ⋯ del frente) ---------- */

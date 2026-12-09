@@ -176,6 +176,12 @@ Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las
 - **Proyectar** parte de mañana para todos, también el administrador (a mano sí puede escribir hoy).
 - **Actualizar desde aquí** descuenta lo ejecutado (`rc.exec`; antes leía un campo que Campo no guarda).
 - **Deshacer/Rehacer** (base.js, vale también en Last Planner): el grupo recuerda si nació en el Lookahead (`ops.strict`) y conserva esa protección de hoy y lo pasado aunque se deshaga desde otra pestaña.
+- **Revisión del asesor (mismo día):**
+  - **Efectos solo si `apply` se aplicó:** `ctRowDel`, `ctRowRen`, `ctClear`, `ctPaste` y `csLvDel` guardan las filas, limpian el portapapeles y avisan en el `after` de `apply`. Antes, si el control de cierre frenaba el cambio, la fila se quitaba igual y el aviso decía «Filas eliminadas».
+  - **Partir por ejecutor** reparte también `mp` (el metrado del plano) en la misma proporción; si no, «Volver al metrado del plano» duplicaba el metrado.
+  - **Hoy sin publicar:** al archivar, hoy solo cuenta como cerrado si el plan de hoy está publicado (`dplanOf(d,pid).ids`); sin publicar se archiva como en Last Planner.
+  - **Sector ya partido:** `wsAdd` y `ctPaste` escriben en el tramo del ejecutor de la fila, no en el tramo viejo.
+  - **Alcance del filtro:** «lo que no se ve no se toca» vale para las celdas. Correr filas, Actualizar y Eliminar filas siguen actuando sobre toda la fila, incluidos niveles y ejecutores ocultos.
 - **Queda pendiente** (`pendientes.md`): dos editores que escriben a la vez la misma celda nueva crean dos actividades.
 
 **Parte 3 · Sectorización (hecha; pruebas en `casco-auditoria-sz.spec.js`):**

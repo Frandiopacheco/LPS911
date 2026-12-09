@@ -25,7 +25,9 @@ test('auditoría casco: Tren: el nivel escrito manda, lo oculto por el filtro no
     const a1 = C[0], lv1 = csSecOf(a1).pisoId, a2 = C.find(a => csSecOf(a).pisoId !== lv1 && a.code === a1.code);
     const tg = ctLvTags(a2)[0];
     /* «T? S9»: sector que no existe en ese nivel → no cae en otro nivel; un nivel solo no vacía la celda */
-    out.bad = !!ctParse(tg + ' ZZ9', fid, row, 0, 0).bad; out.solo = !!ctParse(tg, fid, row, 0, 0).bad; out.ok = (ctParse(tg + ' ' + a2.code, fid, row, 0, 0).out || []).map(a => a.id).join() === a2.id;
+    { /* un sector que existe en otro nivel pero no en el escrito (antes caía en ese otro nivel) */
+      let hit = null; for (const rw of rows) { const Cs = ctCands(fid, rw); for (const a of Cs) { const lvs = new Set(Cs.filter(b => b.code === a.code).map(b => csSecOf(b).pisoId)); const o = Cs.find(b => !lvs.has(csSecOf(b).pisoId)); if (o) { hit = { rw, t: ctLvTags(o)[0] + ' ' + a.code }; break; } } if (hit) break; }
+      out.hayCaso = !!hit; out.bad = hit ? !!ctParse(hit.t, fid, hit.rw, 0, 0).bad : true; } out.solo = !!ctParse(tg, fid, row, 0, 0).bad; out.ok = (ctParse(tg + ' ' + a2.code, fid, row, 0, 0).out || []).map(a => a.id).join() === a2.id;
     let d = wshift(todayIso(), 40); while (!isWork(d)) d = addD(d, 1);
     const ws = ctWS(); wsAdd(ws, fid, row, a1.id, d); wsAdd(ws, fid, row, a2.id, d); apply(wsOps(ws), 'prep');
     out.d = d; out.fid = fid; out.k = row.k; out.lv1 = lv1; out.a1 = a1.id; out.a2 = a2.id; return out;
@@ -64,5 +66,49 @@ test('auditoría casco: Tren: cortar y pegar solo saca del origen lo que entra e
     return out;
   });
   expect(r).toEqual({ aSale: true, bQueda: true, qty: 7, movido: true });
+  expect(errors).toEqual([]);
+});
+
+test('auditoría casco: Tren: eliminar filas frenado por el plan publicado no quita la fila, y partir por ejecutor reparte el metrado del plano', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  /* la obra de ejemplo la carga el administrador; el control de cierre se prueba como editor */
+  await page.evaluate(() => { isAdmin = false; U.tab = 'look'; U.lkV = 'tren'; render(); });
+  await expect.poll(() => page.evaluate(() => (CT.days || []).length)).toBeGreaterThan(10);
+  const r = await page.evaluate(async () => {
+    const fid = ctBlocks()[0], R = ctRows(fid); const t = todayIso();
+    const row = R.find(r => ctRowActs(fid, r.k).some(y => (y.days || []).some(d => d > t)));
+    const x = ctRowActs(fid, row.k).find(y => (y.days || []).some(d => d > t)); const d = x.days.find(d => d > t); const pid = pisoOfAmb(x.ambId);
+    DPL.set(d + '_' + pid, { date: d, pisoId: pid, ids: { [x.id]: null } });
+    CT.rfr = fid; CT.rows = new Set([fid + '|' + row.k]); await ctRowDel(); await new Promise(s => setTimeout(s, 300));
+    const out = { sigue: ctRows(fid).some(z => z.k === row.k), vivas: ctRowActs(fid, row.k).length > 0 };
+    DPL.delete(d + '_' + pid); return out;
+  });
+  expect(r).toEqual({ sigue: true, vivas: true });
+  /* partir: una actividad con pasado y futuro, metrado 90 del plano */
+  const s = await page.evaluate(async () => {
+    const fid = ctBlocks()[0], R = ctRows(fid); const t = todayIso(); const row = R.find(r => ctCands(fid, r).length > 0 && r.sc); const a = ctCands(fid, row)[0];
+    let p = wshift(t, -2), f = wshift(t, 3); const id = uid('a'); const base = { ambId: a.id, sc: row.sc, name: row.name, days: [p, f], metrado: 90, mp: 90, order: 1 }; if (!row.k.startsWith('c:') && !row.k.startsWith('n:')) base.trw = row.k; else if (row.cat) base.cat = row.cat;
+    put('acts', id, base); await new Promise(s => setTimeout(s, 200));
+    const otro = [...S.con.values()].find(c => c.id !== row.sc);
+    CT.rfr = fid; CT.rows = new Set([fid + '|' + ctKey(S.act.get(id))]); const b = document.createElement('button'); document.body.appendChild(b); ctRowRen(b);
+    document.getElementById('ctrs').value = otro.id; document.querySelector('.pop [data-do="ok"]').click(); await new Promise(s => setTimeout(s, 300));
+    const A = S.act.get(id), N = [...S.act.values()].find(y => y.spl === id); return { a: A && [A.metrado, A.mp], n: N && [N.metrado, N.mp, N.sc === otro.id] };
+  });
+  expect(s.a).toEqual([45, 45]); expect(s.n).toEqual([45, 45, true]);
+  expect(errors).toEqual([]);
+});
+
+test('auditoría casco: deshacer desde otra pestaña un cambio del Lookahead en un día pasado vuelve a pedir la confirmación del administrador', async ({ page }) => {
+  const errors = await openApp(page, { as: 'admin' });
+  let n = 0; page.on('dialog', d => { n++; d.accept(); });
+  await page.evaluate(() => { U.tab = 'look'; render(); });
+  const id = await page.evaluate(async () => { const t = todayIso(); const p = wshift(t, -2); const x = [...S.act.values()].find(y => !y.arch && !(y.days || []).includes(p) && pisoOfAmb(y.ambId)); const o = { ...x, days: [...(x.days || []), p].sort() }; delete o.id; apply([op('acts', x.id, o)], 'día pasado'); return x.id + '|' + p; });
+  const [aid, p] = id.split('|');
+  await expect.poll(() => page.evaluate(([a, d]) => (S.act.get(a).days || []).includes(d), [aid, p])).toBe(true);
+  expect(n).toBe(1);
+  await page.evaluate(() => { U.tab = 'campo'; undo(); });
+  await expect.poll(() => n).toBe(2);
+  await expect.poll(() => page.evaluate(([a, d]) => (S.act.get(a).days || []).includes(d), [aid, p])).toBe(false);
   expect(errors).toEqual([]);
 });
