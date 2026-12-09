@@ -23,7 +23,11 @@ const csHasData=()=>S.pis.size>0;
 /** ambientes (sectores) de un grupo en un nivel, en orden */
 function csAmbs(pid,g){const out=[];for(const s of S.sec.values())if(s.pisoId===pid&&s.grp===g)for(const a of S.amb.values())if(a.sectorId===s.id)out.push(a);return out.sort(byOrder)}
 /** índice del sector dentro de su grupo (colores S1…S4 del tren) */
-function csAmbIdx(a){if(!a)return 0;const L=[...S.amb.values()].filter(x=>x.sectorId===a.sectorId).sort(byOrder);return Math.max(0,L.findIndex(x=>x.id===a.id))}
+/** orden de los sectores por su código (A1, A2… A10), que es el orden en que se ejecutan (pedido del dueño, 09-12-2026: renombró A6 y A7 y el tren seguía el orden en que
+    se crearon). Solo compara códigos con el mismo prefijo y número; si no (ESC, nombres libres) devuelve 0 y manda `order`. */
+function csCodeCmp(x,y){const p=/^(\D*)(\d+)(.*)$/;const a=p.exec(String(x||'').trim()),b=p.exec(String(y||'').trim());if(!a||!b||a[1].toUpperCase()!==b[1].toUpperCase())return 0;return(+a[2])-(+b[2])||a[3].localeCompare(b[3])}
+const csAmbCmp=(a,b)=>csCodeCmp(a.code,b.code)||byOrder(a,b);
+function csAmbIdx(a){if(!a)return 0;const L=[...S.amb.values()].filter(x=>x.sectorId===a.sectorId).sort(csAmbCmp);return Math.max(0,L.findIndex(x=>x.id===a.id))}
 const csWd=(d,n)=>n>0?wshift(d,n):d;
 const csNextWork=d=>isWork(d)?d:wshift(d,1);
 const csTomorrow=()=>csNextWork(addD(todayIso(),1));

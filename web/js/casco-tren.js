@@ -36,7 +36,7 @@ function ctRowsSave(fid,rows){return fcol('ktr').doc(fid).set({rows:rows.map(r=>
 function ctBlocks(){const F=csFrs().map(f=>f.id);const used=new Set(ctLive().map(ctFrOfAct));const out=F.slice();if(used.has('_')||!F.length)out.push('_');
   for(const z of pisos().filter(isZG))if(used.has('z:'+z.id)||csAmbs(z.id,'S').length)out.push('z:'+z.id);return out}
 /** sectores de un nivel para un grupo dentro del frente, en orden */
-function ctSecs(pid,g,fid){const out=[];for(const s of S.sec.values()){if(s.pisoId!==pid||(g&&s.grp!==g)||ctFrOfSec(s)!==fid)continue;for(const a of S.amb.values())if(a.sectorId===s.id&&!a.fus)out.push(a)}return out.sort((a,b)=>{const sa=S.sec.get(a.sectorId),sb=S.sec.get(b.sectorId);return(sa.order||0)-(sb.order||0)||byOrder(a,b)})}
+function ctSecs(pid,g,fid){const out=[];for(const s of S.sec.values()){if(s.pisoId!==pid||(g&&s.grp!==g)||ctFrOfSec(s)!==fid)continue;for(const a of S.amb.values())if(a.sectorId===s.id&&!a.fus)out.push(a)}return out.sort((a,b)=>{const sa=S.sec.get(a.sectorId),sb=S.sec.get(b.sectorId);return(sa.order||0)-(sb.order||0)||csAmbCmp(a,b)})}
 const ctLevels=fid=>{const z=ctZG(fid);if(z)return[z];const f=KFR.get(fid);return f?csFrLv(f):niveles()};
 /** la secuencia de niveles del frente, sin zonas generales (11-11-2026): una zona no es «el nivel siguiente» de nadie */
 const ctSeq=fid=>ctLevels(fid).filter(p=>!isZG(p));
@@ -320,15 +320,20 @@ async function ctShift(n){const c=CT.cur;if(!c||!ctEd())return;n=Math.max(-60,Ma
    entre el día que ese sector tenía y T (negativo = adelanto). Desde ese sector EN ADELANTE **por orden de sectores** (no por fecha), en la fila
    y en las demás filas elegidas (cada una desde su mismo sector), todo conserva su forma y pasa `delta` días: lo futuro se mueve; lo de hoy o
    pasado sin «cumplido» se queda como constancia y además se programa de nuevo en su día + delta. Es correr, no reproyectar. */
-function ctSyncDelta(y,T){const o=(y.days||[]).filter(d=>d!==T).sort();return o.length&&(y.days||[]).includes(T)?wdist(o[0],T):0}
+/* el atraso se mide desde el día en que el sector está pendiente: su primer día futuro; si no tiene, su primer día pasado sin cumplir.
+   (09-12-2026: medía siempre desde el día más antiguo; al actualizar por segunda vez tomaba el día ya vencido y daba un atraso enorme.) */
+function ctSyncDelta(y,T){const t=todayIso();const o=(y.days||[]).filter(d=>d!==T).sort();if(!o.length||!(y.days||[]).includes(T))return 0;const f=o.filter(d=>d>t);if(f.length)return wdist(f[0],T);
+  const nk=o.filter(d=>{const rc=recOf(d,y.id);return!(rc&&rc.status==='ok'&&!rc._prop)});return wdist((nk.length?nk:o)[0],T)}
 function ctSyncPlan(fid,id,T,keys){const y=S.act.get(id),out={ops:[],delta:0,rows:0,block:''};if(!y)return out;const a0=S.amb.get(y.ambId),s0=csSecOf(a0);const delta=ctSyncDelta(y,T);out.delta=delta;if(!delta||!s0)return out;
   const l0=ctLvIdx(fid,a0),i0=csAmbIdx(a0),g0=s0.grp||'',t=todayIso(),k0=ctKey(y);const K=new Set(keys||[]);K.add(k0);const R=ctRows(fid);const used=new Set();
   const from=x=>{const a=S.amb.get(x.ambId),sx=csSecOf(a);if(!sx||(sx.grp||'')!==g0)return false;const l=ctLvIdx(fid,a);return l>l0||(l===l0&&csAmbIdx(a)>=i0)};
   const stay=new Map(),tg=[];
   for(const x of ctLive()){if(ctFrOfAct(x)!==fid)continue;const k=ctKey(x);if(!K.has(k))continue;if(!from(x)){if(!stay.has(k))stay.set(k,new Set());(x.days||[]).forEach(d=>stay.get(k).add(d));continue}
     const D=(x.days||[]).filter(d=>!(x.id===id&&d===T));const nd=new Set(),q={};const put=(d,v)=>{nd.add(d);if(v!=null)q[d]=r2((+q[d]||0)+v)};
+    /* lo vencido sin cumplir se vuelve a programar solo si el sector no tiene ya un día futuro (si lo tiene, ya se reprogramó antes: se mueve ese y no se duplica) */
+    const hasF=D.some(d=>d>t);
     for(const d of D){const rc=recOf(d,x.id),real=rc&&rc.status&&!rc._prop,qv=x.qty&&x.qty[d]!=null?+x.qty[d]:null;
-      if(d<=t||real){put(d,qv);if(!(rc&&rc.status==='ok'&&!rc._prop)&&d<=t){const n=wshift(d,delta);if(n>t){put(n,qv==null?null:Math.max(0,qv-(real&&+rc.qty>0?+rc.qty:0)));tg.push([k,n])}}continue}
+      if(d<=t||real){put(d,qv);if(!hasF&&!(rc&&rc.status==='ok'&&!rc._prop)&&d<=t){const n=wshift(d,delta);if(n>t){put(n,qv==null?null:Math.max(0,qv-(real&&+rc.qty>0?+rc.qty:0)));tg.push([k,n])}}continue}
       const n=wshift(d,delta);if(ctLock(n)){out.block='No se puede adelantar hasta hoy o antes: '+LOCKMSG;return out}put(n,qv);tg.push([k,n])}
     const days=[...nd].sort();if(days.join()===(x.days||[]).slice().sort().join())continue;const o={...x,days};delete o.id;if(x.qty)o.qty=q;out.ops.push(op('acts',x.id,o));used.add(k)}
   if(delta<0)for(const[k,n]of tg)if(stay.has(k)&&stay.get(k).has(n)){const r=R.find(z=>z.k===k);out.block=`No hay espacio para adelantar: «${r?r.name:'la fila'}» ya tiene programado el ${fmtD(n)}.`;break}
@@ -461,24 +466,33 @@ function ctSincPlan(fid,ambId,keys,cfg){cfg=cfg||{};const out={ops:[],rows:[],sk
       for(const d of nd){if(ctLock(d))continue;const cy=wsRow(ws,fid,row.k).find(z=>z.ambId===nx.id);if(cy&&cy.days.includes(d))continue;wsAdd(ws,fid,row,nx.id,d);out.add++}
       info.n++}}
   out.end1=end();
+  /* para dibujar el resultado: por fila, qué sector cae cada día (n: nuevo, q: se quita, m: el modelo) */
+  const d0=rd.map(x=>x[1].M[0]).sort()[0];out.d0=d0;out.grid=rd.map(([row])=>{const C=[];const now=new Set();
+    for(const y of wsRow(ws,fid,row.k)){const a=S.amb.get(y.ambId);if(!inR(a))continue;const x0=y._new?null:S.act.get(y.id);for(const d of y.days||[]){if(d<d0)continue;now.add(y.ambId+'|'+d);C.push({d,a,n:!x0||!(x0.days||[]).includes(d),m:a.id===a0.id})}}
+    for(const x of ctLive()){if(ctFrOfAct(x)!==fid||ctKey(x)!==row.k)continue;const a=S.amb.get(x.ambId);if(!inR(a))continue;for(const d of x.days||[])if(d>=d0&&!now.has(x.ambId+'|'+d))C.push({d,a,q:1})}
+    return{name:row.name,C}});
   /* el metrado pendiente se reparte en los días nuevos (lo ya pasado conserva su cantidad) */
   for(const[id,m]of ws.mod){const x=S.act.get(id);if(!x||!m.days.length||!(+m.metrado>0))continue;if(m.days.join()===(x.days||[]).slice().sort().join())continue;if(x.qa===true||(x.qty&&Object.keys(x.qty).length))m.qty=ctQty(x,m.days,+m.metrado,t)}
   out.ops=wsOps(ws);return out}
-function ctSincOpen(fid,ambId,keys){if(!ctEd()){toast('Para sincerar el tren entra a ✎ Programar.');return}const a0=S.amb.get(ambId);if(!a0)return;const LV=ctSeq(fid),l0=ctLvIdx(fid,a0);const p0=ctSincPlan(fid,ambId,keys,{});
+function ctSincOpen(fid,ambId,keys){if(!ctEd()){toast('Para sincerar el tren entra a ✎ Programar.');return}const a0=S.amb.get(ambId);if(!a0)return;const LV=ctSeq(fid),l0=ctLvIdx(fid,a0);const selK=new Set(keys||[]),allK=new Set(ctRows(fid).map(r=>r.k));let all=selK.size<2;const KS=()=>all?allK:selK;const p0=ctSincPlan(fid,ambId,KS(),{});
   if(p0.warn){toast(p0.warn);return}const old=document.getElementById('ctsm');if(old)old.remove();const tag=ctTag(a0);
   const lv=LV.map((p,i)=>i<l0?'':`<option value="${p.id}"${i===LV.length-1?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}</option>`).join('');
-  const m=document.createElement('div');m.className='lqm';m.id='ctsm';m.innerHTML=`<div class="lqc csgen" role="dialog" aria-modal="true" aria-labelledby="ctst"><h3 id="ctst">Sincerar el tren desde ${esc(tag)} · ${esc(ctFrName(fid))}</h3>
-    <p class="note">Cada fila seleccionada toma de <b>${esc(a0.code)}</b> cuántos días dura y dónde va; con eso se rehacen los sectores que siguen y los niveles siguientes. Los sectores anteriores, hoy y lo pasado no se tocan; lo ya cumplido en Campo no se reprograma. Se deshace con un solo Deshacer.</p>
-    <div class="csgf"><label>Ritmo<select id="cts_r" title="Cada cuántos días hábiles empieza el sector siguiente"><option value="0">Como estaba (el de la tabla)</option><option value="-1">Un sector tras otro (lo que dura)</option><option value="1">Un sector por día</option><option value="2">Un sector cada 2 días</option><option value="3">Un sector cada 3 días</option></select></label>
+  const m=document.createElement('div');m.className='lqm';m.id='ctsm';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="ctst"><h3 id="ctst">Sincerar el tren desde ${esc(tag)} · ${esc(ctFrName(fid))}</h3>
+    <p class="note">Cada fila toma de <b>${esc(a0.code)}</b> (como lo dejaste escrito en el Tren) cuántos días dura y dónde va; con eso se rehacen los sectores que siguen y los niveles siguientes. Los sectores anteriores, hoy y lo pasado no se tocan; lo ya cumplido en Campo no se reprograma. Abajo ves cómo queda antes de aplicar; se deshace con un solo Deshacer.</p>
+    <div class="csgf"><label>Filas<select id="cts_f"><option value="all"${all?' selected':''}>Todas las que tienen ${esc(a0.code)} programado</option>${selK.size?`<option value="sel"${all?'':' selected'}>Solo ${selK.size>1?`las ${selK.size} seleccionadas`:'la fila de la celda'}</option>`:''}</select></label><label>Ritmo<select id="cts_r" title="Cada cuántos días hábiles empieza el sector siguiente"><option value="0">Como estaba (el de la tabla)</option><option value="-1">Un sector tras otro (lo que dura)</option><option value="1">Un sector por día</option><option value="2">Un sector cada 2 días</option><option value="3">Un sector cada 3 días</option></select></label>
     <label>Días hábiles entre niveles<input type="number" id="cts_g" min="0" max="60" value="${p0.gap}"></label>${ctZG(fid)?'':`<label>Sincerar hasta<select id="cts_to">${lv}</select></label>`}</div>
     <div class="callout" id="cts_prev" aria-live="polite"></div>
     <div class="csrow"><span style="flex:1"></span><button class="ib" data-cts="x">Cancelar</button><button class="ib pri" data-cts="ok">Sincerar</button></div></div>`;
   document.body.appendChild(m);const cfg=()=>({rit:+$('#cts_r').value||0,gap:Math.max(0,+$('#cts_g').value||0),to:($('#cts_to')||{}).value||''});const dd=n=>`${n} día${n===1?'':'s'}`;
-  const prev=()=>{const pl=ctSincPlan(fid,ambId,keys,cfg());const df=pl.end0&&pl.end1?wdist(pl.end0,pl.end1):0;
-    $('#cts_prev').innerHTML=pl.warn?esc(pl.warn):`<table class="ctpt"><thead><tr><th>Fila</th><th>Cada sector dura</th><th>Empieza uno cada</th><th>Sectores que se rehacen</th></tr></thead><tbody>${pl.rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${dd(r.dur)}</td><td>${dd(r.takt)}</td><td>${r.n||'—'}</td></tr>`).join('')}</tbody></table>
+  const WD=['D','L','M','M','J','V','S'];const draw=pl=>{if(!pl.grid||!pl.d0)return'';const D=[];let d=pl.d0;const last=pl.grid.reduce((e,r)=>r.C.reduce((e2,c)=>c.d>e2?c.d:e2,e),pl.d0);while(d<=last&&D.length<48){D.push(d);d=wshift(d,1)}const cut=d<=last;
+      const cell=c=>{const col=CS_SCOL[csAmbIdx(c.a)%CS_SCOL.length];return`<i class="ctsk${c.q?' q':c.m?' m':c.n?' n':''}" style="--c:${esc(col)};--ci:${lum(col)>.6?'#111':'#fff'}" title="${esc(ctTag(c.a))}${c.q?' · se quita de este día':c.m?' · sector modelo':c.n?' · nuevo':' · queda igual'}">${esc(c.a.code)}</i>`};
+      return`<div class="ctsg"><table><thead><tr><th></th>${D.map(x=>`<th${x.slice(5,7)!==(D[D.indexOf(x)-1]||x).slice(5,7)||x===D[0]?` class="mo"`:''}><small>${WD[pd(x).getUTCDay()]}</small>${x.slice(8)}</th>`).join('')}</tr></thead><tbody>${pl.grid.map(r=>`<tr><th>${esc(r.name)}</th>${D.map(x=>`<td>${r.C.filter(c=>c.d===x).sort((p,q)=>(p.q||0)-(q.q||0)).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="note ctslg"><i class="ctsk m" style="--c:#888;--ci:#fff">${esc(a0.code)}</i> sector modelo <i class="ctsk n" style="--c:#888;--ci:#fff">A</i> cambia de día <i class="ctsk" style="--c:#888;--ci:#fff">A</i> queda igual <i class="ctsk q" style="--c:#888">A</i> se quita de ese día${cut?` · se muestran los primeros ${D.length} días hábiles (desde el ${fmtD(pl.d0)})`:` · desde el ${fmtD(pl.d0)}`}</p>`};
+  const prev=()=>{all=($('#cts_f')||{}).value!=='sel';const pl=ctSincPlan(fid,ambId,KS(),cfg());const df=pl.end0&&pl.end1?wdist(pl.end0,pl.end1):0;
+    $('#cts_prev').innerHTML=pl.warn?esc(pl.warn):`${draw(pl)}<details class="ctsd"><summary>Detalle por fila</summary><table class="ctpt"><thead><tr><th>Fila</th><th>Cada sector dura</th><th>Empieza uno cada</th><th>Sectores que se rehacen</th></tr></thead><tbody>${pl.rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${dd(r.dur)}</td><td>${dd(r.takt)}</td><td>${r.n||'—'}</td></tr>`).join('')}</tbody></table></details>
       ${!pl.ops.length?'<p class="note">El tren ya está así desde ese sector: no hay cambios.</p>':`<p class="note">Se programan ${pl.add} día(s) y se quitan ${pl.rem} de lo que estaba desde mañana.</p>`}
       ${pl.end1?`<p class="note" id="cts_end">Estas filas terminan el <b>${fmtD(pl.end1)}</b>${pl.end0&&pl.end0!==pl.end1?` (antes: ${fmtD(pl.end0)}): <b>${dd(Math.abs(df))} hábil${Math.abs(df)===1?'':'es'} ${df>0?'después':'antes'}</b>`:pl.end0?': la misma fecha que antes':''}.</p>`:''}
-      ${pl.done?`<p class="note">${pl.done} sector(es) ya cumplidos en Campo se dejan como están.</p>`:''}${pl.skip.length?`<p class="ctwarn">⚠ Sin ${esc(a0.code)} programado desde mañana, no se sinceran: ${esc(pl.skip.slice(0,4).join(', '))}${pl.skip.length>4?` y ${pl.skip.length-4} más`:''}.</p>`:''}`;return pl};
+      ${pl.done?`<p class="note">${pl.done} sector(es) ya cumplidos en Campo se dejan como están.</p>`:''}${pl.skip.length&&!all?`<p class="ctwarn">⚠ Sin ${esc(a0.code)} programado desde mañana, no se sinceran: ${esc(pl.skip.slice(0,4).join(', '))}${pl.skip.length>4?` y ${pl.skip.length-4} más`:''}.</p>`:''}`;return pl};
   prev();m.addEventListener('change',prev);m.addEventListener('input',e=>{if(e.target.type==='number')prev()});const close=()=>m.remove();m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
   m.addEventListener('click',e=>{if(e.target===m){close();return}const b=e.target.closest('[data-cts]');if(!b)return;if(b.dataset.cts==='x'){close();return}const pl=prev();if(pl.warn||!pl.ops.length){toast(pl.warn||'El tren ya está así desde ese sector: no hay cambios.');return}close();
     const df=pl.end0&&pl.end1?wdist(pl.end0,pl.end1):0;apply(pl.ops,`Tren: sincerar desde ${a0.code}`,()=>{toast(`Tren sincerado desde ${a0.code}: ${pl.rows.length} fila${pl.rows.length>1?'s':''}${df?`, termina ${dd(Math.abs(df))} ${df>0?'después':'antes'}`:''}`,'Deshacer',undo);ctRedraw()})});
