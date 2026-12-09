@@ -157,7 +157,7 @@ const ctRowAt=(fid,ri)=>ctRows(fid)[ri];
 function ctCands(fid,row){const g=ctGrpOf(row);const out=[];for(const p of ctLevels(fid))for(const gg of(g?[g]:CSG_ORD))for(const a of ctSecs(p.id,gg,fid))out.push(a);return out}
 const ctLvTags=a=>{const s=csSecOf(a),p=S.pis.get(s&&s.pisoId);const t=String(csPisoTag(p,(s&&s.grp)||'')).toUpperCase().replace(/\s/g,'');const n=t.replace(/\D/g,'');return n&&n!==t?[t,n]:[t]};
 /** ejemplos con los códigos reales de la fila (o del primer frente con sectores): {codes, lv:'T3 A1', lvn:'3A1'}; codes vacío = sin sectores */
-function ctEj(fid,row){const C=ctCands(fid,row);const codes=[...new Set(C.map(a=>String(a.code).toUpperCase()))];const a=C[0];if(!a)return{codes,lv:'',lvn:''};const T=ctLvTags(a),c=String(a.code).toUpperCase();return{codes,lv:T[0]+' '+c,lvn:(T[1]||T[0])+c}}
+function ctEj(fid,row){const C=ctCands(fid,row);const codes=[...new Set(C.map(a=>String(a.code).toUpperCase()))];const a=C.find(x=>ctLvTags(x).length>1)||C[0];if(!a)return{codes,lv:'',lvn:''};const T=ctLvTags(a),c=String(a.code).toUpperCase();return{codes,lv:T[0]+' '+c,lvn:(T[1]||T[0])+c}}
 function ctEjTxt(B){for(const f of B||[]){const e=ctEj(f,null);if(e.codes.length)return`${e.codes[0]}, ${e.lv} o ${e.lvn}`}return'S1, T3 S1 o 3S1'}
 const ctEjList=e=>e.codes.slice(0,6).join(', ')+(e.codes.length>6?'…':'');
 /** nivel de un sector escrito sin nivel: el del último chip a la izquierda en la fila (si el sector va antes que ese, el nivel siguiente); sin nada, el piso elegido arriba o el primero */
@@ -266,10 +266,12 @@ function ctRowPaste(fid,afterK,clip){const C=clip||CT.rclip;if(!C)return;const R
   for(const it of C.rows){const k=uid('r');const row={...it.row,k};R.splice(++i,0,row);
     for(const a of it.acts){const amb=fid===C.fid?a.ambId:ctMapAmb(a.ambId,0,fid);const ds=a.days.filter(d=>d>t||isAdmin);if(!amb||!ds.length){skip++;continue}
       const o={ambId:amb,sc:a.sc||row.sc||'',name:row.name,und:a.und,days:ds,order:99,trw:k};if(a.metrado>0){o.metrado=a.metrado;o.qa=true;const q={};ds.forEach(d=>q[d]=Math.round(a.metrado/ds.length*100)/100);o.qty=q}ops.push(op('acts',uid('a'),o))}}
-  ctRowsSave(fid,R);if(ops.length)apply(ops,`Tren: pegar ${C.rows.length} fila(s)`);CT.rows.clear();
-  toast(`${C.rows.length} fila(s) ${clip?'duplicada(s)':'pegadas'}${skip?` · ${skip} actividad(es) no entraron (días pasados o sin sector equivalente)`:''}`,ops.length?'Deshacer':null,ops.length?undo:null)}
+  ctRowsSave(fid,R);if(ops.length)apply(ops,`Tren: pegar ${C.rows.length} fila(s)`);CT.rows.clear();const nk=new Set(R.slice(i-C.rows.length+1,i+1).map(r=>r.k));const un=()=>{if(ops.length)undo();ctRowsDrop(fid,nk)};
+  toast(`${C.rows.length} fila(s) ${clip?'duplicada(s)':'pegadas'}${skip?` · ${skip} actividad(es) no entraron (días pasados o sin sector equivalente)`:''}`,'Deshacer',un)}
+/** quita filas recién creadas (Deshacer de duplicar o pegar filas): solo las que quedaron sin días */
+function ctRowsDrop(fid,ks){const used=new Set(ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length).map(ctKey));const R=ctRows(fid).filter(r=>!ks.has(r.k)||used.has(r.k));ctRowsSave(fid,R);ctRedraw()}
 function ctRowDup(fid,k,withDays){const R=ctRows(fid);const r=R.find(x=>x.k===k);if(!r)return;
-  if(withDays){ctRowPaste(fid,k,ctClipRows(fid,[r]));return}R.splice(R.indexOf(r)+1,0,{...r,k:uid('r')});ctRowsSave(fid,R);toast('Fila duplicada vacía')}
+  if(withDays){ctRowPaste(fid,k,ctClipRows(fid,[r]));return}const nk=uid('r');R.splice(R.indexOf(r)+1,0,{...r,k:nk});ctRowsSave(fid,R);toast('Fila duplicada vacía','Deshacer',()=>ctRowsDrop(fid,new Set([nk])))}
 function ctRowMove(d){const{fid,R,sel}=ctRowSel();if(!sel.length)return;const ks=new Set(sel.map(r=>r.k));
   if(d<0){for(let i=1;i<R.length;i++)if(ks.has(R[i].k)&&!ks.has(R[i-1].k))[R[i-1],R[i]]=[R[i],R[i-1]]}else{for(let i=R.length-2;i>=0;i--)if(ks.has(R[i].k)&&!ks.has(R[i+1].k))[R[i],R[i+1]]=[R[i+1],R[i]]}
   ctRowsSave(fid,R)}
@@ -422,8 +424,10 @@ function ctProjPlan(fid,cfg){const LV=ctSeq(fid);const m=LV.findIndex(p=>p.id===
     for(const row of vacRows)for(const y of wsRow(ws,fid,row.k)){if(!y.days.length)continue;const a=S.amb.get(y.ambId),s=csSecOf(a);const li=ctLvIdx(fid,a);if(li<m||li>=to)continue;const nx=first.get((li+1)+'|'+(s&&s.grp)+'|'+csAmbIdx(a));if(nx&&nx<=y.days[y.days.length-1]&&nx>t)out.cruce++}}
   out.ops=wsOps(ws);out.per=per.filter((p,i)=>i>=m&&i<=to&&(p.had||p.nw||p.rem));return out}
 function ctProjOpen(fid,rows){if(!ctEd()){toast('Para proyectar entra a ✎ Programar.');return}const LV=ctSeq(fid);if(rows&&!rows.size)rows=null;
-  const withActs=new Set(ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length).map(y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId));
-  const model=(LV.find(p=>withActs.has(p.id))||LV[0]||{}).id;if(!model){toast('Este frente no tiene niveles.');return}
+  const inFr=ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length),pisOf=y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId;const withActs=new Set(inFr.map(pisOf));
+  /* con filas elegidas, el nivel modelo es el primero donde ESAS filas tienen algo (antes salía «no tienen sectores en el nivel modelo») */
+  const withSel=rows?new Set(inFr.filter(y=>rows.has(ctKey(y))).map(pisOf)):withActs;
+  const model=(LV.find(p=>withSel.has(p.id))||LV.find(p=>withActs.has(p.id))||LV[0]||{}).id;if(!model){toast('Este frente no tiene niveles.');return}
   const lv=sel=>LV.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}${withActs.has(p.id)?' ●':''}</option>`).join('');
   const m=document.createElement('div');m.className='lqm';m.id='ctpm';m.innerHTML=`<div class="lqc csgen" role="dialog" aria-modal="true" aria-labelledby="ctpt"><h3 id="ctpt">Proyectar ${rows?(rows.size>1?rows.size+' filas':'una fila'):'el tren'} · ${esc(ctFrName(fid))}</h3>
     <p class="note">Cada fila continúa su serie desde el último sector que tiene en el nivel modelo: el sector siguiente, y al terminar los sectores, el nivel siguiente. Cada sector dura lo mismo que en la fila (si pusiste S1 dos días, todos duran dos). Hoy y lo pasado no se tocan; se deshace con un solo Deshacer.</p>
@@ -550,7 +554,7 @@ document.addEventListener('pointermove',e=>{const D=CT.drag;if(!D)return;const e
   else if(D.k==='fill'){if(D.to!==c.di){D.to=c.di;D.prev=new Set(ctFillPlan(c.di).map(p=>p.ri+'|'+p.di));ctPaint()}}
   else if(D.k==='move'){const d={r:c.ri-D.a.ri,c:c.di-D.a.di};if(d.r!==D.d.r||d.c!==D.d.c){D.d=d;const R=ctRect();D.prev=new Set();for(let ri=R.r0;ri<=R.r1;ri++)for(let di=R.d0;di<=R.d1;di++)D.prev.add((ri+d.r)+'|'+(di+d.c));ctPaint()}}});
 document.addEventListener('pointerup',()=>{const D=CT.drag;if(!D)return;CT.drag=null;DRAGGING=false;
-  if(D.k==='fill'&&D.to!=null)ctFillDo(D.to);else if(D.k==='move'&&(D.d.r||D.d.c)){if(!ctMoveRect(0,D.d.r,D.d.c))ctPaint()}else ctPaint();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)});
+  if(D.k==='fill'&&D.to!=null)ctFillDo(D.to);else if(D.k==='move'&&(D.d.r||D.d.c)){if(!ctMoveRect(0,D.d.r,D.d.c))ctPaint()}else if(D.k==='move')ctSelect({fid:D.a.fid,ri:D.a.ri,di:D.a.di});else ctPaint();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)});
 document.addEventListener('pointerdown',e=>{if(CT.ed&&!e.target.closest('.ctedi,.ctsug,td.ctc'))ctEdCommit(0)},true);
 document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('.ctsug [data-ctsg]');if(b&&CT.ed){e.preventDefault();const L=CT.ed.sg._L||[];const o=L[+b.dataset.ctsg];if(o){CT.ed.inp.value=o.t;CT.ed.k=+b.dataset.ctsg;ctEdCommit(1)}}},true);
 document.addEventListener('keydown',e=>{if(!CS()||U.tab!=='look'||U.lkV!=='tren'||!ctEd()||CT.ed)return;const a=document.activeElement;if(a&&(/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector('.lqm'))return;
