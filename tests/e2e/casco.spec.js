@@ -42,7 +42,7 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
 });
 
 /* «La selección manda» (09-12-2026): solo se mueve lo que se selecciona; adelante o atrás; reprogramar lo no cumplido */
-test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin montarse), filas por su nombre y «No se cumplió: reprogramar»', async ({ page }) => {
+test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin montarse), filas por su nombre y «Actualizar el tren desde aquí»', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
   const info = await page.evaluate(() => {
@@ -92,13 +92,6 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   expect(await page.evaluate(i => S.act.get(i.id).days.includes(i.d0), info)).toBe(true);   /* la del medio, sin seleccionar, se quedó */
   await page.evaluate(() => undo());
   await expect.poll(snap).toBe(info.all);
-  /* no se cumplió: el día anterior se queda, el mismo sector recibe el día nuevo y la fila se corre un día desde ahí */
-  const rp = await page.evaluate(i => { const x = S.act.get(i.id); const R = ctRows('_'); CT.cur = { fid: '_', ri: 5, di: CT.days.indexOf(i.d0) }; CT.a = null; CT.rows.clear(); CT.mk.clear();
-    const X = wshift(i.d0, 1); const busy = ctLive().filter(y => ctKey(y) === R[5].k && y.id !== i.id && (y.days || []).includes(X)).map(y => y.id); ctReprog(i.id, X, i.d0); return { X, busy, X2: wshift(X, 1) }; }, info);
-  await expect.poll(() => page.evaluate(i => { const x = S.act.get(i.id); return x.days.includes(i.d0) && x.days.includes(i.X); }, { id: info.id, d0: info.d0, X: rp.X })).toBe(true);
-  for (const b of rp.busy) expect(await page.evaluate(([b, X, X2]) => { const y = S.act.get(b); return !y.days.includes(X) && y.days.includes(X2); }, [b, rp.X, rp.X2])).toBe(true);
-  await page.evaluate(() => undo());
-  await expect.poll(snap).toBe(info.all);
   /* Alt+→ corre un día la fila de la celda activa */
   await page.locator(cellSel(info.name, info.d0)).click();
   await page.keyboard.press('Alt+ArrowRight');
@@ -106,6 +99,32 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e1 })).toBe(true);
   await page.evaluate(() => undo());
   await expect.poll(snap).toBe(info.all);
+  /* «Actualizar el tren desde aquí»: se escribe el sector real en su día y el atraso sale solo. Se arma un atraso de verdad: en la fila 5, los dos
+     primeros sectores pasan a ayer y hoy (sin cumplir); mañana se vuelve a escribir el primero */
+  const sy = await page.evaluate(async () => { const R = ctRows('_'); const k = R[5].k, k6 = R[6].k; const t = todayIso(); const ord = x => { const a = S.amb.get(x.ambId); return ctLvIdx('_', a) * 100 + csAmbIdx(a); };
+    const g = S.sec.get(S.amb.get(ctLive().find(y => ctKey(y) === k).ambId).sectorId).grp; const row = kk => ctLive().filter(y => ctKey(y) === kk && (csSecOf(S.amb.get(y.ambId)) || {}).grp === g).sort((a, b) => ord(a) - ord(b));
+    const A = row(k), B = row(k6); const y1 = wshift(t, -1), T = wshift(t, 1);
+    await fcol('acts').doc(A[0].id).update({ days: [y1, T], qty: {} }); await fcol('acts').doc(A[1].id).update({ days: [t], qty: {} });
+    return { a0: A[0].id, a1: A[1].id, a2: A[2].id, a2d: A[2].days.slice(), b0: B[0].id, b0d: B[0].days.slice(), y1, t, T, k6, base: null }; });
+  await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.join() === [o.y1, o.T].join() && S.act.get(o.a1).days.join() === o.t, sy)).toBe(true);
+  const base = await snap();
+  const pl = await page.evaluate(o => { const P = ctSyncPlan('_', o.a0, o.T, []); const af = id => (P.ops.find(z => z.id === id) || {}).after; return { delta: P.delta, rows: P.rows, a0: af(o.a0) ? af(o.a0).days : null, a1: af(o.a1).days, a2: af(o.a2).days, b0: !!af(o.b0), w2: o.a2d.map(d => wshift(d, 2)), t2: wshift(o.t, 2) }; }, sy);
+  expect(pl.delta).toBe(2); expect(pl.rows).toBe(1);
+  expect(pl.a0).toBe(null);                      /* el sector escrito ya está donde debe: ayer (constancia) y mañana */
+  expect(pl.a1).toEqual([sy.t, pl.t2]);          /* el de hoy, sin cumplir, se queda y se programa de nuevo dos días después */
+  expect(pl.a2).toEqual(pl.w2);                  /* lo futuro se corre dos días */
+  expect(pl.b0).toBe(false);                     /* otra fila, sin seleccionar, no se toca */
+  expect(await page.evaluate(o => { const P = ctSyncPlan('_', o.a0, o.T, [o.k6]); const x = P.ops.find(z => z.id === o.b0); return P.rows === 2 && !!x && x.after.days.join() === o.b0d.map(d => d > todayIso() ? wshift(d, 2) : d).join(); }, sy)).toBe(true);   /* con la fila elegida, el mismo atraso desde su mismo sector */
+  /* desde el menú de la celda: dice el atraso y aplica; ya no existe «No se cumplió: reprogramar» */
+  await page.evaluate(o => { U.week = weekOf(o.T); render(); }, sy);
+  await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${sy.T}"]`).click({ button: 'right' });
+  await expect(page.locator('.pop')).toContainText('atraso de 2 días');
+  await expect(page.locator('.pop [data-do="rp"]')).toHaveCount(0);
+  await page.locator('.pop [data-do="sy"]').first().click();
+  await expect.poll(() => page.evaluate(o => S.act.get(o.a1).days.join(), sy)).toBe([sy.t, pl.t2].join());
+  expect(await page.evaluate(o => S.act.get(o.a2).days.join(), sy)).toBe(pl.w2.join());
+  await page.evaluate(() => undo());
+  await expect.poll(snap).toBe(base);
   expect(errors).toEqual([]);
 });
 
