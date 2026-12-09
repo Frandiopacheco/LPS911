@@ -4904,6 +4904,16 @@ tr.ctfrh td.lab{height:auto;padding:6px 10px;display:table-cell}
 .cstr td.ctc.ctact{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
 .cstr td.ctc.ctmk{outline:3px solid var(--ink);outline-offset:-3px;z-index:1;background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .cstr td.ctc.ctfp{background:color-mix(in srgb,var(--ok) 18%,transparent)}
+/* Celdas como en la Grilla (09-12-2026, el dueño: «se notan como cuadritos dentro de las celdas»): el sector llena la celda entera, sin márgenes,
+   y la selección se pinta ENCIMA (antes iba en el fondo de la celda y el sector la tapaba: no se veía qué estaba seleccionado) */
+.cstr td.d{position:relative}.cstr td.d .csc{position:absolute;inset:0;min-height:0}
+.cstr td.ctc.ctin::after,.cstr td.ctc.ctact::after,.cstr td.ctc.ctmk::after,.cstr td.ctc.ctfp::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1}
+.cstr td.ctc.ctin::after{background:color-mix(in srgb,var(--accent) 34%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent)}
+.cstr td.ctc.ctact::after{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 3px var(--panel)}
+.cstr td.ctc.ctmk::after{background:color-mix(in srgb,var(--accent) 34%,transparent);box-shadow:inset 0 0 0 3px var(--ink)}
+.cstr td.ctc.ctfp::after{background:color-mix(in srgb,var(--ok) 30%,transparent)}
+.cstr td.ctc:hover{box-shadow:none}.cstr td.ctc:hover::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 0 1px var(--accent)}
+.cstr td.ctc .ctfh{z-index:2}
 .ctfh{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;background:var(--accent);border:2px solid var(--panel);cursor:crosshair;z-index:3;touch-action:none}
 .ctedi{position:fixed;z-index:160;border:2px solid var(--accent);border-radius:4px;background:var(--panel);color:var(--ink);font:600 13px var(--f-mono);padding:0 6px;outline:none;box-sizing:border-box}
 .ctsug{position:fixed;z-index:161;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-ctl,8px);box-shadow:var(--sh-2);min-width:210px;padding:4px;display:grid}
