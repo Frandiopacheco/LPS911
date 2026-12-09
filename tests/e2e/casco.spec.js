@@ -121,6 +121,8 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await expect(page.locator('.pop')).toContainText('atraso de 2 días');
   await expect(page.locator('.pop [data-do="rp"]')).toHaveCount(0);
   await page.locator('.pop [data-do="sy"]').first().click();
+  await expect(page.locator('#cty_prev')).toContainText('actividad');   /* vista previa antes de aplicar (10-12-2026) */
+  await page.locator('#ctym [data-cty="ok"]').click();
   await expect.poll(() => page.evaluate(o => S.act.get(o.a1).days.join(), sy)).toBe([sy.t, pl.t2].join());
   expect(await page.evaluate(o => S.act.get(o.a2).days.join(), sy)).toBe(pl.w2.join());
   /* segunda vez (el sector se vuelve a atrasar): el atraso se mide desde su día pendiente, no desde el vencido, y lo ya reprogramado se mueve sin duplicarse */
@@ -973,5 +975,38 @@ test('casco: Tren › «Sincerar desde aquí»: las filas elegidas toman del sec
   expect(await page.evaluate(o => o.b.every(z => S.act.get(z[0]).days.join() === z[1]), o)).toBe(true);
   await page.evaluate(() => undo());
   await expect.poll(snap).toBe(base);
+  expect(errors).toEqual([]);
+});
+
+/* 10-12-2026 (informe de uso del agente de ChatGPT): Buscar y Sector filtran el Tren y lo que no se ve no se toca; con un piso elegido el código corto va a ese piso */
+test('casco: Tren › Buscar y Sector filtran las filas, Supr no toca lo oculto y el código corto va al piso elegido', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  await page.evaluate(() => { U.tab = 'look'; U.lkV = 'tren'; U.piso = ''; lkEdit(true); render(); });
+  await expect(page.locator('#trw table.cstr')).toBeVisible();
+  const o = await page.evaluate(() => { const ws = ctWS(), R = ctRows('_'), t = todayIso();
+    for (let ri = 0; ri < R.length; ri++) for (const d of CT.days) { if (d <= t) continue; const L = wsCell(ws, '_', R[ri].k, d); if (L.length) return { name: R[ri].name, k: R[ri].k, d, sec: csSecOf(S.amb.get(L[0].ambId)).id, n: R.length, all: [...S.act.values()].filter(y => !y.arch && y.days.includes(d)).length }; } });
+  /* Buscar: solo la fila que coincide; sin coincidencias, ninguna */
+  await page.locator('#fq').fill(o.name.toLowerCase());
+  await expect.poll(() => page.locator('#trw tr[data-ctr]').count()).toBeLessThan(o.n);
+  await expect(page.locator('#trw .ctfri').first()).toContainText('(filtro)');
+  await page.locator('#fq').fill('zzzz-no-existe');
+  await expect(page.locator('#trw tr[data-ctr]')).toHaveCount(0);
+  await page.locator('#fq').fill('');
+  await expect(page.locator('#trw tr[data-ctr]')).toHaveCount(o.n);
+  /* Sector: solo los chips de ese sector; Supr sobre la celda con OTRO sector elegido no borra nada */
+  const otro = await page.evaluate(sec => [...S.sec.values()].find(s => s.id !== sec && !s.arch).id, o.sec);
+  await page.locator('#fsec').selectOption(o.sec);
+  await expect.poll(() => page.evaluate(sec => [...document.querySelectorAll('#trw .csk')].every(c => csSecOf(S.amb.get(S.act.get(c.dataset.csa).ambId)).id === sec), o.sec)).toBe(true);
+  await page.evaluate(([s, d, k]) => { U.sector = s; render(); const R = ctRows('_'); CT.cur = { fid: '_', ri: R.findIndex(r => r.k === k), di: CT.days.indexOf(d) }; CT.a = null; ctClear(); }, [otro, o.d, o.k]);
+  expect(await page.evaluate(d => [...S.act.values()].filter(y => !y.arch && y.days.includes(d)).length, o.d)).toBe(o.all);
+  await page.evaluate(() => { U.sector = ''; render(); });
+  /* venir de Buscar y hacer clic en una celda: lo tecleado llega a la celda (antes el foco seguía en Buscar) */
+  const lv = await page.evaluate(k => { const P = niveles().filter(p => ctSecs(p.id, 'E', '_').length); const p = P[P.length - 1]; U.piso = p.id; render(); const R = ctRows('_'); const row = R.find(r => r.k === k); const ws = ctWS(), t = todayIso();
+    const d = CT.days.slice().reverse().find(d => d > t && isWork(d) && !wsRow(ws, '_', k).some(y => y.days.includes(d))); return { pid: p.id, d, code: ctEj('_', row).codes[0] }; }, o.k);
+  await page.locator('#fq').click();
+  await page.locator(cellSel(o.name, lv.d)).click();
+  await page.keyboard.type(lv.code); await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(([k, d]) => [...S.act.values()].filter(y => !y.arch && ctKey(y) === k && y.days.includes(d)).map(y => csSecOf(S.amb.get(y.ambId)).pisoId).join(), [o.k, lv.d])).toBe(lv.pid);
   expect(errors).toEqual([]);
 });

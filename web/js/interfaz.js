@@ -88,7 +88,7 @@ function topDateApply(){const m=dateMode();if(document.body.dataset.dmode!==m)do
   $('#wnext').disabled=U.tab==='ind'&&d>=today;$('#wtoday').disabled=d===today}
 function navDate(v){const m=dateMode();if(m==='week'){U.week+=v;render();return}if(m!=='day')return;
   const d=shiftDay(curDay(),v);if(U.tab==='ind'&&d>todayIso())return;if(U.tab==='mapa')AUTO_OFF=true; /* elegido a mano: no volver al día automático */daySet(d);render()}
-function goToday(){if(U.tab==='mapa')AUTO_OFF=true;DAY_SEL=null;U.week=curWeek();render()}
+function goToday(){if(U.tab==='mapa')AUTO_OFF=true;DAY_SEL=null;U.week=curWeek();if(typeof CT!=='undefined'&&U.tab==='look')CT.go=todayIso();/* Tren de Casco: además trae la columna de hoy a la vista */render()}
 /* El plan diario se arma el día anterior: al entrar abre en el siguiente día hábil (si no se eligió otro día).
    Al salir del Plan diario, si se quedó en ese día automático, las demás pestañas vuelven a hoy. «Hoy» lo desactiva. */
 let AUTO_D=null,AUTO_OFF=false,AUTO_W=null;

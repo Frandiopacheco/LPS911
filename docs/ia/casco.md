@@ -181,6 +181,14 @@ Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las
   - **Partir por ejecutor** reparte también `mp` (el metrado del plano) en la misma proporción; si no, «Volver al metrado del plano» duplicaba el metrado.
   - **Hoy sin publicar:** al archivar, hoy solo cuenta como cerrado si el plan de hoy está publicado (`dplanOf(d,pid).ids`); sin publicar se archiva como en Last Planner.
   - **Sector ya partido:** `wsAdd` y `ctPaste` escriben en el tramo del ejecutor de la fila, no en el tramo viejo.
+  - **Segunda prueba de uso del agente de ChatGPT (1 hora, 09-12-2026; aprobado por el dueño el 10-12-2026):**
+    - **Buscar y Sector filtran el Tren** (decisión del dueño: que filtren, no ocultarlos). `ctFilt()` junta piso, leyenda, `U.sector` y `U.q`; `ctVis(F,fid,k,x)` decide si una actividad se ve y lo usan el dibujo y `wsCell` (reemplaza a `wsSee` ahí). Buscar coincide con la fila (nombre o ejecutor) o con el sector («A4», «T3·A4»). Con Buscar o Sector puestos se ocultan las filas sin nada que mostrar (`CT.hid`, `ctHid`); la franja dice «N de M partidas (filtro)»; las flechas saltan las filas ocultas y pegar o mover no escribe en ellas.
+    - **Con un piso elegido arriba, el código corto va a ese piso** (`ctLvFor` mira primero `U.piso`). Si lo guardado queda en otro piso (se escribió «T2 A4» viendo el piso 1), lo avisa (`ctOutNote`).
+    - **Clic en una celda viniendo de Buscar o Sector:** el foco se quedaba en ese campo y lo tecleado no llegaba a la celda; ahora se suelta.
+    - **«Cargar secuencia típica»** de la franja aparece solo si el frente no tiene nada programado **en ningún nivel** (antes miraba solo el piso filtrado); la ventanita preselecciona el piso elegido y, si ese piso no tiene sectores del frente, lo dice.
+    - **«Actualizar … desde aquí» con vista previa** (`ctSyncPrev`, ventana `#ctym`; decisión del dueño): atraso o adelanto, cuántas actividades y filas, y por sector «Estaba → Queda» (12 primeras) antes de aplicar.
+    - **«Hoy»** en el Tren trae la columna de hoy a la vista (`goToday` pone `CT.go`) y no se deshabilita aunque la semana sea la actual. El relleno en serie avisa cuando ya no hay más sectores.
+    - **No se reprodujo** (obra de ejemplo, 1363 px, administrador): botón «Listo» cortado y contador de filas distinto entre barra y menú. **Se deja** (decisiones del dueño): «Reemplazar» marcado, Sincerar en «todas», y que el ↶ de la barra no quite filas duplicadas (el aviso trae su propio «Deshacer»).
   - **Alcance del filtro:** «lo que no se ve no se toca» vale para las celdas. Correr filas, Actualizar y Eliminar filas siguen actuando sobre toda la fila, incluidos niveles y ejecutores ocultos.
 - **Queda pendiente** (`pendientes.md`): dos editores que escriben a la vez la misma celda nueva crean dos actividades.
 
