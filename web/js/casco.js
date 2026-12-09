@@ -299,6 +299,10 @@ function csGeoTarget(v,pid){const API=window.__plano;if(!API||!v.vista||!v.geo)r
   const b=API.basesOf(pid).find(x=>x.plb&&ref.plb&&x.plb.id===ref.plb.id);if(b)return{id:b.id,k:ref.w>0?b.w/ref.w:1};
   /* nivel con otra lámina alineada en Sectorización › Niveles (casco-niv.js, laminas.al): el dibujo pasa con la alineación */
   if(typeof csMap==='function'){const l=csLamOf(pid,v.grp);const m=l&&csMap(ref,l);if(m)return{id:l.id,m}}return null}
+/** id del grupo de sectores de un nivel, grupo y frente. Lleva la letra del frente; si ese id ya es de OTRO frente (dos frentes con la
+    misma letra: auditoría 09-12-2026, el segundo se quedaba con el grupo y las actividades del primero), usa el id del frente. */
+function csSecSid(pid,grp,fr,frc){const b=pid+'-'+String(grp).toLowerCase();if(!fr)return b;const taken=id=>S.sec.has(id)||ARCH.sec.has(id);
+  let sid=b+'-'+String(frc||fr).toLowerCase();if(taken(sid))sid=b+'-'+String(fr).toLowerCase();if(taken(sid))sid=b+'-'+uid('f');return sid}
 async function csSecApply(v){const L=pisos();const i0=L.findIndex(p=>p.id===v.from),i1=L.findIndex(p=>p.id===v.to);const ops=[];let keep=0,nw=0,mod=0,geoN=0;const t=NOW();
   if(v.geo&&Object.keys(v.geo).length&&typeof loadPlanoMod==='function'){try{await loadPlanoMod();if(window.__plano.ensureLam)window.__plano.ensureLam()}catch(e){}}
   const used=new Set([...S.act.values()].filter(x=>!x._del).map(x=>x.ambId));
@@ -307,7 +311,7 @@ async function csSecApply(v){const L=pisos();const i0=L.findIndex(p=>p.id===v.fr
   const skip=new Set(v.skip||[]);
   for(let i=i0;i<=i1;i++){const p=L[i];if(skip.has(p.id))continue;let sec=[...S.sec.values()].find(s=>s.pisoId===p.id&&s.grp===v.grp&&(s.fr||'')===(v.fr||''));
     if(!sec&&v.fr&&one){const lg=[...S.sec.values()].find(s=>s.pisoId===p.id&&s.grp===v.grp&&!s.fr);if(lg){sec=lg;const o={...lg};delete o.id;ops.push(op('sectors',lg.id,{...o,fr:v.fr}))}}
-    if(!sec){const sid=p.id+'-'+v.grp.toLowerCase()+(v.fr?'-'+String(v.frc||v.fr).toLowerCase():'');const gn=v.grp==='A'?'Albañilería':'Estructura';sec={id:sid,pisoId:p.id,code:v.grp==='A'?'A':'E',name:v.fr?gn+' · '+(v.frn||v.frc):gn,grp:v.grp,order:v.grp==='A'?3:1};const d={pisoId:sec.pisoId,code:sec.code,name:sec.name,grp:sec.grp,order:sec.order};if(v.fr)d.fr=v.fr;ops.push(op('sectors',sid,d))}
+    if(!sec){const sid=csSecSid(p.id,v.grp,v.fr,v.frc);const gn=v.grp==='A'?'Albañilería':'Estructura';sec={id:sid,pisoId:p.id,code:v.grp==='A'?'A':'E',name:v.fr?gn+' · '+(v.frn||v.frc):gn,grp:v.grp,order:v.grp==='A'?3:1};const d={pisoId:sec.pisoId,code:sec.code,name:sec.name,grp:sec.grp,order:sec.order};if(v.fr)d.fr=v.fr;ops.push(op('sectors',sid,d))}
     /* reemplaza lo ajustado a mano en Niveles: el grupo deja de estar «ajustado» */
     if(sec.hand&&S.sec.has(sec.id)&&!ops.some(o=>o.id===sec.id)){const o={...sec};delete o.id;delete o.hand;ops.push(op('sectors',sec.id,o))}
     const cur=[...S.amb.values()].filter(a=>a.sectorId===sec.id&&!a.fus).sort(byOrder);

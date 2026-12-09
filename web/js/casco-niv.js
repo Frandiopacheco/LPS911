@@ -241,14 +241,7 @@ async function cnvJoin(C,idA,idB){if(!csEd())return;const A=S.amb.get(idA),B=S.a
   const ok=await uiAsk({title:`¿Juntar ${keep.code} y ${gone.code}?`,list:[`Queda un solo sector, ${keep.code}${ar!=null?`, de ${ar} m²`:''}.`,nFut?`Los ${nFut} día(s) programados de ${gone.code} desde mañana pasan a ${keep.code} (misma partida, mismos días).`:`${gone.code} no tiene nada programado desde mañana.`,
       nPast?`${gone.code} tiene ${nPast} día(s) de hoy o anteriores: se conserva solo como historia (no se dibuja ni se ofrece para programar).`:`${gone.code} se archiva (se recupera con Deshacer).`,'Los siguientes se renumeran. Solo cambia este nivel.'],ok:'Juntar',tone:'warn'});
   if(!ok){csNivDraw();return}
-  const ops=[];const L=C.lam.id;const zMod=new Map();const keepActs=[...S.act.values()].filter(x=>!x.arch&&!x._del&&x.ambId===keep.id);
-  for(const y of acts){const fd=(y.days||[]).filter(fut),pd=(y.days||[]).filter(d=>!fut(d));if(!fd.length)continue;
-    let z=keepActs.find(q=>ctKey(q)===ctKey(y));
-    if(z){const cur=zMod.get(z.id)||{...cnvStrip(z),days:(z.days||[]).slice(),...(z.qty?{qty:{...z.qty}}:{})};cur.days=[...new Set([...cur.days,...fd])].sort();if(y.qty){cur.qty=cur.qty||{};fd.forEach(d=>{if(y.qty[d]!=null)cur.qty[d]=(+cur.qty[d]||0)+(+y.qty[d])})}zMod.set(z.id,cur);
-      if(pd.length){const o={...cnvStrip(y),days:pd};if(y.qty){o.qty={};pd.forEach(d=>{if(y.qty[d]!=null)o.qty[d]=y.qty[d]})}ops.push(op('acts',y.id,o))}else{const a=arc('acts',y.id);if(a)ops.push(a)}}
-    else if(pd.length){const o={...cnvStrip(y),days:pd};const n={...cnvStrip(y),ambId:keep.id,days:fd};if(y.qty){o.qty={};n.qty={};pd.forEach(d=>{if(y.qty[d]!=null)o.qty[d]=y.qty[d]});fd.forEach(d=>{if(y.qty[d]!=null)n.qty[d]=y.qty[d]})}ops.push(op('acts',y.id,o),op('acts',uid('a'),n))}
-    else ops.push(op('acts',y.id,{...cnvStrip(y),ambId:keep.id}))}
-  for(const[id,o]of zMod)ops.push(op('acts',id,o));
+  const ops=[];const L=C.lam.id;cnvActsMove(acts,keep.id,fut,ops);
   const met={...(keep.met||{})};for(const[k,v]of Object.entries(gone.met||{}))if(v!=null&&+v>=0)met[k]=Math.round(((+met[k]||0)+(+v))*100)/100;
   const rest=C.ambs.filter(x=>x!==gone);const R=cnvRenum(rest,C.g,C.f);
   for(const{a:x,code,order}of R){const o={...cnvStrip(x),code,name:'Sector '+code,order};if(x===keep){o.geo={...(keep.geo||{}),[L]:csgFlat(Un)};o.met=met}if(canon(o)!==canon(cnvStrip(x)))ops.push(op('ambientes',x.id,o))}
@@ -321,8 +314,8 @@ document.addEventListener('keydown',e=>{if(U.tab!=='planos'||!CS())return;const 
 
 /* ---------- sectorizar el nivel desde cero: nuevo, dividir, eliminar ---------- */
 /** grupo de sectores del nivel para el frente (lo crea si no existe, como csSecApply) */
-function cnvSecEnsure(C,ops){if(C.sec)return C.sec;const p=C.p,g=C.g;const sid=p.id+'-'+g.toLowerCase()+(C.f?'-'+String(C.f.code||C.f.id).toLowerCase():'');
-  if(S.sec.has(sid))return S.sec.get(sid);const gn=g==='A'?'Albañilería':'Estructura';const d={pisoId:p.id,code:g==='A'?'A':'E',name:C.f?gn+' · '+(C.f.name||C.f.code):gn,grp:g,order:g==='A'?3:1,hand:{t:NOW(),by:me.email}};if(C.f)d.fr=C.f.id;ops.push(op('sectors',sid,d));return{id:sid,...d}}
+function cnvSecEnsure(C,ops){if(C.sec)return C.sec;const p=C.p,g=C.g;/* csSecSid: nunca el grupo de otro frente con la misma letra */const sid=csSecSid(p.id,g,C.f?C.f.id:'',C.f?C.f.code:'');
+  const gn=g==='A'?'Albañilería':'Estructura';const d={pisoId:p.id,code:g==='A'?'A':'E',name:C.f?gn+' · '+(C.f.name||C.f.code):gn,grp:g,order:g==='A'?3:1,hand:{t:NOW(),by:me.email}};if(C.f)d.fr=C.f.id;ops.push(op('sectors',sid,d));return{id:sid,...d}}
 const cnvPre=C=>(C.ambs.map(a=>String(a.code||'').replace(/\d+$/,'')).find(Boolean))||(C.f&&C.f.code)||(C.g==='A'?'A':'S');
 function cnvNew(C,pts){if(!csEd())return;const ops=[];const sec=cnvSecEnsure(C,ops);if(C.sec)ops.push(cnvHandOp(C.sec));const n=C.ambs.length+1;const code=cnvPre(C)+n;const id=uid('am');
   ops.push(op('ambientes',id,{sectorId:sec.id,code,name:'Sector '+code,order:n,met:{},geo:{[C.lam.id]:pts}}));apply(ops,`Sectores de ${cnvTag(C.p,C.g)}: nuevo ${code}`);CNV.sel=id;
@@ -337,16 +330,29 @@ function cnvDivide(C,P,M,n,dir){if(!csEd())return;const T=M||csI,Ti=csInvT(T);co
   for(const o of C.ambs.slice(L.length)){if(used.has(o.id)){keep++;const g2={...(o.geo||{})};delete g2[C.lam.id];ops.push(op('ambientes',o.id,{...cnvStrip(o),geo:g2}));continue}const a=arc('ambientes',o.id);if(a)ops.push(a)}
   CNV.tool='';apply(ops,`Sectores de ${cnvTag(C.p,C.g)}: ${L.length} sectores de igual área`);
   toast(`${L.length} sectores de igual área. Los que ya existían se reutilizan en orden con lo programado.${keep?` ${keep} sobrante(s) con actividades quedan sin dibujo: júntalos o mueve sus actividades.`:''}`,'Deshacer',undo)}
+/** pasa al sector `toId` los días `fut` de las actividades `acts` (las de un sector que se junta o se elimina), CON sus cantidades y su parte
+    del metrado; lo que queda como historia conserva las suyas. Una sola lógica para Juntar y Eliminar (auditoría 09-12-2026: Eliminar perdía
+    las cantidades y Juntar dejaba el metrado de la actividad que recibe sin lo que llegaba). */
+function cnvActsMove(acts,toId,fut,ops){const keepActs=[...S.act.values()].filter(x=>!x.arch&&!x._del&&x.ambId===toId);const zMod=new Map();
+  const sub=(y,D)=>{const q={};D.forEach(d=>{if(y.qty&&y.qty[d]!=null)q[d]=y.qty[d]});return q};
+  /* metrado que se va con los días que pasan: todo si no queda historia; si queda, sus cantidades o, sin cantidades, en proporción a los días */
+  const part=(y,fd,pd)=>{const mt=+y.metrado||0;if(!(mt>0))return 0;if(!pd.length)return mt;const hq=y.qty&&Object.keys(y.qty).length;return r2(hq?Math.min(mt,fd.reduce((s,d)=>s+(+y.qty[d]||0),0)):mt*fd.length/(fd.length+pd.length))};
+  for(const y of acts){const fd=(y.days||[]).filter(fut),pd=(y.days||[]).filter(d=>!fut(d));if(!fd.length)continue;const mv=part(y,fd,pd);
+    const hist=()=>{const o={...cnvStrip(y),days:pd};if(y.qty)o.qty=sub(y,pd);if(+y.metrado>0)o.metrado=r2(Math.max(0,+y.metrado-mv));return o};
+    const z=keepActs.find(q=>ctKey(q)===ctKey(y));
+    if(z){const cur=zMod.get(z.id)||{...cnvStrip(z),days:(z.days||[]).slice(),...(z.qty?{qty:{...z.qty}}:{})};cur.days=[...new Set([...cur.days,...fd])].sort();
+      if(y.qty){cur.qty=cur.qty||{};fd.forEach(d=>{if(y.qty[d]!=null)cur.qty[d]=r2((+cur.qty[d]||0)+(+y.qty[d]))})}
+      if(mv>0)cur.metrado=r2((+cur.metrado||0)+mv);zMod.set(z.id,cur);
+      if(pd.length)ops.push(op('acts',y.id,hist()));else{const a=arc('acts',y.id);if(a)ops.push(a)}}
+    else if(pd.length){const n={...cnvStrip(y),ambId:toId,days:fd};if(y.qty)n.qty=sub(y,fd);if(+y.metrado>0)n.metrado=mv;ops.push(op('acts',y.id,hist()),op('acts',uid('a'),n))}
+    else ops.push(op('acts',y.id,{...cnvStrip(y),ambId:toId}))}
+  for(const[id,o]of zMod)ops.push(op('acts',id,o))}
 /** eliminar un sector: sus días desde mañana pasan al vecino (el anterior en el tren o, si es el primero, el siguiente) */
 async function cnvDel(){const C=cnvCtx();const s=C.ambs.find(a=>a.id===CNV.sel);if(!s||!csEd())return;const i=C.ambs.indexOf(s);const nb=C.ambs[i-1]||C.ambs[i+1]||null;const t=todayIso();const fut=d=>d>t||isAdmin;
   const acts=[...S.act.values()].filter(x=>!x.arch&&!x._del&&x.ambId===s.id);const nFut=acts.reduce((n,x)=>n+(x.days||[]).filter(fut).length,0),nPast=acts.reduce((n,x)=>n+(x.days||[]).filter(d=>!fut(d)).length,0);
   if(nFut&&!nb){toast(`${s.code} tiene días programados y no hay otro sector al que pasarlos: muévelos primero en Lookahead › Tren.`);return}
   const ok=await uiAsk({title:`¿Eliminar ${s.code}?`,list:[nFut?`Sus ${nFut} día(s) programados desde mañana pasan a ${nb.code} (misma partida, mismos días).`:`${s.code} no tiene nada programado desde mañana.`,nPast?`Tiene ${nPast} día(s) de hoy o anteriores: se conserva solo como historia.`:'Se archiva (se recupera con Deshacer).','Los siguientes se renumeran. Solo cambia este nivel.'],ok:'Eliminar',tone:'warn'});if(!ok)return;
-  const ops=[];if(nFut){const keepActs=[...S.act.values()].filter(x=>!x.arch&&!x._del&&x.ambId===nb.id);const zMod=new Map();
-    for(const y of acts){const fd=(y.days||[]).filter(fut),pd=(y.days||[]).filter(d=>!fut(d));if(!fd.length)continue;const z=keepActs.find(q=>ctKey(q)===ctKey(y));
-      if(z){const cur=zMod.get(z.id)||{...cnvStrip(z),days:(z.days||[]).slice(),...(z.qty?{qty:{...z.qty}}:{})};cur.days=[...new Set([...cur.days,...fd])].sort();zMod.set(z.id,cur);if(pd.length)ops.push(op('acts',y.id,{...cnvStrip(y),days:pd}));else{const a=arc('acts',y.id);if(a)ops.push(a)}}
-      else if(pd.length)ops.push(op('acts',y.id,{...cnvStrip(y),days:pd}),op('acts',uid('a'),{...cnvStrip(y),ambId:nb.id,days:fd}));else ops.push(op('acts',y.id,{...cnvStrip(y),ambId:nb.id}))}
-    for(const[id,o]of zMod)ops.push(op('acts',id,o))}
+  const ops=[];if(nFut)cnvActsMove(acts,nb.id,fut,ops);
   const rest=C.ambs.filter(x=>x!==s);for(const{a:x,code,order}of cnvRenum(rest,C.g,C.f)){const o={...cnvStrip(x),code,name:'Sector '+code,order};if(canon(o)!==canon(cnvStrip(x)))ops.push(op('ambientes',x.id,o))}
   if(nPast){const g2={...(s.geo||{})};delete g2[C.lam.id];ops.push(op('ambientes',s.id,{...cnvStrip(s),geo:g2,fus:nb?nb.id:'-'}))}else{const a=arc('ambientes',s.id);if(a)ops.push(a)}
   ops.push(cnvHandOp(C.sec));CNV.sel='';apply(ops,`Sectores de ${cnvTag(C.p,C.g)}: eliminar ${s.code}`);toast(`${s.code} eliminado.`,'Deshacer',undo)}
