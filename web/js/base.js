@@ -35,7 +35,9 @@ const store={get(k,d){try{const v=localStorage.getItem('lps911.'+(CS()?'cs.':'')
 
 /* ---------- estado ---------- */
 let FDB=null;/* todas las rutas de datos pasan por aquí (preparación multiempresa: luego será obras/<id>/<colección>) */
-const fcol=n=>(db||FDB).collection(DNS&&!DSHARED.has(n)?DNS+n:n);
+/** nombre real de la colección en la base (con cs_ en Casco, salvo las compartidas): lo usa también la carga por la API REST */
+const fcolName=n=>DNS&&!DSHARED.has(n)?DNS+n:n;
+const fcol=n=>(db||FDB).collection(fcolName(n));
 /** colección de Last Planner (sin prefijo) aunque se esté en Casco: la entrega de un sector a Arquitectura escribe sus hitos */
 const fcolLp=n=>(db||FDB).collection(n);
 const PLANO_SRC='plano.js?v=33';
@@ -97,6 +99,8 @@ const modRole=m=>{if(!me)return false;if(me.role==='admin')return true;const l=m
 function modSub(){let un=null;const open=()=>{un=fcolLp('meta').doc('mods').onSnapshot(d=>{/* sin conexión y sin copia local del documento: no es «apagado», todavía no se sabe (se conserva lo último conocido) */
       if(d&&!d.exists&&d.metadata&&d.metadata.fromCache)return;
       const v=d&&d.exists?(d.data()||{}):{};MODCFG={ava:v.ava,cas:v.cas,pla:v.pla};try{localStorage.setItem('lps.mods',JSON.stringify(MODCFG))}catch(e){}
+      /* si a este rol le acaban de habilitar Casco, la lectura del arranque fue denegada: se vuelve a mirar si la obra tiene Casco */
+      if(!CASCO_ON)cascoProbe();
       /* dentro de Casco nada más lo revisa: si a este rol se le quitó Casco, vuelve a Last Planner */
       if(CS()&&me&&!modOk('cas')){let ok=false;try{localStorage.removeItem('lps.ns');ok=localStorage.getItem('lps.ns')!=='cs'}catch(e){}
         if(ok)setTimeout(()=>location.reload(),1500);/* un momento, para que termine de guardarse lo que estuviera en curso; si no se pudo cambiar de espacio no se recarga (sería un bucle) */return}
@@ -116,6 +120,8 @@ const avaReg=()=>!!me&&canAva()&&(me.role==='admin'||me.role==='editor'||me.role
 /* módulos de la app: [id, nombre] de los que este usuario puede abrir (el selector aparece si hay más de uno) */
 /* Casco: lo ve quien ve Last Planner (menos el capataz) cuando la obra ya tiene Casco (cs_meta/project, CASCO_ON); el administrador siempre, para crearlo */
 let CASCO_ON=CS();
+/** ¿la obra ya tiene Casco? Se mira al entrar y otra vez cuando «Módulos por rol» habilita Casco a este rol con la sesión abierta */
+function cascoProbe(){if(!db||!me||CS()||!canLps()||me.role==='capataz'||!modRole('cas'))return;fcolLp('cs_meta').doc('project').get().then(d=>{const on=!!(d&&d.exists);if(on!==CASCO_ON){CASCO_ON=on;modselApply()}}).catch(()=>{})}
 const LPM=()=>CS()?'cas':'lps';
 /* Planos: el control por rol va aquí y no en canPla(), que también habilita las láminas dentro de Last Planner (▦ del Lookahead, Capas del Plan diario) */
 const modOk=m=>m==='tar'?canTar():m==='pla'?canPla()&&modRole('pla'):m==='ava'?canAva():m==='cas'?canLps()&&me.role!=='capataz'&&(CASCO_ON||me.role==='admin')&&modRole('cas'):canLps();
@@ -586,7 +592,7 @@ async function startSession(u,fdb){
   me.rsig=roleSig(m.data());me.realAdmin=m.data().role==='admin'||isOwnerEmail(me.email);const md=vaApply(m.data());me.role=(md.role==='planner'?'lector':md.role)||'lector';/* planner: rol del plan maestro (retirado, oct 2026): ve como lector */me.sc=md.sc||'';me.scs=memScs(md);me.area=md.area||'';me.cli=md.cli===true;me.tpub=md.tpub===true;me.tasis=md.tasis===true;if(me.role!=='capataz')U.tab='hoy';{const ht=location.hash.slice(1);if(['hoy','dash','look','pull','mat','restr','plan','mapa','campo','cap','lib','ind','prod','planos','cfg','team'].includes(ht)){U.tab=ht;U.mod=LPM()}else if(TAR_TABS.includes(ht)){U.tab=ht;U.mod='tar'}}
   /* módulo: el de solo tareo siempre en Tareo; el resto vuelve al último que usó si puede verlo (render() lleva a la pestaña inicial) */
   if(TAR_ONLY())U.mod='tar';else if(!offLps()||!modOk(U.mod))U.mod=LPM();isAdmin=me.role==='admin';canWrite=isAdmin||me.role==='editor';canDaily=canWrite||me.role==='campo';if(location.hash==='#plano')U.tab='mapa';if(me.role==='capataz')U.tab='cap';document.body.classList.toggle('cap-mode',me.role==='capataz');
-  db=fdb;hideLogin();if(!TAR_ONLY())modSub();if(!CS()&&canLps()&&me.role!=='capataz')fcolLp('cs_meta').doc('project').get().then(d=>{CASCO_ON=!!(d&&d.exists);modselApply()}).catch(()=>{});$('#blogout').hidden=false;$('#tabTeam').hidden=false;
+  db=fdb;hideLogin();if(!TAR_ONLY())modSub();cascoProbe();$('#blogout').hidden=false;$('#tabTeam').hidden=false;
   $('#meBox').textContent=(md.name||me.email)+' · '+(ROLE[me.role]||me.role)+(me.role==='campo'&&me.tasis?' y asistente de tareo':'');
   /* los roles de solo tareo no cargan nada de Last Planner (en el celular pesa y las reglas no se lo permiten) */
   if(!TAR_ONLY()){for(const[col,k]of Object.entries(COLS))subCol(col,k,true);

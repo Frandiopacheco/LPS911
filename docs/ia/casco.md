@@ -153,6 +153,19 @@ Reemplaza a «Láminas» en la barra de Casco (Láminas se abre con «Láminas d
 - Se conservan siempre `cs_meta` (configuración), lo que las reglas no dejan borrar (`lhlog`, `mlog`, `mver`…), lo compartido (equipo, Planos, Tareo) y todo Last Planner. Solo corre si `DNS==='cs_'`.
 - Borra por colección (lotes de 400); si una falla, sigue con las demás y lo dice. Al terminar recarga la página (en las pruebas, `window.__e2eNoReload`).
 
+## Auditoría del 09-12-2026 (Codex, 4 partes; aprobada por el dueño)
+
+Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las regresiones están en `tests/e2e/casco-auditoria.spec.js`.
+
+**Parte 1 · Datos, permisos y servidor (hecha):**
+- **Respaldo y carga:** la carga por la API REST usa `fcolName(col)` (base.js: el nombre real, con `cs_` en Casco); antes escribía sin prefijo y un respaldo cargado desde Casco caía en Last Planner (las pruebas no lo veían: la base falsa va por el SDK). El respaldo guarda `modulo` (`'cas'`/`'lp'`, `bkMod()`): `importJson` no carga uno del otro módulo y, en Casco, pide confirmar un archivo sin `modulo` (los anteriores). En Casco el respaldo y la carga incluyen `BK_CS` (`kfr`, `ksec`, `ktr`, `kmet`). Un archivo sin `modulo` se reconoce por `meta.project.casco`. **Queda por decidir** (`pendientes.md`): el respaldo de Casco también lleva lo compartido (equipo, Tareo, Avance) y cargarlo lo devuelve a esa fecha.
+- **Entregas:** `csEntPublish` archiva en Last Planner (`arch:{…, cs:true}`) los hitos abiertos de Casco cuya actividad ya no es una entrega programada (archivada, sin días o nivel sin piso vinculado) (pide confirmar con la lista; no hace nada si el catálogo aún no cargó) y los repone si vuelve a programarse (solo los que archivó ella: uno archivado a mano en Last Planner se respeta). Antes de calcular «cumplida» pide el registro diario desde la entrega más antigua (`ensureDaily`).
+- **Catálogo típico:** `csCatTip` y la obra de ejemplo quitan `arch` de las partidas `k-…` (tras «Vaciar Casco» con catálogo, el ejemplo quedaba sin tren).
+- **Vaciar Casco** también borra `kfr`, `ktr` y `kmet`.
+- **Módulos por rol:** `cascoProbe()` vuelve a mirar `cs_meta/project` cuando `modSub` recibe la lista y Casco aún figura apagado (habilitar el rol ya no exige recargar).
+- **Avisos:** un «Detenido» de Casco solo avisa a los editores si su rol tiene Casco en Equipo › Módulos (`avisoDestinos(..., rolesMod)`, lee `meta/mods` de Last Planner); el aviso lleva `ns` (`'cs'`/`'lp'`) y `pushGo` pasa al módulo de la actividad antes de abrir la ficha (`sessionStorage` `lps.det` mientras recarga). Ver `avisos.md`.
+- **Servidor:** si falla la lectura que detecta Casco, `eachSpace` corre Last Planner y relanza el error al final (reintento); antes Casco se saltaba en silencio.
+
 ## Pruebas
 - `tests/e2e/casco.spec.js`: obra de ejemplo en `cs_` sin tocar Last Planner, ficha y correr un día con Deshacer, generador (no programa hoy ni el pasado), asistente (balance y aplicar con 5 sectores), entregas como hitos de Last Planner, cambio de módulo con recarga y visibilidad para el editor. Para abrir Casco en una prueba: `localStorage['lps.ns']='cs'` antes de cargar (ver `casco()` en la prueba).
 - Reglas «casco: …» en `tests/rules`.

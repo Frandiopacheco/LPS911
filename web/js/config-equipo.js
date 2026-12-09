@@ -363,10 +363,16 @@ function fixDoc(col,d){d=clone(d);delete d.id;if(impTarPub(col,d)){d.st='rev';de
 async function importJson(file){
   let data;try{data=JSON.parse(await file.text())}catch(e){toast('El archivo no es un JSON válido.');return}
   const cols=data&&data.colecciones;if(!cols||typeof cols!=='object'){toast('El archivo no tiene el formato esperado (datos-iniciales.json o un respaldo de esta página).');return}
+  /* un respaldo dice de qué módulo salió: el de Casco solo se carga en Casco y el de Last Planner solo en Last Planner */
+  {const aqui=bkMod(),nm=m=>m==='cas'?'Casco':'Last Planner';
+    /* los respaldos anteriores no lo decían: se deduce de su configuración (cs_meta/project siempre lleva casco:true) */
+    const pj=cols.meta&&cols.meta.project;const de=data.modulo||(pj&&typeof pj==='object'?(pj.casco===true?'cas':'lp'):'');
+    if(de&&de!==aqui){await uiAsk({title:'Este respaldo es de '+nm(de),text:`Estás en ${nm(aqui)}. Cambia de módulo en la barra superior y cárgalo allí: aquí no se cargó nada.`,ok:'Entendido',cancel:false,tone:'warn'});return}
+    if(!de&&CS()&&data.tipo!=='actualizacion'&&!await uiAsk({title:'¿Este archivo es de Casco?',text:'El archivo no dice de qué módulo salió (los respaldos anteriores no lo guardaban). Si es de Last Planner, sus pisos y actividades se mezclarían con los de Casco.',ok:'Es de Casco: continuar',tone:'warn'}))return}
   /* lo emitido al cliente no se reemplaza (las reglas lo impiden): las versiones que ya existen se saltan */
   let CLE=new Set();if((cols.clidx||cols.cliver)&&typeof canCli==='function'&&canCli())try{CLE=new Set((await fcol('clidx').get()).docs.map(d=>d.id))}catch(e){}
   const cliHas=(col,id)=>(col==='clidx'&&CLE.has(id))||(col==='cliver'&&CLE.has(String(id).split('__')[0]));let nCli=0;
-  let nTarPub=0;const writes=[];for(const[col,docs]of Object.entries(cols)){if(!(col in COLS||BK_ALL.includes(col))||!docs)continue;if((col==='members'||col==='inv')&&!isAdmin)continue;for(const[id,doc]of Object.entries(docs)){if(cliHas(col,id)){nCli++;continue}if(impTarPub(col,doc))nTarPub++;writes.push([col,id,fixDoc(col,doc)])}}
+  let nTarPub=0;const writes=[];for(const[col,docs]of Object.entries(cols)){if(!(col in COLS||BK_ALL.includes(col)||(CS()&&BK_CS.includes(col)))||!docs)continue;if((col==='members'||col==='inv')&&!isAdmin)continue;for(const[id,doc]of Object.entries(docs)){if(cliHas(col,id)){nCli++;continue}if(impTarPub(col,doc))nTarPub++;writes.push([col,id,fixDoc(col,doc)])}}
   const dels=[];for(const[col,ids]of Object.entries(data.eliminar||{})){if(!(col in COLS)||!Array.isArray(ids))continue;ids.forEach(id=>dels.push([col,id]))}
   if(!writes.length&&!dels.length){toast('El archivo no contiene registros.');return}
   if(data.tipo==='actualizacion'){const falta=((data.requiere||{}).pisos||[]).filter(id=>!S.pis.has(id));

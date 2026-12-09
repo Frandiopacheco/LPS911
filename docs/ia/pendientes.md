@@ -124,3 +124,9 @@ El dueño pidió que Alistar deje de existir y todo se haga en «Digitalizar la 
 ## Protección de lo recién escrito (`QK`) por tiempo, no por escritura (07-12-2026, revisión del asesor)
 
 `qkMark` protege un documento 1,5 s desde el `put`. Con 150 a 450 actividades a la vez (correr el tren de Casco, mover en bloque), la cola local del SDK puede tardar más: lo que procesa después llega sin protección. Desde que mover días va en un lote, esa foto tardía ya trae el estado final y no se nota. Queda un caso, deducido leyendo el código y no reproducido: correr el tren otra vez (Alt+Mayús+→ repetido) mientras la tanda anterior sigue en cola; la foto de la primera tanda puede dejar un instante `S.act` en el estado anterior y, si se vuelve a pulsar justo ahí, esas actividades se correrían un día menos. Idea: mantener la protección mientras exista `WLAST[key]` o hasta que llegue una foto igual a lo local. Antes, medir en la copia de prueba cuánto tarda la cola con el tren real.
+
+## Auditoría de Casco del 09-12-2026 (Codex): lo que quedó por decidir o para después
+
+Detalle de lo corregido en `casco.md` «Auditoría del 09-12-2026».
+- **Respaldo de Casco con lo compartido (revisión del asesor, falta decisión del dueño):** el respaldo hecho desde Casco incluye las colecciones compartidas (`members`, `inv`, Tareo, Avance) y cargarlo las devuelve a la fecha del archivo, igual que el de Last Planner. Opciones: dejarlas fuera al cargar desde Casco, o confirmarlo aparte.
+

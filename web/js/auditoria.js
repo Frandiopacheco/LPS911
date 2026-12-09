@@ -86,10 +86,15 @@ const BK_DATA=['meta','pisos','contractors','sectors','ambientes','acts','weeks'
 /* imágenes: láminas, fotos de LPS y fotos del formato firmado del tareo (tfot: se restauran con el mismo id, así siguen ligadas a tareo.foto) */
 const BK_IMG=['lamimg','fotos','tfot'];
 const BK_ALL=[...BK_DATA,...BK_IMG];
+/* solo de Casco: frentes, versiones de sectorización, filas del Tren y planillas de Metrados (auditoría 09-12-2026: no iban en el respaldo) */
+const BK_CS=['kfr','ksec','ktr','kmet'];
+/** módulo al que pertenece un respaldo: uno de Casco no se carga en Last Planner ni al revés */
+const bkMod=()=>CS()?'cas':'lp';
 async function backupJson(withImg){const btn=$(withImg?'#bbackup2':'#bbackup');const bt=btn?btn.textContent:'';if(btn)btn.disabled=true;
   const out={formato:'lps911-v2',fecha:new Date(NOW()).toISOString(),proyecto:P().name||P().code||'',conImagenes:!!withImg,colecciones:{}};const fail=[];let n=0;
   /* la versión cliente solo la lee quien tiene acceso: los demás no los piden (no es un error) */
-  const cols=(withImg?BK_ALL:BK_DATA).filter(c=>!/^cli/.test(c)||isAdmin||(typeof canCli==='function'&&canCli())).filter(c=>!/^av[pma]$/.test(c)||modRole('ava'));/* Avance: solo quien tiene el módulo (las reglas no dejan leerlo a los demás) *//* la versión cliente está retirada, pero su historial sigue en el respaldo del administrador */
+  out.modulo=bkMod();
+  const cols=[...(withImg?BK_ALL:BK_DATA),...(CS()?BK_CS:[])].filter(c=>!/^cli/.test(c)||isAdmin||(typeof canCli==='function'&&canCli())).filter(c=>!/^av[pma]$/.test(c)||modRole('ava'));/* Avance: solo quien tiene el módulo (las reglas no dejan leerlo a los demás) *//* la versión cliente está retirada, pero su historial sigue en el respaldo del administrador */
   try{for(let i=0;i<cols.length;i++){const col=cols[i];if(btn)btn.textContent=`Leyendo ${col}… (${i+1}/${cols.length})`;
       try{const sn=await fcol(col).get();const d={};sn.docs.forEach(x=>{d[x.id]=x.data();n++});out.colecciones[col]=d}catch(e){fail.push(col)}}
     out.total=n;const name=`LPS911_respaldo${withImg?'_con_imagenes':''}_${todayIso()}.json`;
@@ -128,7 +133,7 @@ const restOk=()=>typeof window.__E2E==='undefined'&&!!(auth&&auth.currentUser&&!
 async function restWrites(ws,onDone,onSkip){const pid=window.FIREBASE_CONFIG.projectId;const base=`projects/${pid}/databases/(default)/documents`;
   const url=`https://firestore.googleapis.com/v1/${base}:batchWrite`;
   /* lotes de hasta 500 registros y ~5 MB */
-  const lots=[];let cur=[],sz=0;for(const w of ws){const body={update:{name:`${base}/${w[0]}/${w[1]}`,fields:fsVal(w[2]).mapValue.fields}};const s=JSON.stringify(body).length;
+  const lots=[];let cur=[],sz=0;for(const w of ws){/* el nombre real de la colección: en Casco lleva cs_ (antes iba sin prefijo y la carga caía en Last Planner) */const body={update:{name:`${base}/${fcolName(w[0])}/${w[1]}`,fields:fsVal(w[2]).mapValue.fields}};const s=JSON.stringify(body).length;
     if(cur.length&&(cur.length>=500||sz+s>5e6)){lots.push(cur);cur=[];sz=0}cur.push([w,body]);sz+=s}if(cur.length)lots.push(cur);
   const send=async lot=>{let todo=lot;for(let tr=0;todo.length;tr++){
       const tok=await auth.currentUser.getIdToken();let r;

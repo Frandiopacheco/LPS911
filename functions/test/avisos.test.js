@@ -44,6 +44,9 @@ test('avisoDestinos: responsables del piso y administradores (con su filtro), si
   assert.deepStrictEqual(avisoDestinos(M, 'p3', 'ED3@x.pe', P).sort(), ['adm3@x.pe', 'adm@x.pe', 'frandiopacheco@gmail.com']);
   // el dueño también puede limitar sus pisos
   assert.ok(!avisoDestinos(M, 'p2', '', { 'frandiopacheco@gmail.com': { pisos: ['p9'] } }).includes('frandiopacheco@gmail.com'));
+  // aviso de Casco: al editor solo si su rol tiene el módulo en Equipo › Módulos; los administradores siempre
+  assert.deepStrictEqual(avisoDestinos(M, 'p2', 'sc@x.pe', P, []).sort(), ['adm@x.pe', 'frandiopacheco@gmail.com']);
+  assert.deepStrictEqual(avisoDestinos(M, 'p2', 'sc@x.pe', P, ['editor']).sort(), ['adm@x.pe', 'ed2@x.pe', 'frandiopacheco@gmail.com']);
 });
 
 test('avisoTexto: piso, SC, actividad, ambiente, motivo con detalle y hora', () => {
@@ -52,7 +55,11 @@ test('avisoTexto: piso, SC, actividad, ambiente, motivo con detalle y hora', () 
   assert.strictEqual(t.title, '⏸ Detenido · P3 · Drywall Andino');
   assert.strictEqual(t.body, 'Plancha 2.ª cara · Baño varones\nMateriales — no llegó la plancha RH · 09:05');
   assert.strictEqual(t.tag, 'det-a1');
-  assert.strictEqual(t.url, './?det=a1&d=' + D);
+  assert.strictEqual(t.url, './?det=a1&d=' + D + '&ns=lp');
+  assert.strictEqual(t.ns, 'lp');
+  // el de Casco dice su módulo, para abrir la ficha donde está la actividad
+  const tc = avisoTexto({ aid: 'a1', date: D, e: { m: 'Calidad', t: at('10:00') }, ns: 'cs_' });
+  assert.strictEqual(tc.ns, 'cs'); assert.strictEqual(tc.url, './?det=a1&d=' + D + '&ns=cs');
   // detalle desde live.mot si el evento no lo trae
   assert.match(avisoTexto({ aid: 'a1', date: D, e: { m: 'Calidad', t: at('10:00') }, lvMot: 'Calidad — falta liberación' }).body, /Calidad — falta liberación/);
   Object.values(t).forEach(v => assert.strictEqual(typeof v, 'string'));

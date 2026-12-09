@@ -35,6 +35,10 @@ Oct 2026, pedido del dueño. Archivos: `web/js/avisos.js`, `web/sw.js` (eventos 
   ficha (`#hoydet [data-jdt]` → `jdtOpen`). Sin detenciones, una línea verde. «Ver todas las detenciones de hoy» (`data-jor="hdet"`)
   pone Estado de la jornada en Detenciones y baja hasta ella. Prueba: `avisos.spec.js` «aviso de detención: la ficha se completa…».
 
+## Casco (auditoría del 09-12-2026)
+- El aviso lleva `ns`: `'cs'` (Casco) o `'lp'`; la dirección de un aviso de Casco termina en `&ns=cs`. `sw.js` lo pasa a la ventana y `pushGo(aid,d,ns)` cambia al módulo de la actividad (si el usuario lo tiene) antes de abrir la ficha; los avisos viejos, sin `ns`, se buscan en el módulo abierto como antes.
+- Destinatarios de un aviso de Casco: administradores (con su filtro de pisos) y los editores del nivel **solo si el rol Editor tiene Casco** en Equipo › Módulos (`meta/mods.cas`). En Last Planner no cambia nada.
+
 ## Datos y reglas
 
 - `push/<sha256 del token>`: `{em, tok, dev, t}`, un documento por equipo. Lo crea y borra solo su dueño (admin/editor).
