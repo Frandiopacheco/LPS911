@@ -33,8 +33,9 @@ function kvEstDims(V){const b=kvN(V.b),h=kvN(V.h),rec=kvN(V.rec)||0.04,per=Math.
   return{a,b:bb,aA,bA,per,manual:kvN(V.ea)>0||kvN(V.eb)>0,fits:a<=b-2*rec+0.005&&bb<=h-2*rec+0.005}}
 /** metrado de una viga: kg por sector (y su origen), concreto, encofrado, kg por diámetro y detalle por elemento.
     rank(código) = orden de vaciado del sector (el que se vacía primero se lleva el traslape de la junta). */
+const KV_NOSEC='(sin sector)';
 function kvCalc(V,P,rank){const G=kvGeo(V);const J=kvJoints(V,G);const rec=kvN(V.rec)||0.04;const lmax=kvN(V.lmax)||P.lv||12;const warn=[];
-  const names=J.map((_,k)=>(V.sec||[])[k]).concat([(V.sec||[])[J.length]]).map((n,k)=>n||('S'+(k+1)));
+  const names=J.map((_,k)=>(V.sec||[])[k]).concat([(V.sec||[])[J.length]]).map((n,k)=>n||(V.pl?KV_NOSEC:'S'+(k+1)));/* trazada en el plano: una banda que no cae en ningún sector queda «sin sector» (antes se llamaba S1, S2… y podía coincidir con uno real) */
   const secAt=x=>{let k=0;for(const j of J)if(x>j.x+1e-9)k++;return names[k]};const rk=n=>rank?rank(n):0;
   const S={};const dia={};const items=[];let cur=null;
   const add=(s,k,v)=>{const o=S[s]||(S[s]={corr:0,bas:0,est:0,ext:0,conc:0,ef1:0,ef2:0});o[k]+=v;if(cur&&k!=='conc'&&k!=='ef1'&&k!=='ef2'){cur.kg+=v;cur.sec[s]=(cur.sec[s]||0)+v;if(k==='ext')cur.ext+=v}};
@@ -42,7 +43,7 @@ function kvCalc(V,P,rank){const G=kvGeo(V);const J=kvJoints(V,G);const rec=kvN(V
   const split=(a,b,fn)=>{const cuts=[a,...J.map(j=>j.x).filter(x=>x>a&&x<b),b];for(let i=0;i<cuts.length-1;i++)fn(secAt((cuts[i]+cuts[i+1])/2),cuts[i+1]-cuts[i])};
   const zoneOk=(x,p)=>{const t=G.T.find(t=>x>=t.a&&x<=t.b);if(!t)return false;return p==='sup'?(x>=t.a+t.L/3&&x<=t.b-t.L/3):(x<=t.a+t.L/4||x>=t.b-t.L/4)};
   const up5=v=>Math.ceil(v*20-1e-9)/20;const last=G.E.length-1;const bars=[];
-  if(G.E.length<2)return{G,J,names,S,dia,warn:['La viga necesita al menos dos ejes'],items,vanos:[],bars,hn:0,per:1,ed:'3/8',ED:kvEstDims(V),Le:0};
+  if(G.E.length<2)return{G,J,names,secs:[...new Set(names)],S,dia,warn:['La viga necesita al menos dos ejes'],items,vanos:[],bars,hn:0,per:1,ed:'3/8',ED:kvEstDims(V),Le:0};
   for(const c of V.corr||[]){const bs=kmSpec(c.s);const ia=G.E.findIndex(e=>e.n===c.de),ib=G.E.findIndex(e=>e.n===c.a);
     if(!bs||bs.err||ia<0||ib<0||ia>=ib){warn.push(bs&&bs.err?`Corrido: ${bs.err}`:`Corrido «${c.s||'?'}» de ${c.de||'?'} a ${c.a||'?'}: revisa barras y ejes`);continue}
     for(const b of bs){const D=P.dia[b.d],kg=D.kg,lp=c.p==='sup'?D.lts:D.lt,hk=D.g90;const ea=G.E[ia],eb=G.E[ib];
@@ -52,10 +53,12 @@ function kvCalc(V,P,rank){const G=kvGeo(V);const J=kvJoints(V,G);const rec=kvN(V
       split(s0,s1,(s,l)=>{add(s,'corr',b.n*l*kg);addD(b.d,b.n*l*kg)});
       const v1=b.n*hk*kg;if(ia===0){add(secAt(s0+0.01),'ext',v1);addD(b.d,v1)}if(ib===last){add(secAt(s1-0.01),'ext',v1);addD(b.d,v1)}
       /* junta de sector: un traslape por barra (+30 % fuera de la zona del plano), al sector que se vacía primero */
-      const segs=[s0];J.forEach((j,k)=>{if(j.x>s0+0.3&&j.x<s1-0.3){const L=names[k],R=names[k+1];const lj=zoneOk(j.x,c.p)?lp:up5(lp*1.3);const s=rk(L)<=rk(R)?L:R;
-        add(s,'ext',b.n*lj*kg);addD(b.d,b.n*lj*kg);segs.push(j.x)}});segs.push(s1);
+      const segs=[s0],laps=[];J.forEach((j,k)=>{if(j.x>s0+0.3&&j.x<s1-0.3){const L=names[k],R=names[k+1];const lj=zoneOk(j.x,c.p)?lp:up5(lp*1.3);const izq=rk(L)<=rk(R);const s=izq?L:R;
+        add(s,'ext',b.n*lj*kg);addD(b.d,b.n*lj*kg);segs.push(j.x);laps.push({izq,lj})}});segs.push(s1);
       /* empalmes por longitud de varilla dentro de cada tramo entre juntas */
-      for(let i=0;i<segs.length-1;i++){const Lt=segs[i+1]-segs[i]+(i===0&&ia===0?hk:0)+(i===segs.length-2&&ib===last?hk:0)+(i<segs.length-2?lp:0);
+      for(let i=0;i<segs.length-1;i++){const Lt=segs[i+1]-segs[i]+(i===0&&ia===0?hk:0)+(i===segs.length-2&&ib===last?hk:0)
+          /* el traslape de cada junta alarga la barra del tramo que se vacía primero, con su largo real (antes siempre al tramo izquierdo y sin el +30 %) */
+          +(i<laps.length&&laps[i].izq?laps[i].lj:0)+(i>0&&!laps[i-1].izq?laps[i-1].lj:0);
         const ex=Lt>lmax&&lmax>lp?Math.ceil((Lt-lmax)/(lmax-lp)-1e-9):0;if(ex){const s=secAt((segs[i]+segs[i+1])/2);add(s,'ext',b.n*ex*lp*kg);addD(b.d,b.n*ex*lp*kg)}}}}
   for(const t of V.bas||[]){const bs=kmSpec(t.s);const k=G.E.findIndex(e=>e.n===t.ap);if(!bs||bs.err||k<0){warn.push(bs&&bs.err?`Bastón: ${bs.err}`:`Bastón en ${t.ap||'?'}: revisa barras y eje`);continue}const e=G.E[k];
     for(const b of bs){const D=P.dia[b.d],kg=D.kg,hk=D.g90;const a=k===0?G.x0+rec:e.l-kvN(t.i),z=k===last?G.x1-rec:e.r+kvN(t.d);bars.push({p:t.p||'sup',n:b.n,d:b.d,a,b:z,bas:true});
@@ -68,9 +71,12 @@ function kvCalc(V,P,rank){const G=kvGeo(V);const J=kvJoints(V,G);const rec=kvN(V
   cur=null;addD(ed,nEst*Le*kgE);for(const it of items)it.lu=it.n>0?it.kg/(it.n*P.dia[it.d].kg):0;
   const b=kvN(V.b),hn=Math.max(0,kvN(V.h)-kvN(V.losa));const vanos=[];
   G.T.forEach((t,i)=>{const o={desc:`${G.E[i].n}–${G.E[i+1].n}`,L:t.L,conc:b*hn*t.L,ef1:(b+hn)*t.L,ef2:hn*t.L,sc:{},se:{}};vanos.push(o);
+    /* apoyos que se montan (más anchos que la distancia entre ejes): no hay vano; antes restaba concreto y encofrado */
+    if(!(t.b>t.a)){warn.push(`Los apoyos ${G.E[i].n} y ${G.E[i+1].n} se superponen: revisa sus anchos o la distancia entre ejes`);return}
     split(t.a,t.b,(s,l)=>{add(s,'conc',b*hn*l);add(s,'ef1',(b+hn)*l);add(s,'ef2',hn*l);o.sc[s]=(o.sc[s]||0)+b*hn*l;o.se[s]=(o.se[s]||0)+(b+2*hn)*l})});
   for(const s of names)if(!S[s])S[s]={corr:0,bas:0,est:0,ext:0,conc:0,ef1:0,ef2:0};for(const s of Object.keys(S)){const o=S[s];o.kg=o.corr+o.bas+o.est+o.ext}
-  return{G,J,names,S,dia,warn,nEst,Le,items,vanos,bars,hn,per,ed,ED}}
+  /* secs: cada sector una sola vez (una viga puede entrar dos veces al mismo sector: names repite el código por banda) */
+  return{G,J,names,secs:[...new Set(names)],S,dia,warn,nEst,Le,items,vanos,bars,hn,per,ed,ED}}
 const kvRank=C=>code=>{const id=C.secByCode(code);return id?C.secOrd(id):999};
 /* frentes (29-10-2026): una viga puede cruzar de un frente a otro; con dos o más frentes en el nivel el selector agrupa los sectores por frente */
 function kvSecOpts(C,sel0){const o=a=>`<option${a.code===sel0?' selected':''}>${esc(a.code||'')}</option>`;let h='';
@@ -82,8 +88,8 @@ const kvFrName=(C,n)=>{const f=C.nFr>1?C.frOf(n):null;return f?f.name:''};
 function kvFrJ(C,R,k){const L=R.names[k],Rn=R.names[k+1];const a=C.frOf(L),b=C.frOf(Rn);if(!a||!b||a.id===b.id)return null;const rk=kvRank(C);return{a,b,first:rk(L)<=rk(Rn)?L:Rn}}
 /** suma las vigas del nivel al resultado de Elementos (R.sec por id de sector, claves de KM_OUT) */
 function kvMerge(R,pid,P,C){const L=kvVigas(pid);if(!L.length)return R;const sec={};for(const[k,v]of Object.entries(R.sec||{}))sec[k]={...v};const vmiss=[];
-  for(const V of L){const r=kvCalc(V,P,kvRank(C));const ve=kvRep(V.rep);for(const n of r.names){const o=r.S[n];if(!o)continue;const id=C.secByCode(n);
-    if(!id){if(o.kg>0)vmiss.push(`${V.cod||'Viga'}: sector ${n}`);continue}const a=sec[id]||(sec[id]={});a.avg=(a.avg||0)+o.kg*ve;a.vl=(a.vl||0)+o.conc*ve;a.ef1=(a.ef1||0)+o.ef1*ve;a.ef2=(a.ef2||0)+o.ef2*ve}}
+  for(const V of L){const r=kvCalc(V,P,kvRank(C));const ve=kvRep(V.rep);for(const n of r.secs){const o=r.S[n];if(!o)continue;const id=C.secByCode(n);
+    if(!id){if(o.kg>0||o.conc>0)vmiss.push(`${V.cod||'Viga'}: sector ${n}`);continue}const a=sec[id]||(sec[id]={});a.avg=(a.avg||0)+o.kg*ve;a.vl=(a.vl||0)+o.conc*ve;a.ef1=(a.ef1||0)+o.ef1*ve;a.ef2=(a.ef2||0)+o.ef2*ve}}
   return{...R,sec,vmiss,nVig:L.length}}
 
 /* ---------- datos y cambios ---------- */
@@ -107,7 +113,7 @@ function kvInsSpan(V,i){const used=new Set(V.ejes.map(e=>e.n));let k=1,n='N1';wh
     V.tramos.push({est:(V.tramos[V.tramos.length-1]||{}).est||KV_EST1});V.corr.forEach(c=>{if(c.a===oldLast)c.a=n})}
   else{V.ejes.splice(i+1,0,{n,w:V.ejes[i].w,d:V.ejes[i].d||'5.00'});V.tramos.splice(i+1,0,{est:(V.tramos[i]||{}).est||KV_EST1})}}
 function kvApplyEjes(V,t){const D=kvParseEjes(t);if(!D){toast('Escribe las distancias entre ejes, p. ej. 4 + 8.25×3 + 4');requestRender();return false}
-  const old=V.ejes;const used=new Set();const E=[];for(let i=0;i<=D.length;i++){let n=old[i]?old[i].n:'';if(!n||used.has(n)){let k=i+1;n='N'+k;while(used.has(n))n='N'+(++k)}used.add(n);E.push({n,w:old[i]?old[i].w:(old[0]||{}).w||'0.30',d:i<D.length?String(D[i]):''})}
+  const old=V.ejes;const used=new Set();const E=[];for(let i=0;i<=D.length;i++){let n=old[i]?old[i].n:'';if(!n||used.has(n)){let k=i+1;n='N'+k;while(used.has(n))n='N'+(++k)}used.add(n);E.push({n,w:old[i]?old[i].w:(old[0]||{}).w||'0.30',d:i<D.length?String(D[i]):'',/* la excentricidad del apoyo se conserva (antes se perdía y cambiaba la luz del vano vecino) */...(old[i]&&old[i].o!=null?{o:old[i].o}:{})})}
   const names=new Set(E.map(e=>e.n));const lastN=E[E.length-1].n;const oldLast=(old[old.length-1]||{}).n;V.ejes=E;V.tramos=D.map((_,i)=>V.tramos[i]||{est:(V.tramos[V.tramos.length-1]||{}).est||KV_EST1});
   V.corr.forEach(c=>{if(!names.has(c.de))c.de=E[0].n;if(!names.has(c.a)||c.a===oldLast)c.a=lastN});V.bas=V.bas.filter(b=>names.has(b.ap));V.jun=V.jun.filter(j=>names.has(j.ref))}
 /** cambios de los campos (data-kv="campo" o "campo:índice") */
@@ -179,7 +185,7 @@ function kvLayout(G,W0,minSpan){const L=Math.max(1,G.x1-G.x0);const sx=Math.max(
   return{px,inv,W:Math.round(p+90)}}
 function kvHtml(p,ed){const P=kmP();const C=kmCtx(p.id);const L=kvVigas(p.id);const V=kvSel(p.id);const fi=kvFicha();const dis=ed?'':' disabled';
   const bar=`<div class="kmbar">${ed?`<button type="button" class="ib" data-kva="new">+ Viga</button><button type="button" class="ib" data-kva="plano" title="Dos toques en los cruces de ejes y las caras de cada apoyo: la viga sale sola, vinculada a la sectorización">✎ Trazar en el plano</button>`:''}<button type="button" class="ib" data-km="xls">Exportar Excel</button>${ed?`<button type="button" class="ib" data-km="copy">Copiar vigas al nivel siguiente</button><button type="button" class="ib pri" data-km="apply">Aplicar a los sectores</button>`:''}</div>`;
-  const nivel={};const lst=L.map(w=>{const r=kvCalc(w,P,kvRank(C));const ve=kvRep(w.rep);let kg=0;for(const n of r.names){const v=((r.S[n]||{}).kg||0)*ve;kg+=v;nivel[n]=(nivel[n]||0)+v}
+  const nivel={};const lst=L.map(w=>{const r=kvCalc(w,P,kvRank(C));const ve=kvRep(w.rep);let kg=0;for(const n of r.secs){const v=((r.S[n]||{}).kg||0)*ve;kg+=v;nivel[n]=(nivel[n]||0)+v}
     return`<button type="button" class="kvli${V&&w.id===V.id?' on':''}" data-kva="pick" data-id="${esc(w.id)}"><span><b>${esc(w.cod||'Viga')}</b>${ve>1?` <i>×${ve}</i>`:''}</span><span class="mono">${kmF(kg,0)} kg</span><small>${esc(w.b)}×${esc(w.h)}</small></button>`}).join('');
   const colOf=code=>{const id=C.secByCode(code);return id?kmSecCol(C.secs,id):'var(--muted)'};
   /* por sector y, con dos o más frentes, con el subtotal de cada frente (el orden de vaciado ya los deja juntos) */
@@ -296,7 +302,7 @@ function kvSecHtml(V,R,G){if(G.E.length<2)return'';const nCut=2*G.E.length-1;con
     ${ED.fits?'':'<div class="kmw">El estribo escrito no cabe en la sección: borra a × b para calcularlo solo.</div>'}<div class="mu">Toca un vano o un apoyo en el dibujo para ver su corte.</div></div></section>`}
 
 /** detalle del metrado en pestañas */
-function kvTabsHtml(V,R,ve,C){const t=['res','ace','enc','con'].includes(U.kmVt)?U.kmVt:'res';const N=R.names;const col=n=>{const id=C.secByCode(n);return id?kmSecCol(C.secs,id):'var(--muted)'};
+function kvTabsHtml(V,R,ve,C){const t=['res','ace','enc','con'].includes(U.kmVt)?U.kmVt:'res';const N=R.secs;const col=n=>{const id=C.secByCode(n);return id?kmSecCol(C.secs,id):'var(--muted)'};
   const tabs=[['res','Resumen'],['ace','Acero'],['enc','Encofrado'],['con','Concreto']].map(([k,l])=>`<button type="button" class="${t===k?'on':''}" data-kva="tab" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join('');
   const sum=k=>N.reduce((a,n)=>a+((R.S[n]||{})[k]||0),0)*ve;const hs=N.map(n=>`<th class="n" style="color:${col(n)}">${esc(n)}</th>`).join('');let body='';
   /* con dos o más frentes en el nivel: columna Frente y aviso de las juntas entre frentes (el traslape va al frente que va primero) */

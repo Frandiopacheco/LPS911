@@ -98,7 +98,7 @@ function kmBeam(o,T,sp,P,rec,mult,key,pre,ctx){const a=+T.a||0,N=sp.length;if(!N
     const len=kmEstLen(e.f,+T.b,+T.h,rec,P.dia[d].g135);for(const s of sp){const n=kmEstN(s.L,Dz)*mult;kmBar(o,P,`${pre||''}Estribo ${e.f==='r'||!e.f?'':'(gancho) '}${e.z}`,d,n,len,[{sec:s.sec,w:1}],key)}}}
 
 /** verticales (columna y placa): longitudinales con traslape arriba, estribos en la altura libre y en el nudo */
-function kmVert(o,T,R,P,mult){const H=+R.al||0,hv=Math.max(0,+T.hv||0),Lc=Math.max(0,H-hv),sec=R.sec,rec=T.cl==='pla'?P.rec.pla:P.rec.col;const b=+T.b||0,h=+T.h||0;
+function kmVert(o,T,R,P,mult){const H=kmNum(R.al)||0,/* kmNum: acepta la coma decimal («2,80»), como las luces */hv=Math.max(0,+T.hv||0),Lc=Math.max(0,H-hv),sec=R.sec,rec=T.cl==='pla'?P.rec.pla:P.rec.col;const b=+T.b||0,h=+T.h||0;
   if(!(H>0)){o.err.push('falta la altura de piso a piso');return}
   kmAdd(o,sec,'vv',b*h*Lc*mult);const enc=(T.cl==='pla'?2*h+2*b:2*(b+h))*Lc*mult;kmAdd(o,sec,'ev',enc);kmAdd(o,sec,'dv',enc);kmAdd(o,sec,'vl',b*h*hv*mult);o.cq+=b*h*H*mult;
   const one=[{sec,w:1}];
@@ -118,7 +118,7 @@ function kmCalc(T,R,P,ctx){const o=kmNew();if(!T){o.err.push('el tipo no existe'
   const sp=kmSpans(R,ctx,o);if(!sp.length){if(!o.err.length)o.err.push('faltan las luces');return o}
   if(T.cl==='vig'){const hn=Math.max(0,(+T.h||0)-(+T.el||0)),b=+T.b||0;for(const s of sp){kmAdd(o,s.sec,'vl',b*hn*s.L*mult);kmAdd(o,s.sec,'ef1',(b+hn)*s.L*mult);kmAdd(o,s.sec,'ef2',hn*s.L*mult);o.cq+=b*(+T.h||0)*s.L*mult}
     kmBeam(o,T,sp,P,P.rec.vig,mult,key,'',ctx);return o}
-  if(T.cl==='mur'){const H=+R.al||0;if(!(H>0)){o.err.push('falta la altura del muro');return o}const vn=Math.max(0,kmNum(R.vn)||0);const tot=sp.reduce((s,x)=>s+x.L,0);
+  if(T.cl==='mur'){const H=kmNum(R.al)||0;if(!(H>0)){o.err.push('falta la altura del muro');return o}const vn=Math.max(0,kmNum(R.vn)||0);const tot=sp.reduce((s,x)=>s+x.L,0);
     for(const s of sp){const a=Math.max(0,s.L*H-vn*s.L/tot)*mult;kmAdd(o,s.sec,'as',a);o.area+=a}return o}
   const B=kmNum(R.an);if(!(B>0)){o.err.push('falta el ancho del paño');return o}const tot=sp.reduce((s,x)=>s+x.L,0);
   if(T.cl==='ali'){const h=+T.h||0.20,nl=1/P.vsp/P.lad.l;const cpm=Math.max(0,h-nl*P.lad.b*P.lad.l*Math.max(0,h-0.05));

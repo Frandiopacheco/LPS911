@@ -178,6 +178,25 @@ Informe sobre `31ce9f0`. Se corrige por partes, un *pull request* por parte; las
 - **Deshacer/Rehacer** (base.js, vale también en Last Planner): el grupo recuerda si nació en el Lookahead (`ops.strict`) y conserva esa protección de hoy y lo pasado aunque se deshaga desde otra pestaña.
 - **Queda pendiente** (`pendientes.md`): dos editores que escriben a la vez la misma celda nueva crean dos actividades.
 
+**Parte 3 · Sectorización (hecha; pruebas en `casco-auditoria-sz.spec.js`):**
+- **Frentes con la misma letra:** el id del grupo de sectores sale de `csSecSid(pid,grp,fr,frc)` (casco.js; lo usan `csSecApply` y `cnvSecEnsure`): la letra del frente y, si ese id ya es de otro frente, el id del frente. Antes el segundo frente se quedaba con el grupo y las actividades del primero.
+- **Juntar y Eliminar sectores** comparten `cnvActsMove` (casco-niv.js): los días que pasan al vecino llevan sus cantidades y su parte del metrado; lo que queda como historia conserva lo suyo.
+- **Veredicto de juntas** (`csaVer`, pantalla y PDF): «Consultar al proyectista» si hay faltas; «**Revisión incompleta**» si hay paños sin tipo de losa y ninguna falta; «Cumple 6.4.4 y 6.4.5» solo con todo evaluado. La tolerancia del tercio central bajó de 2 % a **0,2 % de la luz** (`csaQ`, decidido con el dueño: solo la precisión del dibujo).
+- **Copiar de otro nivel** (`csaCopy`) lleva los nombres propios (`nm`) y reemplaza también cuando el origen tiene un solo sector o ninguna alternativa (antes quedaban las juntas viejas del destino).
+- **Unir** (`csaJoin`) exige que el polígono resultante contenga un punto interior de cada uno de los dos sectores elegidos (el área sola unía otro par en cuadrantes iguales).
+- **Autoguardado:** cambiar de frente o de grupo guarda antes lo pendiente (`csSzSave(true)`); **Deshacer** recupera también `ord` y `auto`.
+- **Metrado por sector** (`dxfCellsIn`, planos-res.js, y los huecos en casco-auto.js): borde izquierdo incluido y derecho no; una junta por el centro de una columna de celdas ya no cuenta la franja en los dos sectores.
+- **Exportar DXF:** el origen es el cruce real de las dos rectas de los ejes (no el punto medio de cada una).
+- **Duda abierta de la auditoría (no se cambió):** si el criterio de 6.4.5 que usa `csaQ` (vigas paralelas al corte a menos de 2 anchos) equivale al de la norma en plantas oblicuas; lo revisa el dueño.
+
+**Parte 4 · Metrados (hecha; pruebas en `casco-auditoria-met.spec.js`):**
+- **Dos editores en el mismo nivel** (`kmSave`, `kmMerge`, `KMB`): antes de escribir se lee el documento de la base y se combina por id de fila, tipo o viga: lo que uno no tocó toma la versión de la base; lo que tocó, la suya; las filas nuevas del otro se agregan. Los parámetros (`par`) se guardan enteros como antes.
+- **Aplicar a los sectores** (`kmApply`): varias salidas hacia la misma partida se suman (con unidades distintas, se avisa y no se aplica la segunda); lo que Metrados había calculado en un sector (marca `mo:'c'`) y ya no tiene aporte se retira (antes el sector se quedaba con el metrado viejo al mover o quitar la fila). Lo escrito a mano no se toca.
+- **Vigas** (`kvCalc`): devuelve `secs` (cada sector una vez; `names` sigue siendo por banda, para dibujar). `kvMerge`, la lista y las tablas usan `secs`: una viga que entra dos veces al mismo sector ya no duplica su metrado. Una viga trazada en el plano con una banda fuera de todo sector la llama `(sin sector)` (`KV_NOSEC`; antes «S2», que podía existir) y «Aplicar» la avisa. Apoyos que se montan: aviso y vano sin metrar (antes restaba). El traslape de junta cuenta, con su largo real, en el tramo que se vacía primero al revisar la longitud comercial.
+- **Editar distancias entre ejes** conserva la excentricidad `o` de cada apoyo.
+- **«Dejar como estaban»** (`kvAvisoUndo`) devuelve la geometría guardada de esas vigas (`MET.kvAviso.prev`), no «el último cambio» de Metrados.
+- **Altura con coma** («2,80»): `kmVert` y los muros la leen con `kmNum`.
+
 ## Pruebas
 - `tests/e2e/casco.spec.js`: obra de ejemplo en `cs_` sin tocar Last Planner, ficha y correr un día con Deshacer, generador (no programa hoy ni el pasado), asistente (balance y aplicar con 5 sectores), entregas como hitos de Last Planner, cambio de módulo con recarga y visibilidad para el editor. Para abrir Casco en una prueba: `localStorage['lps.ns']='cs'` antes de cargar (ver `casco()` en la prueba).
 - Reglas «casco: …» en `tests/rules`.

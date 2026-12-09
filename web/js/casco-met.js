@@ -15,7 +15,7 @@ const kmP=()=>kmPar(KM.par);
 const kmV=()=>['calc','vig','ratio','par'].includes(U.kmV)?U.kmV:'calc';
 
 function kmEnsure(){if(kmSub||!db||!CS())return;
-  kmSub=fcol('kmet').onSnapshot(sn=>{sn.docs.forEach(d=>{const id=d.id;if(KMQ.has(id))return;const v=d.data()||{};
+  kmSub=fcol('kmet').onSnapshot(sn=>{sn.docs.forEach(d=>{const id=d.id;if(KMQ.has(id))return;const v=d.data()||{};KMB[id]=kmListOf(id,v);
       if(id==='par')KM.par=v;else if(id==='tipos')KM.tipos=Array.isArray(v.L)?v.L:[];else if(id.startsWith('n_'))KM.lv.set(id.slice(2),Array.isArray(v.rows)?v.rows:[]);else if(id.startsWith('v_'))KM.vg.set(id.slice(2),Array.isArray(v.L)?v.L:[])});
     KM.ok=true;if(U.tab==='met'||U.tab==='planos')requestRender()},()=>{KM.ok=true});
   unsubs.push(()=>{if(kmSub)kmSub();kmSub=null;KM.par=null;KM.tipos=[];KM.lv.clear();KM.vg.clear();KM.ok=false})}
@@ -25,8 +25,21 @@ const kmDocOf=id=>id==='par'?KM.par:id==='tipos'?{L:KM.tipos}:id.startsWith('v_'
 function kmPut(id,data,label){const prev=kmDocOf(id);
   KMH.push({id,prev:JSON.stringify(prev||{}),label});if(KMH.length>80)KMH.shift();kmSetLocal(id,data);kmSave(id)}
 function kmSetLocal(id,data){if(id==='par')KM.par=data;else if(id==='tipos')KM.tipos=data.L||[];else if(id.startsWith('v_'))KM.vg.set(id.slice(2),data.L||[]);else KM.lv.set(id.slice(2),data.rows||[])}
-function kmSave(id){KMQ.add(id);clearTimeout(KMT[id]);KMT[id]=setTimeout(()=>{const data=kmDocOf(id);
-  fcol('kmet').doc(id).set(JSON.parse(JSON.stringify({...data,t:NOW(),by:me.email}))).then(()=>KMQ.delete(id)).catch(e=>{KMQ.delete(id);toast('No se pudo guardar el metrado: '+(e&&e.code||e))})},500)}
+/* Dos editores en el mismo nivel (auditoría 09-12-2026): cada guardado escribía el documento entero y el segundo borraba lo del primero.
+   Ahora, antes de escribir, se lee lo que hay en la base y se combina por id de fila, tipo o viga: lo que YO no toqué desde la última
+   vez que lo vi (KMB) toma la versión de la base (también si el otro la borró); lo que toqué, la mía; las filas nuevas del otro se
+   agregan al final. Los parámetros (`par`) siguen guardándose enteros. */
+const KMB={};
+const kmListOf=(id,doc)=>id==='par'?null:JSON.parse(JSON.stringify((id.startsWith('n_')?(doc||{}).rows:(doc||{}).L)||[]));
+function kmMerge(local,server,base){if(!Array.isArray(server)||!Array.isArray(base)||local.some(x=>!x||!x.id))return local;
+  const Lb=new Map(base.map(x=>[x.id,JSON.stringify(x)])),Ls=new Map(server.map(x=>[x.id,x]));const seen=new Set(),out=[];
+  for(const x of local){seen.add(x.id);const b=Lb.get(x.id);if(b!==undefined&&JSON.stringify(x)===b){if(Ls.has(x.id))out.push(Ls.get(x.id))}else out.push(x)}
+  for(const[sid,s]of Ls)if(!seen.has(sid)&&!Lb.has(sid))out.push(s);return out}
+function kmSave(id){KMQ.add(id);clearTimeout(KMT[id]);KMT[id]=setTimeout(async()=>{const ref=fcol('kmet').doc(id);const tm=KMT[id];
+  if(id!=='par'){try{const sn=await ref.get();if(KMT[id]!==tm)return;/* llegó otro cambio mientras se leía: guarda ese */
+      if(sn.exists){const m=kmMerge(kmListOf(id,kmDocOf(id)),kmListOf(id,sn.data()),KMB[id]);kmSetLocal(id,id.startsWith('n_')?{rows:m}:{L:m});if(U.tab==='met'||U.tab==='planos')requestRender()}}catch(e){/* sin poder leer: se guarda lo local, como antes */}}
+  const data=kmDocOf(id);
+  ref.set(JSON.parse(JSON.stringify({...data,t:NOW(),by:me.email}))).then(()=>{if(KMT[id]===tm){KMB[id]=kmListOf(id,data);KMQ.delete(id)}}).catch(e=>{KMQ.delete(id);toast('No se pudo guardar el metrado: '+(e&&e.code||e))})},500)}
 function kmUndo(){const h=KMH.pop();if(!h){toast('No hay nada que deshacer en Metrados.');return}kmSetLocal(h.id,JSON.parse(h.prev));kmSave(h.id);requestRender();toast('Deshecho: '+(h.label||'último cambio'))}
 
 /* ---------- nivel, sectores y partidas ---------- */
@@ -240,9 +253,17 @@ function kmChange(e){const el=e.target;if(!csEd())return;if(el.dataset.kv){kvCha
 
 /** escribe en cada sector del nivel el metrado calculado de cada partida (marca el origen «calculado») */
 async function kmApply(pid){kvSync(pid,true);const P=kmP();const C=kmCtx(pid);const R=kvMerge(kmLevel(kmRows(pid),KM.tipos,P,C),pid,P,C);const ops=[],lst=[],miss=new Set();let nUpd=0;
-  for(const a of C.secs){const x=R.sec[a.id];if(!x)continue;const met={...(a.met||{})},mo={...(a.mo||{})};let ch=0;
-    for(const[k,v]of Object.entries(x)){if(!(v>0))continue;const o=KM_OUT.find(y=>y[0]===k);const c=kmCat(P,k);if(!c){miss.add(o[1]);continue}const val=Math.round(v*(o[2]==='kg'?1:100))/(o[2]==='kg'?1:100);
-      if(met[c.id]!==val||mo[c.id]!=='c'){met[c.id]=val;mo[c.id]='c';ch++}}
+  /* partidas a las que Metrados escribe (las elegidas en Parámetros › Partidas del tren) */
+  const mine=new Set(KM_OUT.map(o=>{const c=kmCat(P,o[0]);return c&&c.id}).filter(Boolean));
+  for(const a of C.secs){const x=R.sec[a.id]||{};const met={...(a.met||{})},mo={...(a.mo||{})};let ch=0;
+    /* dos salidas pueden ir a la misma partida (p. ej. los dos encofrados): se suman antes de redondear (antes la última pisaba a la primera) */
+    const sum=new Map();
+    for(const[k,v]of Object.entries(x)){if(!(v>0))continue;const o=KM_OUT.find(y=>y[0]===k);if(!o)continue;const c=kmCat(P,k);if(!c){miss.add(o[1]);continue}
+      const s=sum.get(c.id);if(s&&s.u!==o[2]){miss.add(o[1]+' (otra unidad que la partida)');continue}if(s)s.v+=v;else sum.set(c.id,{v,u:o[2]})}
+    for(const[cid,s]of sum){const k=s.u==='kg'?1:100;const val=Math.round(s.v*k)/k;if(met[cid]!==val||mo[cid]!=='c'){met[cid]=val;mo[cid]='c';ch++}}
+    /* lo que Metrados había calculado aquí (marca 'c') y ya no tiene aporte (la fila se movió a otro sector o se quitó) se retira:
+       antes el sector se quedaba con el metrado viejo y el Tren lo tomaba. Lo escrito a mano (sin marca 'c') no se toca. */
+    for(const cid of Object.keys(mo))if(mo[cid]==='c'&&mine.has(cid)&&!sum.has(cid)){delete met[cid];delete mo[cid];ch++}
     if(ch){ops.push(op('ambientes',a.id,{...cnvStrip(a),met,mo}));lst.push(`${a.code||a.name}: ${ch} partida${ch>1?'s':''}`);nUpd+=ch}}
   if(R.vmiss&&R.vmiss.length&&!(await uiAsk({title:'Hay vigas con sectores que no existen en este nivel',text:'Sus kg en esos sectores no se aplican.',list:R.vmiss,ok:'Aplicar igual',tone:'warn'})))return;
   if(R.err&&!(await uiAsk({title:`Hay ${R.err} fila${R.err>1?'s':''} con avisos`,text:'Esas filas pueden quedar incompletas. ¿Aplicar igual?',ok:'Aplicar igual',tone:'warn'})))return;
