@@ -69,7 +69,29 @@ test('casco: Tren › «Correr el tren desde aquí» mueve esa partida y las de 
   expect(r.qty).toBe(true);        /* las cantidades siguieron a sus días */
   await page.evaluate(() => undo());
   await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  /* varias celdas seleccionadas (dos filas) + clic derecho: mover solo esas filas o todo el tren, desde el primer día del bloque */
+  const up = await page.evaluate(i => ctRows('_')[4].name, info);
+  await page.locator(cellSel(up, info.d0)).click();
+  await page.locator(cellSel(info.name, info.d0)).click({ modifiers: ['Shift'] });
+  await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
+  await expect(page.locator('.pop [data-do="sh"]')).toHaveCount(0);
+  await page.locator('.pop [data-do="sh1"][data-n="1"]').click();
+  const m1 = await page.evaluate(d => wshift(d, 1), info.d0);
+  await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.m1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, m1, d0: info.d0 })).toBe(true);
+  const s1 = await page.evaluate(i => { const R = ctRows('_'); const has = k => ctLive().some(y => ctKey(y) === k && (y.days || []).includes(i.d0)); const had = k => JSON.parse(i.all).some(([id, D]) => ctKey(S.act.get(id) || {}) === k && D.includes(i.d0));
+    return { r4: has(R[4].k), r5: has(R[5].k), others: R.filter((r, n) => n !== 4 && n !== 5).every(r => has(r.k) === had(r.k)) }; }, info);
+  expect(s1.r4).toBe(false); expect(s1.r5).toBe(false); expect(s1.others).toBe(true);   /* solo las dos filas dejaron libre ese día */
+  await page.evaluate(() => undo());
+  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
+  await page.locator(cellSel(up, info.d0)).click();
+  await page.locator(cellSel(info.name, info.d0)).click({ modifiers: ['Shift'] });
+  await page.locator(cellSel(info.name, info.d0)).click({ button: 'right' });
+  await page.locator('.pop [data-do="sha"][data-n="1"]').click();
+  await expect.poll(() => page.evaluate(d => ctLive().some(y => ctFrOfAct(y) === '_' && (y.days || []).includes(d)), info.d0)).toBe(false);   /* todo el tren dejó libre ese día */
+  await page.evaluate(() => undo());
+  await expect.poll(() => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()))).toBe(info.all);
   /* Alt+Mayús+→ corre el tren un día desde la celda activa, y se repite */
+  await page.locator(cellSel(info.name, info.d0)).click();
   await page.keyboard.press('Alt+Shift+ArrowRight');
   const e1 = await page.evaluate(d => wshift(d, 1), info.d0);
   await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e1 })).toBe(true);
