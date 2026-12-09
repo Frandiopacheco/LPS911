@@ -123,6 +123,15 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await page.locator('.pop [data-do="sy"]').first().click();
   await expect.poll(() => page.evaluate(o => S.act.get(o.a1).days.join(), sy)).toBe([sy.t, pl.t2].join());
   expect(await page.evaluate(o => S.act.get(o.a2).days.join(), sy)).toBe(pl.w2.join());
+  /* segunda vez (el sector se vuelve a atrasar): el atraso se mide desde su día pendiente, no desde el vencido, y lo ya reprogramado se mueve sin duplicarse */
+  const s2 = await page.evaluate(async o => { const T3 = wshift(o.T, 3); await fcol('acts').doc(o.a0).update({ days: [o.y1, o.T, T3] }); return { T3 }; }, sy);
+  await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(3);
+  const p2 = await page.evaluate(([o, T3]) => { const P = ctSyncPlan('_', o.a0, T3, []); const af = id => (P.ops.find(z => z.id === id) || {}).after; return { delta: P.delta, a0: af(o.a0).days.join(), a1: af(o.a1).days.join(), e0: [o.y1, T3].join(), e1: [o.t, wshift(wshift(o.t, 2), 3)].join() }; }, [sy, s2.T3]);
+  expect(p2.delta).toBe(3); expect(p2.a0).toBe(p2.e0); expect(p2.a1).toBe(p2.e1);
+  await page.evaluate(async o => { await fcol('acts').doc(o.a0).update({ days: [o.y1, o.T] }); }, sy);
+  await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(2);
+  /* el tren sigue el orden de los códigos (A1, A2… A10), no el de creación */
+  expect(await page.evaluate(() => [csCodeCmp('A6', 'A7') < 0, csCodeCmp('A10', 'A9') > 0, csCodeCmp('ESC', 'S1') === 0, [{ code: 'A7', order: 6, id: 'x' }, { code: 'A6', order: 7, id: 'y' }, { code: 'A10', order: 1, id: 'z' }].sort(csAmbCmp).map(a => a.code).join()])).toEqual([true, true, true, 'A6,A7,A10']);
   await page.evaluate(() => undo());
   await expect.poll(snap).toBe(base);
   expect(errors).toEqual([]);
@@ -946,6 +955,13 @@ test('casco: Tren › «Sincerar desde aquí»: las filas elegidas toman del sec
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
   await page.locator('.pop [data-do="sz"]').first().click();
   await expect(page.locator('#ctsm')).toBeVisible();
+  /* una sola celda: por defecto, todas las filas que tienen ese sector; el resultado se dibuja (modelo, lo que cambia, lo que se quita) */
+  await expect(page.locator('#cts_f')).toHaveValue('all');
+  await expect(page.locator('#cts_prev .ctsg .ctsk.m').first()).toBeVisible();
+  await page.locator('#cts_f').selectOption('sel');
+  expect(await page.locator('#cts_prev .ctsg tbody tr').count()).toBe(1);
+  expect(await page.locator('#cts_prev .ctsg .ctsk.n').count()).toBeGreaterThan(0);
+  if (SHOT) await page.screenshot({ path: SHOT + '/sinc.png' });
   await expect(page.locator('#cts_prev')).toContainText('2 días');
   await expect(page.locator('#cts_end')).toContainText('terminan el');
   await page.locator('#cts_r').selectOption('1'); await page.locator('#cts_g').fill('0');
