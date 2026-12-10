@@ -78,3 +78,10 @@ export async function openTab(page, t) {
 }
 
 export const noErrors = (errors, ctx) => expect(errors, `errores en el navegador (${ctx})`).toEqual([]);
+
+/* Casco › Tren tipo (casco-tt.js): cambia una fila del tren tipo del frente fid ({s, d}) y lo guarda, como «✎ Tren tipo › Guardar» */
+export async function ttSet(page, fid, k, v) {
+  const t = await page.evaluate(([fid, k, v]) => { const T = ctTtGet(fid); const r = {}; for (const [kk, x] of T.r) r[kk] = { ...x }; r[k] = { ...(r[k] || { s: 0, d: 1 }), ...v };
+    const t = NOW(); ctRowsSave(fid, ctRows(fid), { r, x: [...T.x], t }); return t; }, [fid, k, v]);
+  await expect.poll(() => page.evaluate(([fid, t]) => !!(KTR.get(fid) && KTR.get(fid).tt && KTR.get(fid).tt.t === t), [fid, t])).toBe(true);
+}

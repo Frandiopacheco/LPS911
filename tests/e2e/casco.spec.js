@@ -1,6 +1,6 @@
 // Módulo Casco (docs/ia/casco.md): mismo motor con colecciones cs_, obra de ejemplo, tren, generador, entregas y asistente.
 import { test, expect } from '@playwright/test';
-import { openApp } from './helpers.js';
+import { openApp, ttSet } from './helpers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 const NM = path.join(path.dirname(new URL(import.meta.url).pathname), 'node_modules', 'pdfjs-dist', 'build');
@@ -133,9 +133,13 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await page.locator('.pop [data-do="rp"]').first().click();
   await expect(page.locator('#ctrm .ctsg td .ctsk.m')).toHaveCount(1);
   await expect(page.locator('#ctrm .ctsg td .ctsk.n').first()).toBeVisible();
-  await expect(page.locator('#crp_rows tr[data-rk]')).toHaveCount(1);
-  /* «los siguientes duran 2 días»: el segundo sector pasa a dos días */
-  await page.locator('#crp_rows [data-crf="m"]').fill('2'); await page.locator('#crp_rows [data-crf="m"]').dispatchEvent('change');
+  await expect(page.locator('#crp_rows')).toHaveCount(0);   /* la tabla de números salió: lo dice el tren tipo (10-12-2026) */
+  await expect(page.locator('#ctrm .ctttn [data-crb="tt"]')).toBeVisible();
+  /* en el tren tipo la fila 5 dura 2 días: el segundo sector pasa a dos días */
+  await page.locator('#ctrm [data-crb="x"]').click();
+  await ttSet(page, '_', sy.k, { d: 2 });
+  await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${sy.T}"]`).click({ button: 'right' });
+  await page.locator('.pop [data-do="rp"]').first().click();
   await page.locator('#ctrm [data-crv="b"]').click();
   await expect(page.locator('#ctrm .ctsg td .ctsk.n').first()).toBeVisible();
   await page.locator('#ctrm [data-crv="a"]').click();
@@ -970,14 +974,21 @@ test('casco: Tren › «⟳ Reprogramar desde aquí» cuando un sector dura más
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
   await page.locator('.pop [data-do="rp"]').first().click();
   await expect(page.locator('#ctrm')).toBeVisible();
-  await expect(page.locator('#crp_rows [data-crf="n"]')).toHaveValue('2');
-  await expect(page.locator('#crp_rows [data-crf="m"]')).toHaveValue('1');
   await expect(page.locator('#crp_bad')).toHaveCount(0);
-  await page.locator('#crp_rows [data-crf="m"]').fill('2'); await page.locator('#crp_rows [data-crf="m"]').dispatchEvent('change');
+  /* en el tren tipo, la fila 5 pasa a durar 2 días: «✎ Cambiar el tren tipo» desde la ventana, + en su barra, Guardar y otra vez Reprogramar */
+  await page.locator('#ctrm [data-crb="tt"]').click();
+  await expect(page.locator('#ctt')).toBeVisible();
+  await page.locator(`#ctt [data-ttb="${o.k}"] [data-ttd="+"]`).click();
+  await expect(page.locator(`#ctt [data-ttb="${o.k}"] b`)).toHaveText('2 días');
+  await page.locator('#ctt [data-tta="save"]').click();
+  await expect.poll(() => page.evaluate(k => (((KTR.get('_') || {}).tt || {}).r || {})[k]?.d, o.k)).toBe(2);
+  await page.locator('#ctt [data-tta="x"]').click();
+  await expect(page.locator('#ctt')).toHaveCount(0);
+  await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
+  await page.locator('.pop [data-do="rp"]').first().click();
   await expect(page.locator('#crp_bad')).toContainText('antes que');
   await expect(page.locator('#ctrm .ctsg .ctsk.x').first()).toBeVisible();
   if (SHOT) await page.screenshot({ path: SHOT + '/reprogramar.png' });
-  await page.locator('#crp_rows [data-crf="m"]').blur();
   /* otra persona cambia el tren con la ventana abierta: al aplicar se recalcula, se avisa y no se pisa (Codex, 10-12-2026) */
   const far = await page.evaluate(async o => { const f = wshift(o.d, 40); await fcol('acts').doc(o.n2).update({ days: [...S.act.get(o.n2).days, f] }); return f; }, o);
   await expect.poll(() => page.evaluate(([o, f]) => S.act.get(o.n2).days.includes(f), [o, far])).toBe(true);
