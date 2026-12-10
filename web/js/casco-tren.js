@@ -14,7 +14,7 @@ const KTR=new Map();let ktrSub=null;
 function csKtrEnsure(){if(ktrSub||!db||!CS())return;ktrSub=fcol('ktr').onSnapshot(sn=>{KTR.clear();sn.docs.forEach(d=>KTR.set(d.id,{...d.data(),id:d.id}));if(U.tab==='look')requestRender()},()=>{});
   unsubs.push(()=>{if(ktrSub)ktrSub();ktrSub=null;KTR.clear()})}
 /* cur/a: celda activa y ancla de la selección {fid,ri,di} (ri: fila en ctRows(fid), di: columna en CT.days); rows: filas seleccionadas desde su nombre */
-const CT={cur:null,a:null,mk:new Map(),mkf:'',rows:new Set(),rfr:'',clip:null,rclip:null,days:[],drag:null,ed:null,hid:new Set()};
+const CT={tsel:'',lp:null,lpDone:false,pt:'',cur:null,a:null,mk:new Map(),mkf:'',rows:new Set(),rfr:'',clip:null,rclip:null,days:[],drag:null,ed:null,hid:new Set()};
 const ctEd=()=>typeof csEd==='function'&&csEd()&&(typeof LKED==='undefined'||!!LKED);
 /** frente de un grupo de sectores: sectors.fr; sin frente asignado, el único frente o «la obra» ('_') */
 function ctFrOfSec(s){if(!s)return'_';if(isZG(S.pis.get(s.pisoId)))return'z:'+s.pisoId;if(s.fr&&KFR.has(s.fr))return s.fr;const F=csFrs();return F.length===1?F[0].id:'_'}
@@ -120,7 +120,7 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     pc+=`<td class="${dc(x.d,x.i)}">${a||''}</td>`;ps+=`<td class="${dc(x.d,x.i)}">${s||''}</td>`}
   b+=`<tr class="cssum"><td class="lab">Personal necesario · casa</td>${pc}</tr><tr class="cssum"><td class="lab">Personal necesario · SC</td>${ps}</tr>`;
   const h=`<div class="csbar ctbar" id="ctbar"></div>
-    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed?'Escribe el sector en la celda ('+esc(ctEjTxt(B))+') y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → adelanta o corre un día las filas seleccionadas (con todo lo que tienen después); arrastra la selección para llevarla a otro lado; la esquina ■ rellena en serie. Si vas atrasado o adelantado: escribe en su día el sector que de verdad toca, clic derecho en esa celda › «Actualizar … desde aquí» y lo pendiente se acomoda solo. Si cambió la forma de trabajar (un sector ahora dura más o entra una partida nueva): escribe un sector tal como se va a ejecutar, selecciona esas filas y clic derecho › «Sincerar … desde …». Solo se mueve o se proyecta lo que seleccionas: arrastra sobre las celdas, o elige filas por su nombre (Mayús+clic para un rango, Ctrl+clic para sumar) y haz clic derecho en una celda; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
+    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed&&ctTouch()?'Toca una celda para elegirla y tócala otra vez para escribir el sector. Mantén presionada una celda (o el nombre de una fila) para correr días, proyectar, copiar o ver la ficha; lo mismo con «⋯ Más» en la barra de abajo. Con «☐ Seleccionar» eliges un bloque (primera celda y última) o varias filas sueltas. El cuadrito ■ de la esquina rellena en serie: arrástralo a la derecha.':ed?'Escribe el sector en la celda ('+esc(ctEjTxt(B))+') y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → adelanta o corre un día las filas seleccionadas (con todo lo que tienen después); arrastra la selección para llevarla a otro lado; la esquina ■ rellena en serie. Si vas atrasado o adelantado: escribe en su día el sector que de verdad toca, clic derecho en esa celda › «Actualizar … desde aquí» y lo pendiente se acomoda solo. Si cambió la forma de trabajar (un sector ahora dura más o entra una partida nueva): escribe un sector tal como se va a ejecutar, selecciona esas filas y clic derecho › «Sincerar … desde …». Solo se mueve o se proyecta lo que seleccionas: arrastra sobre las celdas, o elige filas por su nombre (Mayús+clic para un rango, Ctrl+clic para sumar) y haz clic derecho en una celda; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
   if(el._h!==h){const sc=el.querySelector('.cstw');const sl=sc?sc.scrollLeft:0,st=sc?sc.scrollTop:0;el.innerHTML=h;el._h=h;const n=el.querySelector('.cstw');if(n&&(sl||st)){n.scrollLeft=sl;n.scrollTop=st}else if(n){const td=n.querySelector('th.td'),lb=n.querySelector('th.lab');if(td)n.scrollLeft=Math.max(0,td.offsetLeft-(lb?lb.offsetWidth:260)-30)}/* hoy queda a la vista, junto a las columnas fijas (antes restaba 260 px de cuando eran angostas y hoy quedaba tapado) */
     if(n)n.addEventListener('scroll',ctEdPlace,{passive:true})}
   if(!el._ct){el._ct=1;ctWire(el)}
@@ -130,7 +130,7 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
 /* ejecutores que comparten color con otro (nacían todos con el mismo): se propone darles uno propio, con Deshacer */
 function ctConDup(){const seen=new Set(),out=[];for(const c of[...S.con.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||''))){const k=String(c.color||'').toLowerCase();if(!k||seen.has(k))out.push(c);else seen.add(k)}return{out,seen}}
 function ctConCols(){if(!canWrite)return;const{out,seen}=ctConDup();if(!out.length)return;const ops=out.map(c=>{const col=conFreeColor(seen);seen.add(col.toLowerCase());const o={...c,color:col};return op('contractors',c.id,o)});apply(ops,`Color propio para ${ops.length} ejecutor${ops.length===1?'':'es'}`,ctRedraw)}
-function ctBarHtml(ed){const nr=CT.rows.size,R=ctRect();
+function ctBarHtml0(ed){const nr=CT.rows.size,R=ctRect();
   const dupc=canWrite&&ctConDup().out.length?'<button type="button" class="ib" data-ctcol="1" title="Varios ejecutores tienen el mismo color. Luego puedes cambiarlos en Configuración › Subcontratistas">🎨 Dar un color distinto a cada ejecutor</button>':'';
   const leg=dupc;/* la leyenda de la celda salió (09-12-2026, el dueño: «no me gusta esta barra»): la barra solo aparece, flotando abajo, cuando hay algo seleccionado o copiado */
   if(!ed)return leg;
@@ -139,6 +139,20 @@ function ctBarHtml(ed){const nr=CT.rows.size,R=ctRect();
   const clip=CT.clip?`<span class="note">${CT.clip.cells.length} celda(s) ${CT.clip.cut?'cortadas':'copiadas'}: elige una celda y Ctrl+V.</span>`:CT.rclip?`<span class="note">${CT.rclip.rows.length} fila(s) copiadas.</span>`:'';
   if(R&&(R.r1>R.r0||R.d1>R.d0))return`<b>${(R.r1-R.r0+1)*(R.d1-R.d0+1)} celdas</b><button type="button" class="ib" data-cta="copy" title="Ctrl+C">Copiar</button><button type="button" class="ib" data-cta="cut" title="Ctrl+X">Cortar</button><button type="button" class="ib" data-cta="del" title="Supr">Borrar</button><button type="button" class="ib" data-cta="l" title="Adelanta esas filas un día: todo lo programado desde el primer día del bloque (Alt+←)">‹ 1 día</button><button type="button" class="ib" data-cta="r" title="Corre esas filas un día: todo lo programado desde el primer día del bloque (Alt+→)">1 día ›</button><button type="button" class="ib" data-cta="x" title="Esc">✕</button><span class="note">Clic derecho: más días, proyectar.</span>${clip}`;
   return leg+clip+(CT.clip||CT.rclip?'<button type="button" class="ib" data-cta="clr">Olvidar copia</button>':'')}
+/* ---------- tablet (09-12-2026, pedido del dueño: «la vista Tren no está pensada para manejarla desde la tablet») ----------
+   Sin clic derecho, Ctrl, Mayús ni teclado: mantener presionado abre el menú; «☐ Seleccionar» reemplaza a Mayús (Bloque: primer toque y último)
+   y a Ctrl (Filas sueltas: cada toque marca la fila desde ese día; en el nombre de la fila, suma o quita); la barra de abajo queda siempre a mano. */
+const ctTouch=()=>CT.pt?CT.pt!=='mouse':(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches);
+function ctBarHtml(ed){const h=ctBarHtml0(ed);if(!ed||!ctTouch())return h;
+  const sel=CT.tsel?`<span class="seg ctts" role="group" aria-label="Cómo seleccionar"><button type="button" class="${CT.tsel==='b'?'on':''}" data-cttm="b" title="Toca la primera celda y luego la última">Bloque</button><button type="button" class="${CT.tsel==='m'?'on':''}" data-cttm="m" title="Cada toque marca esa fila desde ese día; toca el nombre de una fila para sumarla">Filas sueltas</button></span><button type="button" class="ib" data-cttm="0">Listo</button>`
+    :'<button type="button" class="ib" data-cttm="b" title="Para elegir varias celdas o varias filas con el dedo">☐ Seleccionar</button>';
+  const c=CT.cur&&ctTd(CT.cur)?CT.cur:null,one=c&&!ctMulti()&&!(CT.mk.size>1)&&!CT.rows.size;
+  const more=(one?'<button type="button" class="ib" data-ctt="ed" title="Escribir el sector en la celda">✎ Escribir</button>':'')+(one&&CT.clip?'<button type="button" class="ib" data-ctt="ps">Pegar</button>':'')+(one?'<button type="button" class="ib" data-cta="del">Borrar</button>':'')
+    +(c&&!CT.rows.size?'<button type="button" class="ib pri" data-ctt="mn" title="Correr días, proyectar, copiar, ficha… (lo mismo que mantener presionada la celda)">⋯ Más</button>':'')
+    +(CT.rows.size===1?'<button type="button" class="ib pri" data-ctt="rm">⋯ Más</button>':'');
+  return`${sel}<span class="ctsep"></span>${h.replace('<span class="note">Clic derecho: más días, proyectar.</span>','')}${more}`}
+/* mantener presionado (tablet): lo mismo que el clic derecho del mouse */
+function ctLong(t){if(CT.lpDone)return;CT.lpDone=true;const p=CT.lp;if(p){clearTimeout(p.t);CT.lp=null;if(!t.isConnected){const n=document.elementFromPoint(p.x,p.y);if(n)t=n}}if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}ctCtx(t)}
 const ctRedraw=()=>{const el=document.getElementById('trw');if(el)el._h='';requestRender()};
 
 /* ---------- selección ---------- */
@@ -586,15 +600,19 @@ function ctMetPlano(id){const x=S.act.get(id);if(!x||x.mp==null||!ctEd())return;
 /* ---------- eventos ---------- */
 const ctCellOf=t=>{const td=t&&t.closest&&t.closest('td.ctc');if(!td)return null;const tr=td.closest('tr[data-ri]');return tr?{fid:tr.dataset.ctf,ri:+tr.dataset.ri,di:+td.dataset.di,td}:null};
 function ctWire(el){
-  el.addEventListener('pointerdown',e=>{if(!CS()||!ctEd()||e.button!==0)return;const t=e.target;if(t.closest('.ctedi,.ctsug'))return;
+  el.addEventListener('pointerdown',e=>{CT.pt=e.pointerType;if(!CS()||!ctEd()||e.button!==0)return;const t=e.target;if(t.closest('.ctedi,.ctsug'))return;
     if(t.dataset&&t.dataset.ctfh){e.preventDefault();CT.drag={k:'fill',prev:new Set()};DRAGGING=true;return}
-    CT.pt=e.pointerType;const c=ctCellOf(t);if(!c)return;if(CT.ed)ctEdCommit(0);
-    if(e.pointerType!=='mouse'){/* táctil: un toque elige la celda; otro toque en la misma, escribir */if(CT.cur&&CT.cur.fid===c.fid&&CT.cur.ri===c.ri&&CT.cur.di===c.di&&!CT.a){CT.touchEd=true}return}
+    CT.pt=e.pointerType;if(e.pointerType!=='mouse'&&(ctCellOf(t)||t.closest('td.ctlab'))){CT.lpDone=false;if(CT.lp)clearTimeout(CT.lp.t);CT.lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>ctLong(t),480)}}
+    const c=ctCellOf(t);if(!c)return;if(CT.ed)ctEdCommit(0);
+    if(e.pointerType!=='mouse'){/* táctil: un toque elige la celda; otro toque en la misma, escribir */if(!CT.tsel&&CT.cur&&CT.cur.fid===c.fid&&CT.cur.ri===c.ri&&CT.cur.di===c.di&&!CT.a){CT.touchEd=true}return}
     e.preventDefault();{const ae=document.activeElement;if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&!ae.closest('.ctedi'))ae.blur()}/* venías de Buscar o de Sector: el foco seguía allá y lo que tecleabas no llegaba a la celda */
     if(e.ctrlKey||e.metaKey){ctMark(c);return}const R=ctRect();
     if(R&&!e.shiftKey&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1&&(R.r0!==R.r1||R.d0!==R.d1)){CT.drag={k:'move',a:c,d:{r:0,c:0},prev:new Set()};DRAGGING=true;return}
     ctSelect({fid:c.fid,ri:c.ri,di:c.di},e.shiftKey);CT.drag={k:'sel'};DRAGGING=true});
   el.addEventListener('click',e=>{if(!CS())return;const t=e.target;const ed=ctEd();
+    if(CT.lpDone&&(ctCellOf(t)||t.closest('td.ctlab'))){CT.lpDone=false;return}/* el toque largo ya abrió el menú */
+    const tm=t.closest('[data-cttm]');if(tm){const v=tm.dataset.cttm;CT.tsel=v==='0'?'':v;CT.tanc=false;if(v!=='m'&&CT.mk.size){CT.mk.clear()}if(v==='m'){CT.a=null;CT.cur=null}ctPaint();return}
+    const tt=t.closest('[data-ctt]');if(tt){const k=tt.dataset.ctt;if(k==='ed'){ctEdit(null)}else if(k==='ps')ctPaste(0);else if(k==='mn'){const td=ctTd(CT.cur);if(td)ctCellMenu(td)}else if(k==='rm'){const[key]=[...CT.rows];const tr=document.querySelector(`#ctw tr[data-ctf="${CSS.escape(CT.rfr)}"][data-ctr="${CSS.escape(key.slice(CT.rfr.length+1))}"]`);const lb=tr&&tr.querySelector('td.ctlab');if(lb)ctRowMenu(lb,CT.rfr,key.slice(CT.rfr.length+1))}return}
     if(t.closest('[data-ctcol]')){ctConCols();return}
     const sd=t.closest('[data-ctsd]');if(sd){ctSeedPop(sd,sd.dataset.ctsd,'tip');return}const pj=t.closest('[data-ctpj]');if(pj){ctProjOpen(pj.dataset.ctpj);return}
     const fm=t.closest('[data-ctfm]');if(fm){ctFrMenu(fm,fm.dataset.ctfm);return}
@@ -607,18 +625,21 @@ function ctWire(el){
     const lab=t.closest('td.ctlab');if(lab){const tr=lab.closest('tr[data-ctr]');const fid=tr.dataset.ctf,k=tr.dataset.ctr;const key=fid+'|'+k;CT.cur=CT.a=null;
       if(CT.rfr!==fid){CT.rows.clear();CT.rfr=fid}
       if(e.shiftKey&&CT.rows.size){const R=ctRows(fid).map(r=>r.k);const idx=[...CT.rows].map(x=>R.indexOf(x.slice(fid.length+1))).filter(i=>i>=0);const i0=Math.min(...idx,R.indexOf(k)),i1=Math.max(...idx,R.indexOf(k));for(let i=i0;i<=i1;i++)CT.rows.add(fid+'|'+R[i])}
-      else if(e.ctrlKey||e.metaKey){if(CT.rows.has(key))CT.rows.delete(key);else CT.rows.add(key)}else CT.rows=new Set(CT.rows.size===1&&CT.rows.has(key)?[]:[key]);ctRedraw();return}
-    const c=ctCellOf(t);if(c&&CT.pt&&CT.pt!=='mouse'){/* táctil */if(CT.touchEd){CT.touchEd=false;ctEdit(null)}else ctSelect({fid:c.fid,ri:c.ri,di:c.di},false)}});
+      else if(e.ctrlKey||e.metaKey||(CT.tsel&&CT.pt&&CT.pt!=='mouse')){if(CT.rows.has(key))CT.rows.delete(key);else CT.rows.add(key)}else CT.rows=new Set(CT.rows.size===1&&CT.rows.has(key)?[]:[key]);ctRedraw();return}
+    const c=ctCellOf(t);if(c&&CT.pt&&CT.pt!=='mouse'){/* táctil */if(CT.tsel==='m'){ctMark(c);return}if(CT.tsel==='b'){const x=!!(CT.tanc&&CT.cur&&CT.cur.fid===c.fid);ctSelect({fid:c.fid,ri:c.ri,di:c.di},x);CT.tanc=!x;return}/* 1.er toque: esquina; 2.º: la otra esquina; 3.º: bloque nuevo */if(CT.touchEd){CT.touchEd=false;ctEdit(null)}else ctSelect({fid:c.fid,ri:c.ri,di:c.di},false)}});
   el.addEventListener('dblclick',e=>{if(!ctEd())return;const c=ctCellOf(e.target);if(c){e.preventDefault();CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint();ctEdit(null);return}
     const ch=e.target.closest('[data-csa]');if(ch){e.preventDefault();ctFicha(ch,ch.dataset.csa)}});
-  el.addEventListener('contextmenu',e=>{if(!CS())return;if(!ctEd()){if(typeof csEd==='function'&&csEd()&&e.target.closest('#ctw tbody td')){e.preventDefault();toast('Para mover el tren, entra a ✎ Programar.')}return}const t=e.target;
-    const lab=t.closest('td.ctlab');if(lab){e.preventDefault();const tr=lab.closest('tr[data-ctr]');ctRowMenu(lab,tr.dataset.ctf,tr.dataset.ctr);return}
-    const c=ctCellOf(t);if(!c)return;e.preventDefault();const R=ctRect();if(ctRowsSelAt(c)){CT.mk.clear();CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint()}else if(CT.mk.size>1&&CT.mkf===c.fid&&CT.mk.get(c.ri)===c.di){CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint()}else if(!(R&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1))ctSelect({fid:c.fid,ri:c.ri,di:c.di},false);ctCellMenu(c.td)})}
-document.addEventListener('pointermove',e=>{const D=CT.drag;if(!D)return;const el=document.elementFromPoint(e.clientX,e.clientY);const c=ctCellOf(el);if(!c||!CT.cur||c.fid!==CT.cur.fid)return;
+  el.addEventListener('contextmenu',e=>{if(!CS())return;if(CT.pt&&CT.pt!=='mouse'){/* tablet: el toque largo lo maneja ctLong (Android también lanza contextmenu) */if(ctCellOf(e.target)||e.target.closest('td.ctlab')||e.target.closest('#ctw tbody td')){e.preventDefault();ctLong(e.target)}return}if(ctCtx(e.target))e.preventDefault()})}
+/** clic derecho o toque largo sobre t; true si lo manejó */
+function ctCtx(t){if(!CS())return false;if(!ctEd()){if(typeof csEd==='function'&&csEd()&&t.closest('#ctw tbody td')){toast('Para mover el tren, entra a ✎ Programar.');return true}return false}
+    const lab=t.closest('td.ctlab');if(lab){const tr=lab.closest('tr[data-ctr]');ctRowMenu(lab,tr.dataset.ctf,tr.dataset.ctr);return true}
+    const c=ctCellOf(t);if(!c)return false;const R=ctRect();if(ctRowsSelAt(c)){CT.mk.clear();CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint()}else if(CT.mk.size>1&&CT.mkf===c.fid&&CT.mk.get(c.ri)===c.di){CT.cur={fid:c.fid,ri:c.ri,di:c.di};CT.a=null;ctPaint()}else if(!(R&&R.fid===c.fid&&c.ri>=R.r0&&c.ri<=R.r1&&c.di>=R.d0&&c.di<=R.d1))ctSelect({fid:c.fid,ri:c.ri,di:c.di},false);ctCellMenu(c.td);return true}
+document.addEventListener('pointermove',e=>{if(CT.lp&&Math.hypot(e.clientX-CT.lp.x,e.clientY-CT.lp.y)>10){clearTimeout(CT.lp.t);CT.lp=null}const D=CT.drag;if(!D)return;const el=document.elementFromPoint(e.clientX,e.clientY);const c=ctCellOf(el);if(!c||!CT.cur||c.fid!==CT.cur.fid)return;
   if(D.k==='sel'){if(CT.cur.ri!==c.ri||CT.cur.di!==c.di){if(!CT.a)CT.a=CT.cur;CT.cur={fid:c.fid,ri:c.ri,di:c.di};ctPaint()}}
   else if(D.k==='fill'){if(D.to!==c.di){D.to=c.di;D.prev=new Set(ctFillPlan(c.di).map(p=>p.ri+'|'+p.di));ctPaint()}}
   else if(D.k==='move'){const d={r:c.ri-D.a.ri,c:c.di-D.a.di};if(d.r!==D.d.r||d.c!==D.d.c){D.d=d;const R=ctRect();D.prev=new Set();for(let ri=R.r0;ri<=R.r1;ri++)for(let di=R.d0;di<=R.d1;di++)D.prev.add((ri+d.r)+'|'+(di+d.c));ctPaint()}}});
-document.addEventListener('pointerup',()=>{const D=CT.drag;if(!D)return;CT.drag=null;DRAGGING=false;
+const ctLpEnd=()=>{if(CT.lp){clearTimeout(CT.lp.t);CT.lp=null}};document.addEventListener('pointercancel',ctLpEnd);document.addEventListener('scroll',ctLpEnd,true);
+document.addEventListener('pointerup',()=>{ctLpEnd();const D=CT.drag;if(!D)return;CT.drag=null;DRAGGING=false;
   if(D.k==='fill'&&D.to!=null)ctFillDo(D.to);else if(D.k==='move'&&(D.d.r||D.d.c)){if(!ctMoveRect(0,D.d.r,D.d.c))ctPaint()}else if(D.k==='move')ctSelect({fid:D.a.fid,ri:D.a.ri,di:D.a.di});else ctPaint();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)});
 document.addEventListener('pointerdown',e=>{if(CT.ed&&!e.target.closest('.ctedi,.ctsug,td.ctc'))ctEdCommit(0)},true);
 document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('.ctsug [data-ctsg]');if(b&&CT.ed){e.preventDefault();const L=CT.ed.sg._L||[];const o=L[+b.dataset.ctsg];if(o){CT.ed.inp.value=o.t;CT.ed.k=+b.dataset.ctsg;ctEdCommit(1)}}},true);

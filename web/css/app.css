@@ -5599,3 +5599,23 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .ctsk.q{opacity:1;background:transparent;color:var(--muted);border:1px dashed var(--muted);text-decoration:line-through;padding:2px 1px}
 .ctslg{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:8px 0 0}.ctslg .ctsk{margin-right:-6px}
 .ctsd{margin-top:8px}.ctsd summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+/* Casco › Tren en tablet (09-12-2026, pedido del dueño): celdas y filas de 40 px para el dedo, solo Partida y Subcontratista a la izquierda
+   (Metrado, Saldo, Días, Inicio y Fin están en la Ficha), sin selección de texto ni menú del sistema al mantener presionado, y barra de abajo grande. */
+.ctbar .ctsep{width:1px;align-self:stretch;background:var(--line)}
+.ctbar .ctsep:first-child,.ctbar .ctsep:last-child{display:none}
+@media (pointer:coarse){
+  .cstr th.d,.cstr td.d{width:40px;min-width:40px;max-width:40px}
+  .cstr tbody tr:not(.csgr):not(.cssum) td{height:40px}
+  .cstr td.d .csc{min-height:39px}
+  .cstr td.d .csk b{font-size:12px;line-height:14px}.cstr td.d .csk small{font-size:9px;line-height:10px}
+  .ctl{height:39px}.cstr .lab .ctl .pn,.cstr tbody td.lab .ctl .pn{line-height:39px;width:170px}
+  .cstr .lab .ctl .ex,.cstr tbody td.lab .ctl .ex{height:39px;line-height:39px;width:110px}
+  .ctl .tci,.ctl .tcu,.ctl .tcm,.ctl .tcs,.ctl .tcd,.ctl .tcf{display:none!important}
+  .cstr td.ctc,.cstr td.ctlab{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  .cstr td.ctc .ctfh{width:18px;height:18px;right:-6px;bottom:-6px}
+  .cstr tr.ctfrh .ib{min-height:40px}
+  .ctbar{display:flex;flex-wrap:wrap;align-items:center;padding:8px 10px;width:max-content}
+  #pop kbd{display:none}
+  .ctbar .ib,.ctbar .seg button{min-height:40px;font-size:14px}
+}
+@media (pointer:coarse) and (max-width:760px){.cstr .lab .ctl .pn,.cstr tbody td.lab .ctl .pn{width:130px}}
