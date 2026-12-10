@@ -5601,7 +5601,24 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .ctsd{margin-top:8px}.ctsd summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
 /* Casco › Tren › Actualizar desde aquí: corrimiento − / + y el tren dibujado «Cómo queda» / «Ahora» (10-12-2026) */
 /* Reprogramar / Proyectar: la receta por fila, editable con el dedo; los choques del resultado en rojo */
-#crp_rows{overflow-x:auto;margin:8px 0}.ctrp td{vertical-align:middle;white-space:nowrap}.ctrp input{width:60px;height:40px;text-align:center;font:600 15px var(--f-mono)}
+/* Casco › Tren › «✎ Tren tipo» (casco-tt.js): una barra por actividad sobre Día 1, Día 2… */
+:root{--ttb:#2f7fd0;--ttb-ch:#c98a12;--ttb-nw:#1f9d6b;--ttb-ink:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ttb:#3b8fe0;--ttb-ch:#d99a22;--ttb-nw:#2fae7c;--ttb-ink:#fff}}
+:root[data-theme="dark"]{--ttb:#3b8fe0;--ttb-ch:#d99a22;--ttb-nw:#2fae7c;--ttb-ink:#fff}
+.ctt{padding:4px 0 10px}.ctthd h3{margin:4px 0}.ctthd .csrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.cttw{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:var(--r-card)}
+.cttg{display:inline-block;min-width:100%}
+.cttr{display:flex;align-items:stretch;min-height:48px;border-top:1px solid var(--line)}.cttr.ctthr{min-height:30px;border-top:0;position:sticky;top:0;z-index:3;background:var(--panel)}
+.cttn{position:sticky;left:0;z-index:2;flex:0 0 250px;width:250px;box-sizing:border-box;min-width:0;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--panel);font-weight:600;font-size:14px;border-right:1px solid var(--line)}
+.cttn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cttm{min-width:40px;min-height:40px;padding:0}
+.cttk{position:relative;display:flex;flex:0 0 auto}.cttc,.cttd{flex:0 0 92px;width:92px;box-sizing:border-box;border-left:1px solid var(--line2,var(--line))}.cttd{font-size:12px;color:var(--muted);text-align:center;align-self:center}
+.cttc{cursor:pointer}.cttr.off .cttn{color:var(--muted)}.cttr.del .cttn span{text-decoration:line-through;color:var(--bad)}
+.ctth{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--muted);pointer-events:none;white-space:nowrap}.cttr.del .ctth{color:var(--bad)}
+.cttb{position:absolute;top:5px;bottom:5px;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 14px 0 4px;border-radius:var(--r-ctl);background:var(--ttb);color:var(--ttb-ink);font-size:12.5px;white-space:nowrap;touch-action:none;cursor:grab;box-shadow:var(--sh-1);user-select:none;-webkit-user-select:none}
+.cttb.ch{background:var(--ttb-ch)}.cttb.nw{background:var(--ttb-nw)}.cttb.drg{cursor:grabbing;opacity:.9;box-shadow:var(--sh-2)}
+.cttpm{border:0;border-radius:6px;background:rgba(0,0,0,.22);color:inherit;font:700 15px var(--f-ui);min-width:24px;height:30px;flex:0 0 auto;padding:0;cursor:pointer}
+.ctte{position:absolute;right:0;top:0;bottom:0;width:14px;border-radius:0 var(--r-ctl) var(--r-ctl) 0;background:rgba(255,255,255,.35);cursor:ew-resize}
+.ctttn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ctsk.x{opacity:1;box-shadow:0 0 0 2px var(--bad)}
 .ctym{margin:0 0 8px}.ctym button{min-height:36px}
 .ctsg th.ctyT,.ctsg td.ctyT{background:color-mix(in srgb,var(--accent) 14%,transparent)}

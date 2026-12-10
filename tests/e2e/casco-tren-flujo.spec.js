@@ -1,7 +1,7 @@
 // Casco › Tren en tablet: el ciclo completo como lo usa el dueño (10-12-2026, «las he probado y no funcionan»): escribir el tren tipo,
 // Proyectar, Reprogramar desde aquí (sector escrito tarde; un sector que ahora dura más). docs/ia/casco.md «Tren en tablet».
 import { test, expect } from '@playwright/test';
-import { openApp } from './helpers.js';
+import { openApp, ttSet } from './helpers.js';
 
 test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true });
 
@@ -16,6 +16,7 @@ async function longPress(page, loc) {
   await page.waitForFunction(() => !document.getElementById('pop').hidden, null, { timeout: 1500 }).catch(() => {});
   await page.waitForTimeout(100);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
 }
 const cell = (page, ri, d) => page.locator(`#ctw tr[data-ctf="frA"][data-ri="${ri}"] td.ctc[data-d="${d}"]`);
 async function write(page, ri, d, txt) {
@@ -59,7 +60,7 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Reprogramar (sector esc
   await write(page, 0, D[0], 'T1 A1'); await write(page, 1, D[1], 'T1 A1');
   await page.locator('[data-ctpj="frA"]').tap();
   await page.locator('#crp_to').selectOption('n1');                          /* el mismo nivel del modelo: completa sus sectores */
-  await expect(page.locator('#crp_rows tr[data-rk]')).toHaveCount(2);
+  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 2 filas');
   await page.locator('#crp_to').selectOption('n2');
   await expect(page.locator('#ctrm .ctsg td .ctsk.m')).toHaveCount(2);        /* vista previa dibujada: el tren tipo con borde… */
   expect(await page.locator('#ctrm .ctsg td .ctsk.n').count()).toBe(30);      /* …y lo que se programa (2 filas × 15 sectores) */
@@ -85,14 +86,19 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Reprogramar (sector esc
   await expect.poll(() => rowTxt(page, 0, 8)).toBe(at(['A1@0', 'A2@1', 'A3@4', 'A4@5', 'A5@6', 'A6@7', 'A7@8', 'A8@9']));
   expect(await rowTxt(page, 1, 3)).toBe(at(['A1@1', 'A2@2', 'A3@3']));     /* la otra fila no se toca */
 
-  /* 3. en la fila 1, A5 (D[5]) ahora dura dos días: se escribe también en D[6] y «Reprogramar» desde D[5] con «los siguientes: 2» */
+  /* 3. en la fila 1, A5 (D[5]) ahora dura dos días: se escribe también en D[6]; en «✎ Tren tipo» esa fila pasa a 2 días (con el dedo: +);
+     y «Reprogramar» desde D[5] */
   await write(page, 1, D[6], 'A5');
+  await page.locator('[data-cttipo="frA"]').tap();
+  await expect(page.locator('#ctt [data-ttb]')).toHaveCount(2);
+  await page.locator('#ctt [data-ttb]').nth(1).locator('[data-ttd="+"]').tap();
+  await expect(page.locator('#ctt [data-ttb]').nth(1).locator('b')).toHaveText('2 días');
+  await page.locator('#ctt [data-tta="save"]').tap();
+  await page.locator('#ctt [data-tta="x"]').tap();
+  await expect(page.locator('#ctw td.ctc').first()).toBeVisible();
   await longPress(page, cell(page, 1, D[5]));
   await page.locator('#pop [data-do="rp"]').first().tap();
   await expect(page.locator('#crp_to')).toHaveValue('n2');
-  await expect(page.locator('#crp_rows [data-crf="n"]')).toHaveValue('2');
-  await expect(page.locator('#crp_rows [data-crf="o"]')).toHaveValue('1');
-  await page.locator('#crp_rows [data-crf="m"]').fill('2'); await page.locator('#crp_rows [data-crf="m"]').dispatchEvent('change');
   await page.locator('#ctrm [data-crb="ok"]').tap();
   /* y detrás de la fila de arriba (que va dos días atrasada desde A3): A6 no empieza antes de que la de arriba haga A6 (desfase de siempre: 1) */
   await expect.poll(() => rowTxt(page, 1, 9)).toBe(at(['A1@1', 'A2@2', 'A3@3', 'A4@4', 'A5@5', 'A5@6', 'A6@8', 'A6@9', 'A7@10']));
@@ -112,8 +118,7 @@ test('casco: Tren › Proyectar a medio camino con el tren tipo en el pasado y u
   await expect.poll(() => page.evaluate(k => ctLive().filter(x => ctKey(x) === k).length, o.k)).toBe(2);
   await page.locator('[data-ctpj="frA"]').tap();
   await page.locator('#crp_to').selectOption('n1');
-  await expect(page.locator('#crp_rows tr[data-rk]')).toHaveCount(1);
-  await expect(page.locator('#crp_rows [data-c="f"]')).toContainText('A2');
+  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 1 fila');
   await page.locator('#ctrm [data-crb="ok"]').tap();
   const tm = await page.evaluate(() => csTomorrow());
   const exp = await page.evaluate(([y2, tm]) => [`${y2.slice(5)}=T1·A1`, ...['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].map((a, i) => `${wshift(tm, i).slice(5)}=T1·${a}`)].join(' '), [o.y2, tm]);
@@ -155,5 +160,58 @@ test('casco: Tren › días viejos sin cumplir no tuercen la receta de Reprogram
   expect([r.a3, r.b2, r.c2]).toEqual([o.D[2], o.D[1], o.D[2]]);
   expect(r.pj.map(x => x[1])).toEqual([1, 1, 1]); expect(r.pj.slice(1).map(x => x[2])).toEqual([0, 1]);
   expect([r.pa3, r.pb2, r.pc2]).toEqual([o.D[2], o.D[1], o.D[2]]);
+  expect(errors).toEqual([]);
+});
+
+/* 10-12-2026, el dueño: «mejor una opción de cambiar el tren tipo y ahí modificar gráficamente las duraciones; y añadir o quitar actividades».
+   «✎ Tren tipo» dentro del Tren: con el dedo se arrastra una barra (empieza un día después), se quita una actividad, se agrega otra y
+   «Aplicar a lo que viene…» rehace el tren con eso; lo quitado se quita desde ese sector y se deshace con un solo Deshacer */
+test('casco: Tren › ✎ Tren tipo: arrastrar con el dedo, quitar y agregar actividades, y aplicar a lo que viene', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { D } = await armar(page);
+  /* tren tipo escrito: A1 del T1 en diagonal en las filas 0, 1 y 2, y proyectado en el T1 */
+  await page.evaluate(D => { const R = ctRows('frA'), A = ctSecs('n1', 'E', 'frA'), w = ctWS(); [0, 1, 2].forEach(r => wsAdd(w, 'frA', R[r], A[0].id, D[r])); apply(wsOps(w), 'tipo'); }, D);
+  await expect.poll(() => page.evaluate(() => ctTtGet('frA').r.size)).toBe(3);
+  await page.evaluate(() => { const P = ctProjPlan('frA', { model: 'n1', to: 'n1', gap: 0 }); apply(P.ops, 'proyectar'); });
+  await expect.poll(() => rowTxt(page, 2, 2)).toBe(`${D[2].slice(5)}=T1·A1 ${D[3].slice(5)}=T1·A2`);
+  const k = await page.evaluate(() => ctRows('frA').slice(0, 3).map(r => r.k));
+
+  await page.locator('[data-cttipo="frA"]').tap();
+  await expect(page.locator('#ctt [data-ttb]')).toHaveCount(3);
+  /* quitar la fila 2 (☰ › Quitar) */
+  await page.locator(`#ctt [data-ttm="${k[2]}"]`).tap();
+  await page.locator('#pop [data-do="rm"]').tap();
+  await expect(page.locator(`#ctt [data-ttr="${k[2]}"]`)).toHaveClass(/del/);
+  /* agregar una actividad nueva (otra, con su nombre) */
+  page.once('dialog', d => d.accept('Encofrado de escalera'));
+  await page.locator('#ctt [data-tta="add"]').tap();
+  await page.locator('#pop [data-do="other"]').tap();
+  await expect(page.locator('#ctt [data-ttb]')).toHaveCount(3);
+  const kn = await page.evaluate(() => ctRows('frA').find(r => r.name === 'Encofrado de escalera').k);
+  /* arrastrar con el dedo la barra de la fila 1 un día a la derecha */
+  const bar = page.locator(`#ctt [data-ttb="${k[1]}"]`), b = await bar.boundingBox(), W = await page.locator('#ctt .cttc').first().evaluate(e => e.offsetWidth);
+  const cdp = await page.context().newCDPSession(page), x = b.x + b.width - 30, y = b.y + b.height / 2;   /* sobre el «+»: si el dedo se mueve, arrastra */
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + W * i / 6, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate(k => CTT.r.get(k).s, k[1])).toBe(2);
+  await expect(page.locator('#ctt [data-tta="save"]')).toBeEnabled();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/tren-tipo.png' });
+  /* aplicar desde T1·A1 (nadie empezó): la fila 0 se queda donde estaba, la 1 empieza 2 días después, la 2 se quita, la nueva queda en el día 2 (donde se agregó, antes de mover la 1) */
+  await page.locator('#ctt [data-tta="go"]').click();
+  await expect(page.locator('#ctrm')).toBeVisible();
+  await expect(page.locator('#crp_f option:checked')).toHaveText('T1·A1');
+  await expect(page.locator('#ctt')).toHaveCount(0);
+  await page.locator('#ctrm [data-crb="ok"]').click();
+  await expect.poll(() => rowTxt(page, 1, 2)).toBe(`${D[2].slice(5)}=T1·A1 ${D[3].slice(5)}=T1·A2`);
+  expect(await rowTxt(page, 0, 2)).toBe(`${D[0].slice(5)}=T1·A1 ${D[1].slice(5)}=T1·A2`);
+  expect(await rowTxt(page, 2, 2)).toBe('');
+  expect(await page.evaluate(([k, D]) => ctLive().filter(x => ctKey(x) === k).flatMap(x => x.days).sort()[0], [kn, D])).toBe(D[1]);
+  /* se guardó en el frente: el tren tipo ya no tiene la fila 2 y sí la nueva */
+  expect(await page.evaluate(([a, b]) => { const T = ctTtGet('frA'); return [T.saved, T.r.has(a), T.r.has(b), T.x.has(a)]; }, [k[2], kn])).toEqual([true, false, true, true]);
+  /* un solo Deshacer vuelve el tren como estaba */
+  await page.evaluate(() => undo());
+  await expect.poll(() => rowTxt(page, 2, 2)).toBe(`${D[2].slice(5)}=T1·A1 ${D[3].slice(5)}=T1·A2`);
   expect(errors).toEqual([]);
 });
