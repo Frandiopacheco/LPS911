@@ -493,18 +493,26 @@ function ctSeedPop(btn,fid,kind){if(!ctEd()){toast('Para armar el tren entra a �
 const ctOrd=(fid,a)=>ctLvIdx(fid,a)*1000+csAmbIdx(a);
 /** días hábiles seguidos con ese sector desde d */
 function ctRun(days,d){let k=0;while(k<60&&days.includes(k?wshift(d,k):d))k++;return k}
-/** cuánto dura de costumbre un sector en la fila: lo más repetido en los tres sectores anteriores (su último tramo seguido); si no, el catálogo */
-function ctUsual(fid,row,a0,ws){const g0=(csSecOf(a0)||{}).grp||'',o0=ctOrd(fid,a0);const by=new Map();
-  for(const y of wsRow(ws,fid,row.k)){const a=S.amb.get(y.ambId),s=csSecOf(a);if(!s||(s.grp||'')!==g0||ctOrd(fid,a)>=o0||!(y.days||[]).length)continue;const k=ctOrd(fid,a);by.set(k,[...(by.get(k)||[]),...y.days])}
-  const L=[...by].sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,D])=>{D=[...new Set(D)].sort();let n=1;for(let i=D.length-1;i>0&&wshift(D[i-1],1)===D[i];i--)n++;return n});
+/** el tramo que vale de un sector (sus actividades Y): lo de hoy en adelante y lo ya cumplido en Campo; un día pasado sin cumplir es un resto
+    de cuando el sector se escribió en otro lado y no cuenta (10-12-2026, el dueño: un A1 del tren tipo con días viejos sueltos hacía que cada
+    sector durara 2 días y que la fila de abajo empezara 6 días tarde). Todo en el pasado y sin cumplir: su último tramo seguido.
+    {st, n, one}: primer día, días seguidos y si es un solo tramo */
+function ctRep(Y,t){const all=[],live=[];for(const y of Y)for(const d of y.days||[]){all.push(d);if(d>=t){live.push(d);continue}const rc=y._new?null:recOf(d,y.id);if(rc&&rc.status==='ok'&&!rc._prop)live.push(d)}
+  const D=[...new Set(live.length?live:all)].sort();if(!D.length)return null;
+  if(live.length){const n=ctRun(D,D[0]);return{st:D[0],n,one:n===D.length}}
+  let i=D.length-1;while(i>0&&wshift(D[i-1],1)===D[i])i--;return{st:D[i],n:D.length-i,one:i===0}}
+/** cuánto dura de costumbre un sector en la fila: lo más repetido en los tres sectores anteriores (su tramo que vale, `ctRep`); si no, el catálogo */
+function ctUsual(fid,row,a0,ws){const g0=(csSecOf(a0)||{}).grp||'',o0=ctOrd(fid,a0),t=todayIso();const by=new Map();
+  for(const y of wsRow(ws,fid,row.k)){const a=S.amb.get(y.ambId),s=csSecOf(a);if(!s||(s.grp||'')!==g0||ctOrd(fid,a)>=o0||!(y.days||[]).length)continue;const k=ctOrd(fid,a);by.set(k,[...(by.get(k)||[]),y])}
+  const L=[...by].sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,Y])=>(ctRep(Y,t)||{n:1}).n);
   if(L.length){const c=new Map();L.forEach(n=>c.set(n,(c.get(n)||0)+1));let b=L[0];for(const n of L)if(c.get(n)>c.get(b))b=n;return b}
   const c=row.cat?MX.cat.get(row.cat):null;return c&&+c.dur>0?Math.round(+c.dur):0}
 /** desfase de siempre entre dos filas: los días hábiles entre sus inicios que más se repiten (empate: el del sector más antiguo) en los sectores
     que tienen las dos antes de `o0` (el tren tipo y lo ya hecho; lo de adelante puede estar desordenado); si no hay, en todos. Solo cuentan los
-    sectores de un tramo seguido en las dos filas: un día viejo sin cumplir o un sector reescrito no lo tuercen */
-function ctOffOf(fid,up,row,ws,o0){const f=k=>{const M=new Map();for(const y of wsRow(ws,fid,k)){if(!(y.days||[]).length)continue;const a=S.amb.get(y.ambId);if(!csSecOf(a))continue;const v=M.get(y.ambId)||{o:ctOrd(fid,a),D:[]};v.D.push(...y.days);M.set(y.ambId,v)}
-    for(const v of M.values()){v.D=[...new Set(v.D)].sort();v.ok=ctRun(v.D,v.D[0])===v.D.length}return M};
-  const U=f(up.k),R=f(row.k);let L=[];for(const[amb,v]of R){const u=U.get(amb);if(u&&u.ok&&v.ok)L.push([v.o,wdist(u.D[0],v.D[0])])}
+    sectores de un tramo seguido en las dos filas (su tramo que vale, `ctRep`: un día viejo sin cumplir no cuenta); un sector partido no lo tuerce */
+function ctOffOf(fid,up,row,ws,o0){const t=todayIso();const f=k=>{const M=new Map();for(const y of wsRow(ws,fid,k)){if(!(y.days||[]).length)continue;const a=S.amb.get(y.ambId);if(!csSecOf(a))continue;const v=M.get(y.ambId)||{o:ctOrd(fid,a),Y:[]};v.Y.push(y);M.set(y.ambId,v)}
+    for(const v of M.values()){const r=ctRep(v.Y,t);v.st=r&&r.st;v.ok=!!r&&r.one}return M};
+  const U=f(up.k),R=f(row.k);let L=[];for(const[amb,v]of R){const u=U.get(amb);if(u&&u.ok&&v.ok)L.push([v.o,wdist(u.st,v.st)])}
   if(o0!=null&&L.some(x=>x[0]<o0))L=L.filter(x=>x[0]<o0);if(!L.length)return null;
   L.sort((p,q)=>p[0]-q[0]);const c=new Map();L.forEach(([,n])=>c.set(n,(c.get(n)||0)+1));let b=L[0][1];for(const[,n]of L)if(c.get(n)>c.get(b))b=n;return b}
 /** días hábiles de espera entre niveles que ya tiene la fila (del último sector de un nivel al primero del siguiente), el cambio de nivel más
@@ -539,8 +547,8 @@ function ctPjItems(fid,cfg,rows,ov){const LA=ctLevels(fid),mi=LA.findIndex(p=>p.
   for(const row of ctRows(fid)){if(rows&&!rows.has(row.k))continue;const L=wsRow(ws,fid,row.k).filter(y=>(y.days||[]).length);
     const inM=L.filter(y=>ctLvIdx(fid,S.amb.get(y.ambId))===mi);if(!inM.length)continue;withM++;
     const a1=S.amb.get(inM.map(y=>y.ambId).sort((p,q)=>csAmbIdx(S.amb.get(p))-csAmbIdx(S.amb.get(q)))[0]);const T1=L.filter(y=>y.ambId===a1.id);
-    const D0=[...new Set(T1.flatMap(y=>y.days))].sort();const m=ctRun(D0,D0[0]);/* la receta: el primer tramo seguido del tren tipo */
-    let cur=a1,lc=a1,cursor=wshift(D0[0],m-1),a0=null,stat='';
+    const r1=ctRep(T1,t),m=r1.n;/* la receta: el tramo que vale del tren tipo (sin sus días viejos sueltos) */
+    let cur=a1,lc=a1,cursor=wshift(r1.st,m-1),a0=null,stat='';
     for(let g=0;g<800;g++){const nx=ctNextAmb(cur,fid);if(!nx||ctLvIdx(fid,nx)>to)break;cur=nx;const Yn=L.filter(y=>y.ambId===nx.id);const D=[...new Set(Yn.flatMap(y=>y.days))].sort();const past=D.filter(d=>d<=t),fut=D.filter(d=>d>t);
       if(past.length&&fut.length&&ctRunAt(Yn,t)){cursor=fut[fut.length-1];lc=nx;continue}/* en curso: se queda */
       if(past.length&&ctDoneAt(Yn,t)){cursor=past[past.length-1];lc=nx;continue}/* cumplido en Campo */
@@ -553,7 +561,7 @@ function ctPjItems(fid,cfg,rows,ov){const LA=ctLevels(fid),mi=LA.findIndex(p=>p.
 /** el motor: rehace cada fila desde su primer sector (it.a0) con su receta; cfg {to (id del nivel), gap (días hábiles entre niveles; sin dar, el que ya tiene el tren)} */
 function ctRpPlan(fid,items,cfg){const ws=ctWS(),t=todayIso(),tm=csTomorrow(),gap=cfg.gap==null?(items[0]?ctGapOf(fid,items[0].row.k,items[0].a0):0):Math.max(0,Math.round(+cfg.gap||0)),LA=ctLevels(fid);let to=LA.findIndex(p=>p.id===cfg.to);if(to<0)to=LA.length-1;
   const out={ops:[],keys:new Set(),rows:[],add:0,rem:0,from:'',bad:new Set(),msg:[],cruce:0,warn:'',gap};
-  const Y=(k,amb)=>wsRow(ws,fid,k).filter(y=>y.ambId===amb);const fd=(k,amb)=>{let f='';for(const y of Y(k,amb))for(const d of y.days||[])if(!f||d<f)f=d;return f};
+  const Y=(k,amb)=>wsRow(ws,fid,k).filter(y=>y.ambId===amb);const fd=(k,amb)=>(ctRep(Y(k,amb),t)||{}).st||'';
   const rg=n=>Array.from({length:Math.max(1,n)},(_,i)=>i);
   /* las filas de arriba de la que tiene el sector escrito empiezan hacia atrás desde él, con su desfase (nunca antes de mañana) */
   const ia=items.findIndex(it=>it.fix);items.forEach(it=>{it.s0=it.fix?it.st:'';it.plan=null});
