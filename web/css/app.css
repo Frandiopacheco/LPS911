@@ -5599,6 +5599,12 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .ctsk.q{opacity:1;background:transparent;color:var(--muted);border:1px dashed var(--muted);text-decoration:line-through;padding:2px 1px}
 .ctslg{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:8px 0 0}.ctslg .ctsk{margin-right:-6px}
 .ctsd{margin-top:8px}.ctsd summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+/* Casco › Tren › Actualizar desde aquí: corrimiento − / + y el tren dibujado «Cómo queda» / «Ahora» (10-12-2026) */
+.ctyd{align-items:center;gap:6px;margin:8px 0}.ctyd input{width:64px;height:var(--h-ctl,36px);text-align:center;font:600 15px var(--f-mono)}.ctyd .ib{min-width:40px;min-height:40px;font-size:18px}
+.ctym{margin:0 0 8px}.ctym button{min-height:36px}
+.ctsg th.ctyT,.ctsg td.ctyT{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ctsg td .ctsk+.ctsk{margin-left:1px}
+.ctsg tbody th{z-index:2}.ctsg thead th:first-child{z-index:3}/* los sectores (con opacidad) se pintaban encima del nombre de la fila al desplazar */
 /* Casco › Tren en tablet (09-12-2026, pedido del dueño): celdas y filas de 40 px para el dedo, solo Partida y Subcontratista a la izquierda
    (Metrado, Saldo, Días, Inicio y Fin están en la Ficha), sin selección de texto ni menú del sistema al mantener presionado, y barra de abajo grande. */
 .ctbar .ctsep{width:1px;align-self:stretch;background:var(--line)}
