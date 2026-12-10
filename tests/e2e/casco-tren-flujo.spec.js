@@ -55,6 +55,12 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Actualizar (sector escr
   await page.locator('#ctp_to').selectOption('n1');                          /* el mismo nivel del modelo: completa sus sectores (antes se negaba) */
   await expect(page.locator('#ctp_prev')).toContainText('Abarca 2 filas');
   await page.locator('#ctp_to').selectOption('n2');
+  await expect(page.locator('#ctpm .ctsg td .ctsk.m')).toHaveCount(2);        /* vista previa dibujada: el tren tipo con borde… */
+  expect(await page.locator('#ctpm .ctsg td .ctsk.n').count()).toBe(30);      /* …y lo que se programa (2 filas × 15 sectores) */
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/proyectar-grafico.png' });
+  await page.locator('#ctpm [data-ctpv="b"]').tap();
+  await expect(page.locator('#ctpm .ctsg td .ctsk')).toHaveCount(2);          /* «Ahora»: solo el tren tipo */
+  await page.locator('#ctpm [data-ctpv="a"]').tap();
   await page.locator('#ctpm [data-ctp2="ok"]').tap();
   const S0 = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'];
   await expect.poll(() => rowTxt(page, 0, 10)).toBe([...S0.map((a, i) => `${D[i].slice(5)}=T1·${a}`), `${D[8].slice(5)}=T2·A1`, `${D[9].slice(5)}=T2·A2`].join(' '));
