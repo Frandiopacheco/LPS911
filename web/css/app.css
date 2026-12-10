@@ -5600,7 +5600,9 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .ctslg{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:8px 0 0}.ctslg .ctsk{margin-right:-6px}
 .ctsd{margin-top:8px}.ctsd summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
 /* Casco › Tren › Actualizar desde aquí: corrimiento − / + y el tren dibujado «Cómo queda» / «Ahora» (10-12-2026) */
-.ctyd{align-items:center;gap:6px;margin:8px 0}.ctyd input{width:64px;height:var(--h-ctl,36px);text-align:center;font:600 15px var(--f-mono)}.ctyd .ib{min-width:40px;min-height:40px;font-size:18px}
+/* Reprogramar / Proyectar: la receta por fila, editable con el dedo; los choques del resultado en rojo */
+#crp_rows{overflow-x:auto;margin:8px 0}.ctrp td{vertical-align:middle;white-space:nowrap}.ctrp input{width:60px;height:40px;text-align:center;font:600 15px var(--f-mono)}
+.ctsk.x{opacity:1;box-shadow:0 0 0 2px var(--bad)}
 .ctym{margin:0 0 8px}.ctym button{min-height:36px}
 .ctsg th.ctyT,.ctsg td.ctyT{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .ctsg td .ctsk+.ctsk{margin-left:1px}
