@@ -283,6 +283,13 @@ test('casco: Proyectar continúa la serie de cada fila (S1 en diagonal → todo 
   await page.mouse.move(fh.x + 4, fh.y + 4); await page.mouse.down(); await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2, { steps: 6 }); await page.mouse.up();
   await expect.poll(() => page.evaluate(([n, d]) => [...S.act.values()].filter(y => !y.arch && y.name === n).flatMap(y => y.days).sort().join(), [sc.names[1], d1])).toBe(await page.evaluate(d => [d, wshift(d, 1), wshift(d, 2)].join(), d1));
   await page.evaluate(() => undo());
+  /* la serie solo llena días libres: se detiene en el primer día que ya tiene algo (antes encimaba un 2.º sector, 09-12-2026) */
+  const occ = await page.evaluate(([n, d1]) => { const y = [...S.act.values()].find(y => !y.arch && y.name === n); const t = wshift(d1, 2); apply([op('acts', uid('a'), { ...y, id: undefined, days: [t] })], 'test'); return t; }, [sc.names[1], d1]);
+  await page.locator(cellSel(sc.names[1], d1)).click();
+  await page.evaluate(d => ctFillDo(CT.days.indexOf(wshift(d, 3))), d1);
+  const dias = await page.evaluate(n => [...S.act.values()].filter(y => !y.arch && y.name === n).flatMap(y => y.days).sort(), sc.names[1]);
+  expect(dias).toEqual(await page.evaluate(([d, o]) => [d, wshift(d, 1), o], [d1, occ]));
+  await page.evaluate(() => { undo(); undo(); });
   /* Proyectar hasta el techo 3, tren continuo (0 días entre niveles) */
   await page.locator('[data-ctfm="_"]').click();
   await page.locator('#pop button[data-do="pj"]').click();

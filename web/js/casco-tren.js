@@ -289,11 +289,13 @@ function ctMoveRect(dd,dr,toCol){const R=ctRect();if(!R)return false;const Rw=ct
 function ctFillPlan(toDi){const R=ctRect();const out=[];if(!R||toDi<=R.d1)return out;const Rw=ctRows(R.fid);const ws=ctWS();
   for(let ri=R.r0;ri<=R.r1;ri++){const row=Rw[ri];if(!row)continue;const seq=[];for(let di=R.d0;di<=R.d1;di++){if(!isWork(CT.days[di]))continue;const L=wsCell(ws,R.fid,row.k,CT.days[di]);seq.push(L.length?S.amb.get(L[L.length-1].ambId):null)}
     let k=seq.length-1;while(k>=0&&!seq[k])k--;if(k<0)continue;let cur=seq[k],run=1;while(k-run>=0&&seq[k-run]&&seq[k-run].id===cur.id)run++;let rep=run;
-    for(let di=R.d1+1;di<=toDi;di++){if(!isWork(CT.days[di]))continue;if(rep>=run){cur=ctNextAmb(cur,R.fid);rep=0;if(!cur)break}rep++;out.push({ri,di,row,amb:cur})}}
+    for(let di=R.d1+1;di<=toDi;di++){if(!isWork(CT.days[di]))continue;if(wsCell(ws,R.fid,row.k,CT.days[di]).length){if(!out.stop||di<out.stop)out.stop=di;break}/* solo días libres: se detiene en el primero que ya tiene algo (antes encimaba un 2.º sector en cada día, 09-12-2026) */
+      if(rep>=run){cur=ctNextAmb(cur,R.fid);rep=0;if(!cur)break}rep++;out.push({ri,di,row,amb:cur})}}
   return out}
-function ctFillDo(toDi){const P=ctFillPlan(toDi);if(!P.length){toast('No hay más sectores para seguir la serie: ese es el último sector del último nivel del frente.');return}const R=ctRect();const ws=ctWS();let lk=0;for(const p of P){const d=CT.days[p.di];if(ctLock(d)){lk++;continue}wsAdd(ws,R.fid,p.row,p.amb.id,d)}
+function ctFillDo(toDi){const P=ctFillPlan(toDi);const stop=P.stop!=null?`${fmtD(CT.days[P.stop])} ya tiene programado: el relleno en serie solo llena días libres.`:'';
+  if(!P.length){toast(stop||'No hay más sectores para seguir la serie: ese es el último sector del último nivel del frente.');return}toDi=Math.max(...P.map(p=>p.di));const R=ctRect();const ws=ctWS();let lk=0;for(const p of P){const d=CT.days[p.di];if(ctLock(d)){lk++;continue}wsAdd(ws,R.fid,p.row,p.amb.id,d)}
   const ops=wsOps(ws);if(ops.length)apply(ops,'Tren: rellenar en serie');CT.cur={...CT.cur,di:toDi};if(!CT.a)CT.a={fid:R.fid,ri:R.r0,di:R.d0};if(CT.a.ri===CT.cur.ri)CT.cur.ri=R.r1;
-  toast(`Relleno en serie: ${P.length-lk} celda(s)${lk?` · ${lk} en días bloqueados no entraron`:''}`,'Deshacer',undo);ctPaint()}
+  toast(`Relleno en serie: ${P.length-lk} celda(s)${lk?` · ${lk} en días bloqueados no entraron`:''}${stop?` · se detuvo: ${stop}`:''}`,'Deshacer',undo);ctPaint()}
 
 /* ---------- filas ---------- */
 function ctRowSel(){const fid=CT.rfr;const R=ctRows(fid);const sel=R.filter(r=>CT.rows.has(fid+'|'+r.k));return{fid,R,sel}}
@@ -638,7 +640,7 @@ document.addEventListener('pointermove',e=>{if(CT.lp&&Math.hypot(e.clientX-CT.lp
   if(D.k==='sel'){if(CT.cur.ri!==c.ri||CT.cur.di!==c.di){if(!CT.a)CT.a=CT.cur;CT.cur={fid:c.fid,ri:c.ri,di:c.di};ctPaint()}}
   else if(D.k==='fill'){if(D.to!==c.di){D.to=c.di;D.prev=new Set(ctFillPlan(c.di).map(p=>p.ri+'|'+p.di));ctPaint()}}
   else if(D.k==='move'){const d={r:c.ri-D.a.ri,c:c.di-D.a.di};if(d.r!==D.d.r||d.c!==D.d.c){D.d=d;const R=ctRect();D.prev=new Set();for(let ri=R.r0;ri<=R.r1;ri++)for(let di=R.d0;di<=R.d1;di++)D.prev.add((ri+d.r)+'|'+(di+d.c));ctPaint()}}});
-const ctLpEnd=()=>{if(CT.lp){clearTimeout(CT.lp.t);CT.lp=null}};document.addEventListener('pointercancel',ctLpEnd);document.addEventListener('scroll',ctLpEnd,true);
+const ctLpEnd=()=>{if(CT.lp){clearTimeout(CT.lp.t);CT.lp=null}};document.addEventListener('pointercancel',()=>{ctLpEnd();if(CT.drag){CT.drag=null;DRAGGING=false;ctPaint()}});/* arrastre cortado por el sistema: no queda trabado ni aplica nada */document.addEventListener('scroll',ctLpEnd,true);
 document.addEventListener('pointerup',()=>{ctLpEnd();const D=CT.drag;if(!D)return;CT.drag=null;DRAGGING=false;
   if(D.k==='fill'&&D.to!=null)ctFillDo(D.to);else if(D.k==='move'&&(D.d.r||D.d.c)){if(!ctMoveRect(0,D.d.r,D.d.c))ctPaint()}else if(D.k==='move')ctSelect({fid:D.a.fid,ri:D.a.ri,di:D.a.di});else ctPaint();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)});
 document.addEventListener('pointerdown',e=>{if(CT.ed&&!e.target.closest('.ctedi,.ctsug,td.ctc'))ctEdCommit(0)},true);
