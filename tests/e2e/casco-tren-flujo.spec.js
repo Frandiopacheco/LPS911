@@ -125,3 +125,35 @@ test('casco: Tren › Proyectar a medio camino con el tren tipo en el pasado y u
     return P.ops.every(z => { const b = ((z.before || {}).days || []).filter(d => d <= t).sort().join(), a = ((z.after || {}).days || []).filter(d => d <= t).sort().join(); return a === b; }); }, o)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+/* 10-12-2026, el dueño («mira lo que me sale»): su tren tipo tenía días viejos sueltos (A1 escrito antes en otro día y la proyección de la
+   semana pasada que nunca se cumplió). Reprogramar ponía 2 días por sector y la fila de abajo con huecos; un día pasado sin cumplir no cuenta (`ctRep`) */
+test('casco: Tren › días viejos sin cumplir no tuercen la receta de Reprogramar ni de Proyectar', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await armar(page);
+  page.on('dialog', d => d.accept());   /* hoy tiene el plan cerrado: el administrador escribe igual */
+  /* por fila, día (hábiles desde hoy) de A1…A5 del T1; y los días viejos: A1 de la fila 0 también ayer y hace 8 días, A2…A5 hace 12…9 días */
+  const o = await page.evaluate(async () => {
+    const R = ctRows('frA'), t = todayIso(), A = ctSecs('n1', 'E', 'frA'), off = [0, 0, 1], ws = ctWS();
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) wsAdd(ws, 'frA', R[r], A[i].id, wshift(t, off[r] + i));
+    apply(wsOps(ws), 'armar');
+    const get = (r, i) => ctLive().find(x => ctKey(x) === R[r].k && x.ambId === A[i].id);
+    for (let h = 0; h < 50 && !get(2, 4); h++) await new Promise(z => setTimeout(z, 100));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) { const y = get(r, i); const old = i ? [wshift(t, -13 + i)] : r ? [] : [wshift(t, -8), wshift(t, -1)]; if (old.length) await fcol('acts').doc(y.id).update({ days: [...old, ...y.days].sort() }); }
+    return { t, k: R.slice(0, 3).map(r => r.k), A: A.map(a => a.id), D: Array.from({ length: 12 }, (_, i) => wshift(t, i)) };
+  });
+  await expect.poll(() => page.evaluate(o => ctLive().find(x => ctKey(x) === o.k[0] && x.ambId === o.A[0]).days.length, o)).toBe(3);
+  const r = await page.evaluate(o => {
+    const days = (P, ri, i) => { const y = ctLive().find(x => ctKey(x) === o.k[ri] && x.ambId === o.A[i]); const q = P.ops.find(z => z.id === y.id); return ((q ? q.after.days : y.days) || []).filter(d => d > o.t).join(); };
+    const ctx = { a0: S.amb.get(o.A[1]), T: o.D[1], ri0: 0, ris: [0, 1, 2] }; const it = ctRpItemsR('frA', ctx, null); const P = ctRpPlan('frA', it.items, { to: 'n1', gap: 0 });
+    const Q = ctProjPlan('frA', { model: 'n1', to: 'n1', gap: 0, rows: new Set(o.k) });
+    return { rp: P.rows.map(x => [x.n, x.m, x.off]), a3: days(P, 0, 2), b2: days(P, 1, 1), c2: days(P, 2, 1), pj: Q.rows.map(x => [x.n, x.m, x.off]), pa3: days(Q, 0, 2), pb2: days(Q, 1, 1), pc2: days(Q, 2, 1) };
+  }, o);
+  /* un día por sector y la fila de abajo con el desfase del tren tipo (0 y 1), como estaba */
+  expect(r.rp).toEqual([[1, 1, null], [1, 1, 0], [1, 1, 1]]);
+  expect([r.a3, r.b2, r.c2]).toEqual([o.D[2], o.D[1], o.D[2]]);
+  expect(r.pj.map(x => x[1])).toEqual([1, 1, 1]); expect(r.pj.slice(1).map(x => x[2])).toEqual([0, 1]);
+  expect([r.pa3, r.pb2, r.pc2]).toEqual([o.D[2], o.D[1], o.D[2]]);
+  expect(errors).toEqual([]);
+});
