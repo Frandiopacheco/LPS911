@@ -130,8 +130,26 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(3);
   const p2 = await page.evaluate(([o, T3]) => { const P = ctSyncPlan('_', o.a0, T3, []); const af = id => (P.ops.find(z => z.id === id) || {}).after; return { delta: P.delta, a0: af(o.a0).days.join(), a1: af(o.a1).days.join(), e0: [o.y1, T3].join(), e1: [o.t, wshift(wshift(o.t, 2), 3)].join() }; }, [sy, s2.T3]);
   expect(p2.delta).toBe(3); expect(p2.a0).toBe(p2.e0); expect(p2.a1).toBe(p2.e1);
+  /* un día viejo sin cumplir (p. ej. la constancia de una actualización anterior) no cuenta: el atraso va desde el pendiente más reciente
+     (10-12-2026, reporte del dueño: salía 13 días en vez de 2) */
+  const old = await page.evaluate(async o => { const d = wshift(o.t, -13); await fcol('acts').doc(o.a0).update({ days: [d, o.y1, o.T] }); return d; }, sy);
+  await expect.poll(() => page.evaluate(([o, d]) => S.act.get(o.a0).days.slice().sort().join(), [sy, old])).toBe([old, sy.y1, sy.T].join());
+  expect(await page.evaluate(o => ctSyncDelta(S.act.get(o.a0), o.T), sy)).toBe(2);
+  expect(old < sy.y1).toBe(true);
   await page.evaluate(async o => { await fcol('acts').doc(o.a0).update({ days: [o.y1, o.T] }); }, sy);
   await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(2);
+  /* la vista previa dibuja el tren y el corrimiento se corrige con − / + */
+  await page.evaluate(o => { CT.cur = { fid: '_', ri: 5, di: CT.days.indexOf(o.T) }; ctSync(o.a0, o.T, []); }, sy);
+  await expect(page.locator('#ctym .ctsg td .ctsk.m')).toHaveCount(1);
+  await expect(page.locator('#ctym .ctsg td .ctsk.n').first()).toBeVisible();
+  await expect(page.locator('#cty_t')).toContainText('atraso de 2');
+  await page.locator('#ctym [data-cty="p"]').click();
+  await expect(page.locator('#cty_t')).toContainText('atraso de 3');
+  expect(await page.locator('#ctym [data-cty="ok"]').textContent()).toMatch(/Actualizar \d+ actividad/);
+  await page.locator('#ctym [data-cty="vb"]').click();
+  await expect(page.locator('#ctym .ctsg td .ctsk.n').first()).toBeVisible();
+  await page.locator('#ctym [data-cty="x"]').click();
+  await expect(page.locator('#ctym')).toHaveCount(0);
   /* el tren sigue el orden de los códigos (A1, A2… A10), no el de creación */
   expect(await page.evaluate(() => [csCodeCmp('A6', 'A7') < 0, csCodeCmp('A10', 'A9') > 0, csCodeCmp('ESC', 'S1') === 0, [{ code: 'A7', order: 6, id: 'x' }, { code: 'A6', order: 7, id: 'y' }, { code: 'A10', order: 1, id: 'z' }].sort(csAmbCmp).map(a => a.code).join()])).toEqual([true, true, true, 'A6,A7,A10']);
   await page.evaluate(() => undo());
