@@ -54,7 +54,7 @@ function ctMapAmb(ambId,dLv,fid){const a=S.amb.get(ambId),s=csSecOf(a);if(!a||!s
 /* ---------- conjunto de trabajo: todos los cambios de una acción van en un solo apply (un Deshacer) ---------- */
 /* Filtros de la vista (10-12-2026, informe de uso del agente de ChatGPT): piso elegido arriba, subcontratistas de la leyenda, Sector y Buscar.
    **Lo que no se ve no se toca** (ya valía para el piso y la leyenda, `wsSee`): ahora también para Sector y Buscar, que filtran el Tren.
-   Las operaciones del tren entero (Proyectar, Actualizar, Sincerar, correr filas) siguen trabajando sobre todo el frente y lo anuncian. */
+   Las operaciones del tren entero (Proyectar, Reprogramar, correr filas) siguen trabajando sobre todo el frente y lo anuncian. */
 function ctFilt(){const q=String(U.q||'').trim().toLowerCase();return{vset:new Set(visPisos().map(p=>p.id)),sec:U.sector||'',qs:q?q.split(/[,;]/).map(t=>t.trim()).filter(Boolean):[],rm:new Map()}}
 const ctFOn=F=>!!(F.sec||F.qs.length);
 /** Buscar coincide con la fila (su nombre o su ejecutor) */
@@ -120,7 +120,7 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     pc+=`<td class="${dc(x.d,x.i)}">${a||''}</td>`;ps+=`<td class="${dc(x.d,x.i)}">${s||''}</td>`}
   b+=`<tr class="cssum"><td class="lab">Personal necesario · casa</td>${pc}</tr><tr class="cssum"><td class="lab">Personal necesario · SC</td>${ps}</tr>`;
   const h=`<div class="csbar ctbar" id="ctbar"></div>
-    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed&&ctTouch()?'Toca una celda para elegirla y tócala otra vez para escribir el sector. Mantén presionada una celda (o el nombre de una fila) para correr días, proyectar, copiar o ver la ficha; lo mismo con «⋯ Más» en la barra de abajo. Con «☐ Seleccionar» eliges un bloque (primera celda y última) o varias filas sueltas. El cuadrito ■ de la esquina rellena en serie: arrástralo a la derecha.':ed?'Escribe el sector en la celda ('+esc(ctEjTxt(B))+') y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → adelanta o corre un día las filas seleccionadas (con todo lo que tienen después); arrastra la selección para llevarla a otro lado; la esquina ■ rellena en serie. Si vas atrasado o adelantado: escribe en su día el sector que de verdad toca, clic derecho en esa celda › «Actualizar … desde aquí» y lo pendiente se acomoda solo. Si cambió la forma de trabajar (un sector ahora dura más o entra una partida nueva): escribe un sector tal como se va a ejecutar, selecciona esas filas y clic derecho › «Sincerar … desde …». Solo se mueve o se proyecta lo que seleccionas: arrastra sobre las celdas, o elige filas por su nombre (Mayús+clic para un rango, Ctrl+clic para sumar) y haz clic derecho en una celda; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
+    <div class="cstw" id="ctw"><table class="cstr${ed?' cted':''}">${head()}<tbody>${b}</tbody></table></div><p class="note cstn">${ed&&ctTouch()?'Toca una celda para elegirla y tócala otra vez para escribir el sector. Si un sector va en otro día, escríbelo donde va y mantén presionada esa celda › «⟳ Reprogramar desde aquí». Mantén presionada una celda (o el nombre de una fila) también para correr días, proyectar, copiar o ver la ficha; lo mismo con «⋯ Más» en la barra de abajo. Con «☐ Seleccionar» eliges un bloque (primera celda y última) o varias filas sueltas. El cuadrito ■ de la esquina rellena en serie: arrástralo a la derecha.':ed?'Escribe el sector en la celda ('+esc(ctEjTxt(B))+') y Enter. Arrastra para seleccionar; Supr borra; Ctrl+C / Ctrl+X / Ctrl+V; Alt+← → adelanta o corre un día las filas seleccionadas (con todo lo que tienen después); arrastra la selección para llevarla a otro lado; la esquina ■ rellena en serie. Si vas atrasado o adelantado: escribe en su día el sector que de verdad toca (escribir encima reemplaza), clic derecho en esa celda › «⟳ Reprogramar … desde aquí»: se rehace lo que sigue, un sector tras otro; en la ventana ves y cambias cuántos días dura cada partida (ese sector y los siguientes) y cuántos días después de la de arriba empieza. Solo se mueve o se proyecta lo que seleccionas: arrastra sobre las celdas, o elige filas por su nombre (Mayús+clic para un rango, Ctrl+clic para sumar) y haz clic derecho en una celda; clic derecho en el nombre: menú de la fila.':'Toca un chip para ver su ficha. Para editar, entra a ✎ Programar.'}</p>`;
   if(el._h!==h){const sc=el.querySelector('.cstw');const sl=sc?sc.scrollLeft:0,st=sc?sc.scrollTop:0;el.innerHTML=h;el._h=h;const n=el.querySelector('.cstw');if(n&&(sl||st)){n.scrollLeft=sl;n.scrollTop=st}else if(n){const td=n.querySelector('th.td'),lb=n.querySelector('th.lab');if(td)n.scrollLeft=Math.max(0,td.offsetLeft-(lb?lb.offsetWidth:260)-30)}/* hoy queda a la vista, junto a las columnas fijas (antes restaba 260 px de cuando eran angostas y hoy quedaba tapado) */
     if(n)n.addEventListener('scroll',ctEdPlace,{passive:true})}
   if(!el._ct){el._ct=1;ctWire(el)}
@@ -194,9 +194,9 @@ const ctEjList=e=>e.codes.slice(0,6).join(', ')+(e.codes.length>6?'…':'');
 function ctLvFor(fid,row,code,ri,di,prev,C){const same=C.filter(a=>String(a.code).toUpperCase()===code);if(!same.length)return null;
   if(U.piso){const p=same.find(a=>(csSecOf(a)||{}).pisoId===U.piso);if(p)return p}/* con un piso elegido arriba, el código corto es de ese piso */
   const lvOf=a=>ctLvIdx(fid,a);const r0=ctLvSeq(fid,row,same,di,prev,lvOf);if(prev||!r0)return r0;
-  /* si el sector que da la serie ya está programado en la fila, se está escribiendo dónde va de verdad (paso previo a «Actualizar desde aquí»):
+  /* si el sector que da la serie ya está programado en la fila, se está escribiendo dónde va de verdad (paso previo a «Reprogramar desde aquí»):
      es el del nivel cuyo día queda más cerca (10-12-2026, reporte del dueño: «A3» escrito un par de días tarde, después de A4, se tomaba como el
-     A3 del nivel siguiente y Actualizar calculaba un adelanto). Escribiendo un tren nuevo, ese sector no está programado y manda la serie. */
+     A3 del nivel siguiente). Escribiendo un tren nuevo, ese sector no está programado y manda la serie. */
   const d=CT.days[di],L=wsRow(ctWS(),fid,row.k),dOf=a=>{const y=L.find(z=>z.ambId===a.id&&(z.days||[]).length);return y?Math.min(...y.days.map(x=>Math.abs(wdist(x,d)))):null};
   if(dOf(r0)==null)return r0;let best=r0,bd=dOf(r0);for(const a of same){const q=dOf(a);if(q!=null&&(q<bd||(q===bd&&lvOf(a)<lvOf(best)))){bd=q;best=a}}return best}
 /** el nivel que sigue la serie de la fila: el del último chip a la izquierda (o el siguiente si ese sector ya pasó en ese nivel) */
@@ -251,12 +251,10 @@ function ctEdCommit(mv){const E=CT.ed;if(!E)return;const row=ctRowAt(E.fid,E.ri)
   if(p.bad){if(mv){const ej=ctEj(E.fid,row);toast(ej.codes.length?`No reconozco «${p.bad}». Los sectores de esta fila son: ${ctEjList(ej)}.`:`«${row.name}» no tiene sectores en este frente: revisa la Sectorización.`);return}ctEdEnd();ctPaint();return}
   const fid=E.fid;ctEdEnd();
   if(v!==E.orig){const ws=ctWS();const want=new Set(p.out.map(a=>a.id));
-    /* se escribe dónde va de verdad un sector que ya estaba programado en otro día de la fila (paso previo a «Actualizar desde aquí»): lo que había en
-       la celda se queda, para que Actualizar lo corra (10-12-2026, reporte del dueño: el sector que estaba ahí se borraba y desaparecía del tren) */
-    const mov=p.out.length&&p.out.every(a=>wsRow(ws,fid,row.k).some(y=>y.ambId===a.id&&(y.days||[]).some(x=>x!==d))),kept=[];
-    for(const y of wsCell(ws,fid,row.k,d))if(!want.has(y.ambId)){if(mov)kept.push(y);else wsDel(ws,fid,row.k,y,d)}
-    for(const a of p.out)wsAdd(ws,fid,row,a.id,d);const ops=wsOps(ws);if(ops.length)apply(ops,`Tren: ${row.name} ${fmtD(d)}`);ctOutNote(p.out);
-    if(mov&&kept.length&&ops.length)toast(`${kept.map(y=>ctTag(S.amb.get(y.ambId))).join(', ')} se ${kept.length>1?'quedan':'queda'} en la celda. Para correr el tren, ${ctTouch()?'mantén presionada':'clic derecho en'} la celda › «Actualizar … desde aquí»; si sobra, bórralo.`)}
+    /* escribir encima reemplaza, como en Excel (10-12-2026, auditoría con el dueño: dejar el sector desplazado en la celda, esperando a «Actualizar»,
+       era la causa principal de varios sectores el mismo día); para rehacer lo que sigue: «⟳ Reprogramar desde aquí» */
+    for(const y of wsCell(ws,fid,row.k,d))if(!want.has(y.ambId))wsDel(ws,fid,row.k,y,d);
+    for(const a of p.out)wsAdd(ws,fid,row,a.id,d);const ops=wsOps(ws);if(ops.length)apply(ops,`Tren: ${row.name} ${fmtD(d)}`);ctOutNote(p.out)}
   if(mv){let di=E.di;do{di+=mv}while(di>=0&&di<CT.days.length&&!isWork(CT.days[di]));if(di>=0&&di<CT.days.length){CT.cur={fid,ri:E.ri,di};CT.a=null}}
   ctPaint();ctScroll()}
 /** avisa cuando lo guardado quedó en un piso que el filtro de arriba no muestra */
@@ -400,85 +398,38 @@ async function ctShift(n){const c=CT.cur;if(!c||!ctEd())return;n=Math.max(-60,Ma
       ctBatchMove(P.ops).then(r=>{toast(msg+(r.skip?` · ${r.skip} no se movieron: otra persona las cambió mientras tanto`:'')+'.');ctRedraw()})
         .catch(e=>toast(e.back?`No se pudo guardar (${e.message}): no se movió nada. Vuelve a intentarlo.`:`Se guardó solo una parte (${e.saved} actividades) y no se pudo devolver (${e.message}): revisa el tren antes de repetir.`))};go();return}
   apply(P.ops,`Tren: ${n>0?'correr':'adelantar'} ${dn} desde ${fmtD(dmin)}`,()=>{toast(msg+'. ↶ lo deshace.');ctRedraw()})}
-/* «Actualizar el tren desde aquí» (09-12-2026, idea del dueño: «mañana programo el sector que realmente voy a hacer, clic derecho y el tren se
-   sincera»). Reemplazó a «No se cumplió: reprogramar». Se escribe el sector real (p. ej. A6) en su día T; el atraso sale solo: los días hábiles
-   entre el día que ese sector tenía y T (negativo = adelanto). Desde ese sector EN ADELANTE **por orden de sectores** (no por fecha), en la fila
-   y en las demás filas elegidas (cada una desde su mismo sector), todo conserva su forma y pasa `delta` días: lo futuro se mueve; lo de hoy o
-   pasado sin «cumplido» se queda como constancia y además se programa de nuevo en su día + delta. Es correr, no reproyectar. */
-/* el atraso se mide desde el día en que el sector está pendiente: su primer día futuro; si no tiene, su primer día pasado sin cumplir.
-   (09-12-2026: medía siempre desde el día más antiguo; al actualizar por segunda vez tomaba el día ya vencido y daba un atraso enorme.) */
-/* el atraso se mide desde el tramo pendiente MÁS RECIENTE del sector: su primer día futuro si tiene; si no, su último día pasado sin cumplir;
-   y de ahí hacia atrás los días seguidos del mismo sector (un sector de varios días cuenta desde su inicio).
-   (09-12-2026: medía desde el día más antiguo; 10-12-2026, reporte del dueño: un día viejo sin cumplir —p. ej. la constancia que deja una
-   actualización anterior— daba un atraso de 13 días cuando era de 1; ahora además se puede corregir en la vista previa.) */
-function ctSyncDelta(y,T){const t=todayIso(),all=y.days||[];if(!all.includes(T))return 0;const o=all.filter(d=>d!==T).sort();if(!o.length)return 0;
-  const nk=o.filter(d=>{if(d>t)return true;const rc=recOf(d,y.id);return!(rc&&rc.status==='ok'&&!rc._prop)});const L=nk.length?nk:o,set=new Set(L);
-  const f=L.filter(d=>d>t);let a=f.length?f[0]:L[L.length-1];for(let i=0;i<60;i++){const p=wshift(a,-1);if(!set.has(p))break;a=p}return wdist(a,T)}
-function ctSyncPlan(fid,id,T,keys,dv){const y=S.act.get(id),out={ops:[],delta:0,rows:0,block:''};if(!y)return out;const a0=S.amb.get(y.ambId),s0=csSecOf(a0);const delta=dv!=null?dv:ctSyncDelta(y,T);out.delta=delta;if(!delta||!s0)return out;
-  const l0=ctLvIdx(fid,a0),i0=csAmbIdx(a0),g0=s0.grp||'',t=todayIso(),k0=ctKey(y);const K=new Set(keys||[]);K.add(k0);const R=ctRows(fid);const used=new Set();
-  const from=x=>{const a=S.amb.get(x.ambId),sx=csSecOf(a);if(!sx||(sx.grp||'')!==g0)return false;const l=ctLvIdx(fid,a);return l>l0||(l===l0&&csAmbIdx(a)>=i0)};
-  const stay=new Map(),tg=[];
-  for(const x of ctLive()){if(ctFrOfAct(x)!==fid)continue;const k=ctKey(x);if(!K.has(k))continue;if(!from(x)){if(!stay.has(k))stay.set(k,new Set());(x.days||[]).forEach(d=>stay.get(k).add(d));continue}
-    const D=(x.days||[]).filter(d=>!(x.id===id&&d===T));const nd=new Set(),q={};const put=(d,v)=>{nd.add(d);if(v!=null)q[d]=r2((+q[d]||0)+v)};
-    /* lo vencido sin cumplir se vuelve a programar solo si el sector no tiene ya un día futuro (si lo tiene, ya se reprogramó antes: se mueve ese y no se duplica) */
-    const hasF=D.some(d=>d>t);
-    for(const d of D){const rc=recOf(d,x.id),real=rc&&rc.status&&!rc._prop,qv=x.qty&&x.qty[d]!=null?+x.qty[d]:null;
-      if(d<=t||real){put(d,qv);if(!hasF&&!(rc&&rc.status==='ok'&&!rc._prop)&&d<=t){const n=wshift(d,delta);if(n>t){put(n,qv==null?null:Math.max(0,qv-(real&&+rc.exec>0?+rc.exec:0)));tg.push([k,n])}}continue}
-      const n=wshift(d,delta);if(ctLock(n)){out.block='No se puede adelantar hasta hoy o antes: '+LOCKMSG;return out}put(n,qv);tg.push([k,n])}
-    if(x.id===id&&!nd.has(T))put(T,x.qty&&x.qty[T]!=null?+x.qty[T]:null);/* el sector queda donde lo escribiste */
-    const days=[...nd].sort();if(days.join()===(x.days||[]).slice().sort().join())continue;const o={...x,days};delete o.id;if(x.qty)o.qty=q;out.ops.push(op('acts',x.id,o));used.add(k)}
-  if(delta<0)for(const[k,n]of tg)if(stay.has(k)&&stay.get(k).has(n)){const r=R.find(z=>z.k===k);out.block=`No hay espacio para adelantar: «${r?r.name:'la fila'}» ya tiene programado el ${fmtD(n)}.`;break}
-  out.rows=used.size;return out}
-function ctSync(id,T,keys){const y=S.act.get(id),c=CT.cur;if(!y||!c||!ctEd())return;const P=ctSyncPlan(c.fid,id,T,keys);if(P.block){toast(P.block);return}
-  if(!P.ops.length){toast(P.delta?'El tren ya está así desde ese sector: no hay nada que cambiar.':'Ese sector no tenía otro día programado: no hay atraso ni adelanto que calcular.');return}
-  ctSyncPrev(c.fid,id,T,keys,P.delta)}
-/** mini tren de una vista previa (Actualizar y Proyectar, 10-12-2026): filas K × días hábiles, con el resultado de `ops` («Cómo queda», mode 'a')
-    o lo de ahora (mode 'b'); lo que cambia a color pleno, lo demás atenuado, `isM(x,d)` con borde (el sector escrito / el tren tipo). */
-function ctOpsGrid(fid,ops,K,o){const R=ctRows(fid),OP=new Map(),NW=[],WD=['D','L','M','M','J','V','S'];
-  for(const q of ops){if(S.act.get(q.id))OP.set(q.id,q.after&&!q.after.arch?q.after:{days:[]});else if(q.after)NW.push({...q.after,id:q.id,_n:1})}
-  const rows=R.filter(r=>K.has(r.k)).map(r=>({r,X:[...ctLive().filter(x=>ctFrOfAct(x)===fid&&ctKey(x)===r.k),...NW.filter(x=>ctKey(x)===r.k&&ctFrOfAct(x)===fid)]}));
-  const bOf=x=>x._n?[]:(x.days||[]),eOf=x=>x._n?(x.days||[]):OP.has(x.id)?(OP.get(x.id).days||[]):(x.days||[]);
-  const ch=[];for(const{X}of rows)for(const x of X){const b=bOf(x),e=eOf(x);b.forEach(d=>{if(!e.includes(d))ch.push(d)});e.forEach(d=>{if(!b.includes(d))ch.push(d)})}
+/* ---------- vista previa dibujada (Reprogramar y Proyectar) ---------- */
+/** el tren de un frente tal como queda con `ops`: por fila, cada actividad con sus días antes (b) y después (e) */
+function ctFinal(fid,ops){const OP=new Map(),NW=[];for(const q of ops){if(S.act.get(q.id))OP.set(q.id,q.after&&!q.after.arch?q.after:{days:[]});else if(q.after)NW.push({...q.after,id:q.id,_n:1})}
+  const by=new Map();const put=x=>{const k=ctKey(x);if(!by.has(k))by.set(k,[]);by.get(k).push(x)};ctLive().filter(x=>ctFrOfAct(x)===fid).forEach(put);NW.filter(x=>ctFrOfAct(x)===fid).forEach(put);
+  return ctRows(fid).map(r=>({r,X:(by.get(r.k)||[]).map(x=>({x,b:(x._n?[]:(x.days||[])).slice().sort(),e:(x._n?(x.days||[]):OP.has(x.id)?(OP.get(x.id).days||[]):(x.days||[])).slice().sort()}))}))}
+/** choques del resultado, solo donde algo cambia: dos sectores el mismo día en una fila, o una partida que empieza un sector antes que la de arriba */
+function ctClash(fin){const t=todayIso(),bad=new Set(),rows=new Set(),G=new Map();const same=z=>z.e.join()===z.b.join();
+  /* un aviso por fila (y fila de arriba): cuántas veces y desde cuándo */
+  const note=(key,txt,d)=>{const g=G.get(key)||{txt,n:0,d};g.n++;if(d<g.d)g.d=d;G.set(key,g)};
+  for(const{r,X}of fin){const by=new Map();for(const z of X)for(const d of z.e){if(d<=t)continue;if(!by.has(d))by.set(d,[]);by.get(d).push(z)}
+    for(const[d,Z]of by){const am=new Set(Z.map(z=>z.x.ambId));if(am.size<2||Z.every(z=>z.b.includes(d)))continue;
+      Z.forEach(z=>bad.add(z.x.id+'|'+d));rows.add(r.k);note('2|'+r.k,`«${r.name}» tiene dos sectores el mismo día`,d)}}
+  const fst=(X,amb)=>{let f='';for(const z of X)if(z.x.ambId===amb&&z.e.length&&(!f||z.e[0]<f))f=z.e[0];return f};
+  for(let i=1;i<fin.length;i++){const{r,X}=fin[i];for(const amb of new Set(X.filter(z=>z.e.length).map(z=>z.x.ambId))){const e=fst(X,amb);if(!e||e<=t)continue;
+      let j=i-1;while(j>=0&&!fin[j].X.some(z=>z.x.ambId===amb&&z.e.length))j--;if(j<0)continue;const U=fin[j],ue=fst(U.X,amb);if(e>=ue)continue;
+      if(X.every(z=>z.x.ambId!==amb||same(z))&&U.X.every(z=>z.x.ambId!==amb||same(z)))continue;
+      X.forEach(z=>{if(z.x.ambId===amb)z.e.forEach(d=>{if(d>t)bad.add(z.x.id+'|'+d)})});rows.add(r.k);note('p|'+r.k+'|'+U.r.k,`«${r.name}» empieza antes que «${U.r.name}»`,e)}}
+  const msg=[...G.values()].sort((p,q)=>p.d<q.d?-1:1).map(g=>`${g.txt} ${g.n>1?`en ${g.n} sectores, desde el`:'el'} ${fmtD(g.d)}`);
+  return{bad,msg,rows}}
+/** mini tren de una vista previa: filas K × días hábiles, con el resultado de `ops` («Cómo queda», mode 'a') o lo de ahora (mode 'b'); lo que
+    cambia a color pleno, lo demás atenuado, `isM(x,d)` con borde (el sector escrito / el tren tipo) y `bad` en rojo (choques). */
+function ctOpsGrid(fid,ops,K,o){const WD=['D','L','M','M','J','V','S'];const rows=(o.fin||ctFinal(fid,ops)).filter(({r})=>K.has(r.k));
+  const ch=[];for(const{X}of rows)for(const{b,e}of X){b.forEach(d=>{if(!e.includes(d))ch.push(d)});e.forEach(d=>{if(!b.includes(d))ch.push(d)})}
   if(!ch.length)return'';ch.sort();let s=ch[0];if(o.from&&o.from<s)s=o.from;if(o.T&&o.T<s)s=o.T;s=wshift(s,-1);let last=ch[ch.length-1];if(o.T&&o.T>last)last=o.T;
-  const D=[];let d=s;while(d<=last&&D.length<(o.max||48)){if(isWork(d))D.push(d);d=addD(d,1)}const cut=d<=last,A=o.mode!=='b';
-  const cell=(x,st)=>{const am=S.amb.get(x.ambId),col=CS_SCOL[csAmbIdx(am)%CS_SCOL.length];return`<i class="ctsk${st}" style="--c:${esc(col)};--ci:${lum(col)>.6?'#111':'#fff'}" title="${esc(ctTag(am))}${st===' m'?' · '+o.mLab:st===' n'?(A?' · día nuevo':' · cambia'):' · queda igual'}">${esc(am?am.code:'?')}</i>`};
-  const body=rows.filter(({X})=>X.some(x=>bOf(x).length||eOf(x).length)).map(({r,X})=>`<tr><th>${esc(r.name)}</th>${D.map(d=>{const L=[];for(const x of X){const b=bOf(x),e=eOf(x);if(!(A?e:b).includes(d))continue;
-      const st=o.isM&&o.isM(x,d)?' m':(A?!b.includes(d):!e.includes(d))?' n':'';L.push([ctLvIdx(fid,S.amb.get(x.ambId))*1000+csAmbIdx(S.amb.get(x.ambId)),cell(x,st)])}return`<td${d===o.T?' class="ctyT"':''}>${L.sort((p,q)=>p[0]-q[0]).map(z=>z[1]).join('')}</td>`}).join('')}</tr>`).join('');
+  const D=[];let d=s;while(d<=last&&D.length<(o.max||48)){if(isWork(d))D.push(d);d=addD(d,1)}const cut=d<=last,A=o.mode!=='b',bad=A&&o.bad||new Set();
+  const cell=(x,st)=>{const am=S.amb.get(x.ambId),col=CS_SCOL[csAmbIdx(am)%CS_SCOL.length];return`<i class="ctsk${st}" style="--c:${esc(col)};--ci:${lum(col)>.6?'#111':'#fff'}" title="${esc(ctTag(am))}${st.includes('x')?' · choca':st===' m'?' · '+o.mLab:st===' n'?(A?' · día nuevo':' · cambia'):' · queda igual'}">${esc(am?am.code:'?')}</i>`};
+  const body=rows.filter(({X})=>X.some(z=>z.b.length||z.e.length)).map(({r,X})=>`<tr><th>${esc(r.name)}</th>${D.map(d=>{const L=[];for(const{x,b,e}of X){if(!(A?e:b).includes(d))continue;
+      let st=o.isM&&o.isM(x,d)?' m':(A?!b.includes(d):!e.includes(d))?' n':'';if(bad.has(x.id+'|'+d))st+=' x';L.push([ctOrd(fid,S.amb.get(x.ambId)),cell(x,st)])}return`<td${d===o.T?' class="ctyT"':''}>${L.sort((p,q)=>p[0]-q[0]).map(z=>z[1]).join('')}</td>`}).join('')}</tr>`).join('');
   return`<div class="ctsg"><table><thead><tr><th></th>${D.map((x,i)=>`<th class="${x.slice(5,7)!==(D[i-1]||'').slice(5,7)?'mo':''}${x===o.T?' ctyT':''}"><small>${WD[pd(x).getUTCDay()]}</small>${x.slice(8)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="note ctslg"><i class="ctsk m" style="--c:#888;--ci:#fff">${esc(o.mCode||'A')}</i> ${esc(o.mLab)} <i class="ctsk n" style="--c:#888;--ci:#fff">A</i> ${A?'día nuevo':'cambia (se mueve o se quita)'} <i class="ctsk" style="--c:#888;--ci:#fff">A</i> queda igual${cut?` · se muestran los primeros ${D.length} días hábiles`:''}</p>`}
+    <p class="note ctslg"><i class="ctsk m" style="--c:#888;--ci:#fff">${esc(o.mCode||'A')}</i> ${esc(o.mLab)} <i class="ctsk n" style="--c:#888;--ci:#fff">A</i> ${A?'día nuevo':'cambia (se mueve o se quita)'} <i class="ctsk" style="--c:#888;--ci:#fff">A</i> queda igual${bad.size?' <i class="ctsk n x" style="--c:#888;--ci:#fff">A</i> choca':''}${cut?` · se muestran los primeros ${D.length} días hábiles`:''}</p>`}
 /** desplaza el mini tren para dejar a la vista la columna marcada, junto a los nombres */
 function ctGridTo(g){const th=g&&g.querySelector('thead th.ctyT'),h0=g&&g.querySelector('thead th');if(g&&th&&h0)g.scrollLeft=Math.max(0,th.getBoundingClientRect().left-g.getBoundingClientRect().left+g.scrollLeft-h0.offsetWidth-40)}
-/** vista previa de «Actualizar … desde aquí» (10-12-2026, decidido con el dueño): el tren dibujado «Ahora» y «Cómo queda» (como la de Sincerar),
-    con el atraso corregible (− / +) antes de aplicar, y el detalle por sector debajo. */
-function ctSyncPrev(fid,id,T,keys,d0){const y=S.act.get(id);if(!y)return;const a=S.amb.get(y.ambId),t=todayIso(),R=ctRows(fid);const old=document.getElementById('ctym');if(old)old.remove();
-  const K=new Set(keys||[]);K.add(ctKey(y));let dv=d0,mode='a',P=null;const WD=['D','L','M','M','J','V','S'],dd=n=>`${n} día${n===1?'':'s'} hábil${n===1?'':'es'}`;
-  const m=document.createElement('div');m.className='lqm';m.id='ctym';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="ctyt"><h3 id="ctyt">Actualizar desde ${esc(ctTag(a))} · ${esc(ctFrName(fid))}</h3>
-    <p class="note">Escribiste <b>${esc(ctTag(a))}</b> el <b>${fmtD(T)}</b>. Desde ese sector en adelante (por orden de sectores), lo pendiente de las filas elegidas se corre lo que digas aquí; los sectores anteriores, hoy y lo pasado no se tocan. Se deshace con un solo Deshacer.</p>
-    <div class="csrow ctyd"><span>Correr</span><button type="button" class="ib" data-cty="m" aria-label="Un día menos">−</button><input type="number" id="cty_n" min="-60" max="120" step="1" aria-label="Días hábiles"><button type="button" class="ib" data-cty="p" aria-label="Un día más">+</button><span id="cty_t" class="note"></span></div>
-    <div class="seg ctym" role="group" aria-label="Qué ver"><button type="button" data-cty="va">Cómo queda</button><button type="button" data-cty="vb">Ahora</button></div>
-    <div class="callout" id="cty_prev" aria-live="polite"></div>
-    <div class="csrow"><span style="flex:1"></span><button class="ib" data-cty="x">Cancelar</button><button class="ib pri" data-cty="ok">Actualizar</button></div></div>`;
-  document.body.appendChild(m);const $m=q=>m.querySelector(q);
-  const draw=()=>{P=ctSyncPlan(fid,id,T,keys,dv);const n=Math.abs(dv);$m('#cty_n').value=dv;
-    $m('#cty_t').innerHTML=dv?`<b>${dv>0?'atraso':'adelanto'} de ${dd(n)}</b>${dv===d0?'':` <button type="button" class="ib" data-cty="r">Volver a ${d0>0?'+':''}${d0}</button>`}`:'sin corrimiento';
-    m.querySelectorAll('.ctym button').forEach(b=>b.classList.toggle('on',b.dataset.cty==='v'+mode));
-    const ok=$m('[data-cty="ok"]');ok.disabled=!!P.block||!P.ops.length;ok.textContent=P.ops.length?`Actualizar ${P.ops.length} actividad${P.ops.length>1?'es':''}`:'Actualizar';
-    if(P.block){$m('#cty_prev').innerHTML=`<p class="ctwarn">⚠ ${esc(P.block)}</p>`;return}
-    if(!P.ops.length){$m('#cty_prev').innerHTML='<p class="note">Con ese corrimiento no cambia nada.</p>';return}
-    const grid=ctOpsGrid(fid,P.ops,K,{mode,T,max:48,isM:(x,d)=>x.id===id&&d===T,mLab:'el que escribiste',mCode:a?a.code:''});
-    const L=[];for(const o of P.ops){const x=o.before||{},z=o.after||{};const b=(x.days||[]).filter(d=>d>t&&!(z.days||[]).includes(d)).sort();let e=(z.days||[]).filter(d=>d>t&&!(x.days||[]).includes(d)).sort();if(!b.length&&!e.length)continue;if(!e.length)e=(z.days||[]).filter(d=>d>t).sort();
-      const k=ctKey({...x,id:o.id}),r=R.find(q=>q.k===k),am=S.amb.get(x.ambId);L.push({ri:r?R.indexOf(r):999,row:r?r.name:(x.name||''),tag:ctTag(am),li:ctLvIdx(fid,am)*1000+csAmbIdx(am),b,e})}
-    L.sort((p,q)=>p.ri-q.ri||p.li-q.li);const fd=D=>D.length?fmtD(D[0])+(D.length>1?` – ${fmtD(D[D.length-1])}`:''):'—';const nr=new Set(L.map(x=>x.row)).size;
-    $m('#cty_prev').innerHTML=`${grid}
-      <details class="ctsd"><summary>Detalle: ${P.ops.length} actividad${P.ops.length>1?'es':''} en ${nr} fila${nr>1?'s':''}</summary><table class="ctpt"><thead><tr><th>Fila</th><th>Sector</th><th>Estaba</th><th>Queda</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.row)}</td><td><b>${esc(x.tag)}</b></td><td>${fd(x.b)}</td><td>${fd(x.e)}</td></tr>`).join('')}</tbody></table></details>`;
-    ctGridTo($m('.ctsg'))};/* el día escrito, a la vista junto a los nombres */
-  draw();const close=()=>m.remove();m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-  m.addEventListener('change',e=>{if(e.target.id==='cty_n'){const v=Math.round(+e.target.value);dv=isFinite(v)?Math.max(-60,Math.min(120,v)):d0;draw()}});
-  m.addEventListener('click',e=>{if(e.target===m){close();return}const b=e.target.closest('[data-cty]');if(!b)return;const k=b.dataset.cty;
-    if(k==='m'||k==='p'){dv+=k==='p'?1:-1;draw();return}if(k==='r'){dv=d0;draw();return}if(k==='va'||k==='vb'){mode=k.slice(1);draw();return}
-    if(k==='x'){close();return}if(k!=='ok'||!P||P.block||!P.ops.length)return;close();const n=Math.abs(dv),dn=`${n} día${n>1?'s':''}`,Q=P;
-    apply(Q.ops,`Tren: actualizar desde ${a?a.code:''} (${dv>0?'+':'−'}${n})`,()=>{toast(`Tren actualizado desde ${a?a.code:'ese sector'}: ${dv>0?'atraso':'adelanto'} de ${dn}, ${Q.ops.length} actividad${Q.ops.length>1?'es':''} en ${Q.rows} fila${Q.rows>1?'s':''}.`,'Deshacer',undo);ctRedraw()})});
-  setTimeout(()=>{const f=$m('[data-cty="ok"]');if(f&&!f.disabled)f.focus()},30)}
 /* Menú de la celda: solo lo que sirve en un tren (07-12-2026, revisado con el dueño). Mover un día una sola celda la monta sobre la siguiente:
    «Un día antes/después», Copiar, Cortar y Escribir salieron del menú (siguen sus teclas: Alt+← →, Ctrl+C/X, F2 o escribir encima). */
 function ctCellMenu(td){const c=CT.cur;if(!c)return;const row=ctRowAt(c.fid,c.ri);const d=CT.days[c.di];const chips=row?wsCell(ctWS(),c.fid,row.k,d):[];
@@ -486,11 +437,11 @@ function ctCellMenu(td){const c=CT.cur;if(!c)return;const row=ctRowAt(c.fid,c.ri
   const run=`<div class="pseg ctrun">${[-2,-1,1,2,3,5].map(n=>`<button data-do="sh1" data-n="${n}" title="${n<0?'Adelanta':'Corre'} ${lab} ${Math.abs(n)} día${Math.abs(n)>1?'s':''} hábil${Math.abs(n)>1?'es':''}: todo lo programado desde ese día${n===1?' (Alt+→)':n===-1?' (Alt+←)':''}">${n>0?'+'+n:'−'+(-n)}</button>`).join('')}</div>`;
   const gap=ctGapRows(c.fid,L);const R=ctRect(),multi=ctMulti();
   const top=`<div class="ph">${multi?`${(R.r1-R.r0+1)*(R.d1-R.d0+1)} celdas · `:''}⇥ Mover ${lab} desde el ${fmtD(d0)} · días</div>${run}${gap.length?`<div class="ptx">⚠ Quedan fuera, en medio de las seleccionadas: ${esc(gap.slice(0,4).join(', '))}${gap.length>4?` y ${gap.length-4} más`:''}.</div>`:''}`;
-  /* actualizar el tren desde el sector de esta celda: aparece cuando ese sector tiene además otro día (el que tenía antes); dice el atraso antes de aplicar */
-  const sy=ctLock(d)?'':chips.map(y=>{const dl=ctSyncDelta(y,d);if(!dl)return'';const n=Math.abs(dl);return`<div class="ph">⟳ ${esc(ctTag(S.amb.get(y.ambId)))} pasa al ${fmtD(d)}: ${dl>0?'atraso':'adelanto'} de ${n} día${n>1?'s':''}</div><button data-do="sy" data-a="${esc(y.id)}" title="Desde ese sector en adelante (por orden de sectores), todo lo pendiente de ${lab} pasa ${n} día${n>1?'s':''} ${dl>0?'después':'antes'}. Lo ya pasado se queda como estaba.">Actualizar ${lab} desde aquí</button>`}).join('');
-  const pk=new Set(L.map(([ri])=>(ctRowAt(c.fid,ri)||{}).k).filter(Boolean));
-  openPop(td,`${d>t||!ctLock(d)?top:''}${sy}<hr>${ctLock(d)?'':chips.map(y=>`<button data-do="sz" data-a="${esc(y.ambId)}" title="${lab[0].toUpperCase()+lab.slice(1)} ${nm>1?'toman':'toma'} de ${esc(ctTag(S.amb.get(y.ambId)))} cuántos días dura y dónde va, y con eso se rehacen los sectores que siguen. Muestra el resultado antes de aplicar.">⟲ Sincerar ${lab} desde ${esc(ctTag(S.amb.get(y.ambId)))}…</button>`).join('')}${ctZG(c.fid)?'':`<button data-do="pjr">⇡ Proyectar ${pk.size>1?`estas ${pk.size} filas`:'esta fila'}…</button>`}${chips.length||multi?'<button data-do="cc">Copiar <kbd>Ctrl+C</kbd></button><button data-do="cx">Cortar <kbd>Ctrl+X</kbd></button>':''}${CT.clip?'<button data-do="ps">Pegar <kbd>Ctrl+V</kbd></button><button data-do="ps1">Pegar en el nivel siguiente</button>':''}<button data-do="dl">Borrar <kbd>Supr</kbd></button>${chips.length?`<hr>${chips.map(y=>`<button data-do="fi" data-a="${esc(y.id)}">Ficha de ${esc(ctTag(S.amb.get(y.ambId)))}</button>`).join('')}`:''}`,
-    {cc:()=>ctCopy(false),cx:()=>ctCopy(true),ps:()=>ctPaste(0),ps1:()=>ctPaste(1),dl:()=>ctClear(),sh1:o=>ctShift(o.n),sy:o=>ctSync(o.a,d,pk),pjr:()=>ctProjOpen(c.fid,pk),sz:o=>ctSincOpen(c.fid,o.a,new Set([...pk,row.k])),fi:o=>ctFicha(td,o.a)})}
+  const pk=new Set(L.map(([ri])=>(ctRowAt(c.fid,ri)||{}).k).filter(Boolean)),ris=[...new Set([c.ri,...L.map(([ri])=>ri)])].sort((a,b)=>a-b);
+  /* reprogramar desde el sector escrito en esta celda (10-12-2026: reemplazó a «Actualizar» y «Sincerar»); muestra cómo queda antes de aplicar */
+  const rp=ctLock(d)?'':chips.map(y=>`<button data-do="rp" data-a="${esc(y.id)}" title="Desde ${esc(ctTag(S.amb.get(y.ambId)))}, donde lo escribiste, se rehace lo que sigue de ${lab}: un sector tras otro, sin juntar dos el mismo día y cada partida detrás de la de arriba. Muestra cómo queda antes de aplicar.">⟳ Reprogramar ${lab} desde ${esc(ctTag(S.amb.get(y.ambId)))}…</button>`).join('');
+  openPop(td,`${rp?rp+'<hr>':''}${d>t||!ctLock(d)?top+'<hr>':''}${ctZG(c.fid)?'':`<button data-do="pjr">⇡ Proyectar ${pk.size>1?`estas ${pk.size} filas`:'esta fila'}…</button>`}${chips.length||multi?'<button data-do="cc">Copiar <kbd>Ctrl+C</kbd></button><button data-do="cx">Cortar <kbd>Ctrl+X</kbd></button>':''}${CT.clip?'<button data-do="ps">Pegar <kbd>Ctrl+V</kbd></button><button data-do="ps1">Pegar en el nivel siguiente</button>':''}<button data-do="dl">Borrar <kbd>Supr</kbd></button>${chips.length?`<hr>${chips.map(y=>`<button data-do="fi" data-a="${esc(y.id)}">Ficha de ${esc(ctTag(S.amb.get(y.ambId)))}</button>`).join('')}`:''}`,
+    {cc:()=>ctCopy(false),cx:()=>ctCopy(true),ps:()=>ctPaste(0),ps1:()=>ctPaste(1),dl:()=>ctClear(),sh1:o=>ctShift(o.n),rp:o=>{const y=S.act.get(o.a);if(y)ctRpOpen(c.fid,'r',{a0:S.amb.get(y.ambId),aid:o.a,T:d,ri0:c.ri,ris})},pjr:()=>ctProjOpen(c.fid,pk),fi:o=>ctFicha(td,o.a)})}
 function ctFrMenu(btn,fid){const z=!!ctZG(fid),oth=!z&&ctSeedSrcs(fid).length;
   openPop(btn,`<div class="ph">${esc(ctFrName(fid))}</div>${z?'':'<button data-do="pj">⇡ Proyectar a los niveles siguientes…</button><button data-do="tip">Cargar secuencia típica…</button>'}${oth?'<button data-do="cp">Copiar el tren de otro frente…</button>':''}<button data-do="add">+ Fila al final</button>${CT.rclip?'<button data-do="paste">Pegar filas al final</button>':''}`,
   {pj:()=>ctProjOpen(fid),tip:()=>ctSeedPop(btn,fid,'tip'),cp:()=>ctSeedPop(btn,fid,'cp'),add:()=>ctRowInsert(btn,fid,null),paste:()=>ctRowPaste(fid,null)})}
@@ -530,119 +481,154 @@ function ctSeedPop(btn,fid,kind){if(!ctEd()){toast('Para armar el tren entra a �
       U.week=weekOf(csNextWork(ini));CT.go=csNextWork(ini);saveUI();
       apply(P.ops,kind==='cp'?'Tren: copiar de otro frente':'Tren: secuencia típica',()=>{toast(`${P.add} partida(s) puestas en el primer sector${P.skip?` (${P.skip} ya tenían días y se dejaron)`:''}. Ajusta y usa ⇡ Proyectar.`);ctRedraw()})}})}
 
-/* ---------- Proyectar: cada fila continúa su serie desde el nivel modelo hasta el nivel elegido ---------- */
-/** cfg {model, to, gap (días hábiles entre niveles), rep (reemplazar lo programado desde mañana en los niveles siguientes),
-    rit (un sector cada n días hábiles; 0 = lo que dura el sector en la fila), rows (Set de claves: solo esas filas)} */
-function ctProjPlan(fid,cfg){const LV=ctSeq(fid);const m=LV.findIndex(p=>p.id===cfg.model),to=LV.findIndex(p=>p.id===cfg.to);const out={ops:[],add:0,rem:0,past:0,rows:0,per:[],cruce:0,warn:'',keys:new Set(),from:''};
-  if(m<0||to<m){out.warn='Elige un nivel destino igual o por encima del modelo.';return out}/* el mismo nivel: completa sus sectores que faltan (10-12-2026; antes se negaba) */
-  const ws=ctWS();const R=ctRows(fid);const t=todayIso();const gap=Math.max(0,+cfg.gap||0);const per=LV.map(p=>({id:p.id,tag:csTcOf(p)||p.name,had:0,nw:0,rem:0}));
-  for(const row of R){if(cfg.rows&&!cfg.rows.has(row.k))continue;const L=wsRow(ws,fid,row.k);const inM=L.filter(y=>ctLvIdx(fid,S.amb.get(y.ambId))===m&&(y.days||[]).length);if(!inM.length)continue;out.rows++;out.keys.add(row.k);for(const y of inM){const f=y.days.slice().sort()[0];if(f&&(!out.from||f<out.from))out.from=f}
-    /* último sector del modelo en la fila y cuántos días dura */
-    let lastD='',last=null;for(const y of inM){const d=y.days[y.days.length-1];const a=S.amb.get(y.ambId);if(d>lastD||(d===lastD&&csAmbIdx(a)>csAmbIdx(last))){lastD=d;last=a}}
-    const lx=inM.find(y=>y.ambId===last.id);let run=1;while((lx.days||[]).includes(wshift(lastD,-run)))run++;
-    for(const y of L){const li=ctLvIdx(fid,S.amb.get(y.ambId));if(li>m&&li<=to)per[li].had+=(y.days||[]).filter(d=>d>t).length}
-    /* cada sector empieza `step` días hábiles después del anterior (por defecto lo que dura: uno tras otro) y dura `run` */
-    const keep=new Set();const step=+cfg.rit>0?+cfg.rit:run;let cur=last,st=run>1?wshift(lastD,-(run-1)):lastD;
-    for(;;){const nx=ctNextAmb(cur,fid);if(!nx)break;const li=ctLvIdx(fid,nx);if(li>to)break;st=wshift(st,step+(li!==ctLvIdx(fid,cur)?gap:0));cur=nx;
-      for(let k=0;k<run;k++){const day=k?wshift(st,k):st;/* Proyectar parte de mañana para todos, también el administrador (a mano sí puede escribir hoy) */if(day<=t){out.past++;continue}keep.add(nx.id+'|'+day);const had=wsRow(ws,fid,row.k).some(y=>y.ambId===nx.id&&y.days.includes(day));if(had)continue;wsAdd(ws,fid,row,nx.id,day);per[li].nw++;out.add++}}
-    /* reemplazar: en los niveles siguientes se quita lo programado desde mañana que no coincide con la serie */
-    if(cfg.rep)for(const y of wsRow(ws,fid,row.k).slice()){const li=ctLvIdx(fid,S.amb.get(y.ambId));if(li<=m||li>to)continue;for(const d of y.days.slice())if(d>t&&!ctLock(d)&&!keep.has(y.ambId+'|'+d)){wsDel(ws,fid,row.k,y,d);per[li].rem++;out.rem++}}}
-  if(!out.rows){out.warn=cfg.rows?'Esas filas no tienen sectores programados en el nivel modelo.':'Ninguna fila de este frente tiene sectores programados en el nivel modelo. Escribe el primer sector (S1) en cada partida o usa «Cargar secuencia típica».';return out}
-  /* aviso (no bloquea): el nivel siguiente empieza en un sector antes de vaciar la losa de ese sector en el nivel de abajo */
-  const vacRows=R.filter(r=>{const c=r.cat?MX.cat.get(r.cat):null;return c&&c.vac&&c.grp!=='A'});
-  if(vacRows.length){const first=new Map();for(const row of R)for(const y of wsRow(ws,fid,row.k)){if(!y.days.length)continue;const a=S.amb.get(y.ambId),s=csSecOf(a);const key=ctLvIdx(fid,a)+'|'+(s&&s.grp)+'|'+csAmbIdx(a);const d=y.days[0];if(!first.has(key)||d<first.get(key))first.set(key,d)}
-    for(const row of vacRows)for(const y of wsRow(ws,fid,row.k)){if(!y.days.length)continue;const a=S.amb.get(y.ambId),s=csSecOf(a);const li=ctLvIdx(fid,a);if(li<m||li>=to)continue;const nx=first.get((li+1)+'|'+(s&&s.grp)+'|'+csAmbIdx(a));if(nx&&nx<=y.days[y.days.length-1]&&nx>t)out.cruce++}}
-  out.ops=wsOps(ws);out.per=per.filter((p,i)=>i>=m&&i<=to&&(p.had||p.nw||p.rem));return out}
-function ctProjOpen(fid,rows){if(!ctEd()){toast('Para proyectar entra a ✎ Programar.');return}const LV=ctSeq(fid);if(rows&&!rows.size)rows=null;
-  const inFr=ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length),pisOf=y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId;const withActs=new Set(inFr.map(pisOf));
-  /* con filas elegidas, el nivel modelo es el primero donde ESAS filas tienen algo (antes salía «no tienen sectores en el nivel modelo») */
-  const withSel=rows?new Set(inFr.filter(y=>rows.has(ctKey(y))).map(pisOf)):withActs;
-  const model=(LV.find(p=>withSel.has(p.id))||LV.find(p=>withActs.has(p.id))||LV[0]||{}).id;if(!model){toast('Este frente no tiene niveles.');return}
-  const lv=sel=>LV.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}${withActs.has(p.id)?' ●':''}</option>`).join('');
-  const m=document.createElement('div');m.className='lqm';m.id='ctpm';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="ctpt"><h3 id="ctpt">Proyectar ${rows?(rows.size>1?rows.size+' filas':'una fila'):'el tren'} · ${esc(ctFrName(fid))}</h3>
-    <p class="note">Cada fila continúa su serie desde el último sector que tiene en el nivel modelo: el sector siguiente, y al terminar los sectores, el nivel siguiente. Cada sector dura lo mismo que en la fila (si pusiste S1 dos días, todos duran dos). Hoy y lo pasado no se tocan; se deshace con un solo Deshacer.</p>
-    <div class="csgf"><label>Nivel modelo<select id="ctp_m">${lv(model)}</select></label><label>Proyectar hasta<select id="ctp_to">${lv((LV[LV.length-1]||{}).id)}</select></label>
-    <label>Días hábiles entre niveles<input type="number" id="ctp_g" min="0" max="60" value="0"></label>
-    <label>Ritmo<select id="ctp_r" title="Cada cuántos días hábiles empieza el sector siguiente"><option value="0">Un sector tras otro (lo que dura)</option><option value="1">Un sector por día</option><option value="2">Un sector cada 2 días</option><option value="3">Un sector cada 3 días</option></select></label></div>
-    <label class="chk"><input type="checkbox" id="ctp_rep" checked> Reemplazar lo programado desde mañana en los niveles siguientes</label>
-    <div class="seg ctym" role="group" aria-label="Qué ver"><button type="button" data-ctpv="a" class="on">Cómo queda</button><button type="button" data-ctpv="b">Ahora</button></div>
-    <div class="callout" id="ctp_prev" aria-live="polite"></div>
-    <div class="csrow"><span style="flex:1"></span><button class="ib" data-ctp2="x">Cancelar</button><button class="ib pri" data-ctp2="ok" id="ctp_ok">Proyectar</button></div></div>`;
-  document.body.appendChild(m);const cfg=()=>({model:$('#ctp_m').value,to:$('#ctp_to').value,gap:+$('#ctp_g').value||0,rep:$('#ctp_rep').checked,rit:+$('#ctp_r').value||0,rows:rows||null});
-  let pv='a';const prev=()=>{const pl=ctProjPlan(fid,cfg());const rep=$('#ctp_rep').checked;const nR=ctRows(fid).length;const mi=LV.findIndex(p=>p.id===cfg().model);
-    /* vista previa dibujada (10-12-2026, pedido del dueño): el tren de esas filas «Cómo queda» / «Ahora», con el tren tipo (nivel modelo) con borde */
-    const grid=pl.warn||!pl.ops.length?'':ctOpsGrid(fid,pl.ops,pl.keys,{mode:pv,from:pl.from,max:120,isM:(x,d)=>!x._n&&(x.days||[]).includes(d)&&ctLvIdx(fid,S.amb.get(x.ambId))===mi,mLab:'tren tipo (nivel modelo)'});
-    $('#ctp_ok').textContent=!pl.warn&&pl.rem?`Proyectar y reemplazar ${pl.rem} día${pl.rem===1?'':'s'}`:'Proyectar';
-    $('#ctp_prev').innerHTML=pl.warn?esc(pl.warn):`<p class="note"><b>Abarca ${pl.rows} fila${pl.rows===1?'':'s'}</b>${rows?' (las seleccionadas)':` de las ${nR} de este frente (las que tienen algo en el nivel modelo). Para solo unas: Cancelar, selecciónalas y ${ctTouch()?'mantén presionada una celda':'clic derecho'} › «Proyectar estas filas…»`}.</p>${grid}<details class="ctsd"><summary>Detalle por nivel</summary><table class="ctpt"><thead><tr><th>Nivel</th><th>Ya tenía desde mañana</th><th>Se agregan</th><th>Se quitan</th></tr></thead><tbody>${pl.per.map(p=>`<tr><td><b>${esc(p.tag)}</b></td><td>${p.had?p.had+' día(s)':'—'}</td><td>${p.nw||'—'}</td><td>${p.rem||'—'}</td></tr>`).join('')||'<tr><td colspan="4">Sin cambios.</td></tr>'}</tbody></table></details>${!pl.ops.length?'<p class="note">Ya está proyectado así: no hay cambios.</p>':''}${!rep&&pl.per.some(p=>p.had)?'<p class="note">Sin «Reemplazar», lo que ya estaba programado se conserva junto a lo nuevo.</p>':''}${pl.past?`<p class="note">${pl.past} día(s) caían en hoy o en el pasado y no se programan.</p>`:''}${pl.cruce?`<p class="ctwarn">⚠ En ${pl.cruce} sector(es) el nivel siguiente empieza antes de vaciar la losa de ese sector en el nivel de abajo. Si no es lo que quieres, sube los días entre niveles.</p>`:''}`;return pl};
-  prev();m.addEventListener('change',prev);m.addEventListener('input',e=>{if(e.target.type==='number')prev()});const close=()=>m.remove();m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-  m.addEventListener('click',e=>{if(e.target===m){close();return}const v=e.target.closest('[data-ctpv]');if(v){pv=v.dataset.ctpv;m.querySelectorAll('[data-ctpv]').forEach(x=>x.classList.toggle('on',x===v));prev();return}
-    const b=e.target.closest('[data-ctp2]');if(!b)return;if(b.dataset.ctp2==='x'){close();return}const pl=prev();if(pl.warn||!pl.ops.length){toast(pl.warn||'Ya está proyectado así: no hay cambios.');return}close();
-    apply(pl.ops,`Proyectar el tren (${pl.add} días)`);toast(`Tren proyectado: ${pl.add} día(s) programados${pl.rem?`, ${pl.rem} reemplazados`:''}`,'Deshacer',undo)});
-  setTimeout(()=>{const f=$('#ctp_m');if(f)f.focus()},30)}
-
-/* ---------- sincerar el tren desde un sector modelo (09-12-2026) ----------
-   El ingeniero escribe un sector tal como se va a ejecutar de verdad (p. ej. A6: columnas 2 días, una partida nueva…), selecciona esas filas y
-   elige «Sincerar desde aquí». Cada fila toma de ese sector cuántos días dura y dónde va, y con eso se rehacen los sectores que siguen
-   (y los niveles siguientes). Ritmo «como estaba»: se lee de la tabla (cada cuántos días hábiles empezaba el sector siguiente).
-   Hoy y lo pasado no se tocan; un sector ya cumplido en Campo no se vuelve a programar. */
-function ctSincRead(fid,L,a0){const t=todayIso();const y0=L.find(y=>y.ambId===a0.id);const M=y0?(y0.days||[]).filter(d=>d>t||(d===t&&!ctLock(d))).sort():[];if(!M.length)return null;
-  const fd=a=>{const y=L.find(z=>z.ambId===a.id);return(y?(y.days||[]).filter(d=>d>t).sort():[])[0]||''};
-  const ch=[];let c=a0;for(let g=0;g<80;g++){c=ctNextAmb(c,fid);if(!c)break;ch.push({l:ctLvIdx(fid,c),d:fd(c)})}
-  let takt=0,gap=null;for(let i=0;i+1<ch.length&&!takt;i++)if(ch[i].d&&ch[i+1].d&&ch[i].l===ch[i+1].l){const n=wdist(ch[i].d,ch[i+1].d);if(n>0)takt=n}
-  if(takt)for(let i=0;i+1<ch.length;i++)if(ch[i].d&&ch[i+1].d&&ch[i].l!==ch[i+1].l){gap=Math.max(0,wdist(ch[i].d,ch[i+1].d)-takt);break}
-  return{M,off:M.map(d=>wdist(M[0],d)),takt,gap}}
-function ctSincPlan(fid,ambId,keys,cfg){cfg=cfg||{};const out={ops:[],rows:[],skip:[],add:0,rem:0,done:0,end0:'',end1:'',gap:0,warn:''};const a0=S.amb.get(ambId),s0=csSecOf(a0);if(!a0||!s0){out.warn='Ese sector ya no existe.';return out}
-  const LV=ctSeq(fid),l0=ctLvIdx(fid,a0),i0=csAmbIdx(a0),g0=s0.grp||'';let to=LV.findIndex(p=>p.id===cfg.to);if(to<l0)to=LV.length-1;
-  const ws=ctWS(),R=ctRows(fid),t=todayIso(),K=new Set(keys||[]);const rd=[];
-  for(const row of R){if(!K.has(row.k))continue;const r=ctSincRead(fid,wsRow(ws,fid,row.k),a0);if(!r){out.skip.push(row.name);continue}rd.push([row,r])}
-  if(!rd.length){out.warn=`Ninguna de las filas seleccionadas tiene el sector ${a0.code} programado desde mañana. Escríbelo primero en cada partida, como se va a ejecutar.`;return out}
-  const gT=(rd.find(x=>x[1].takt)||[0,{}])[1].takt||0;const gG=(rd.find(x=>x[1].gap!=null)||[0,{}])[1].gap;out.gap=gG||0;const gap=cfg.gap==null?out.gap:Math.max(0,+cfg.gap||0);
-  /* hasta dónde llega el tren en esas filas (del sector modelo en adelante), antes y después */
-  const inR=a=>{const s=csSecOf(a);if(!s||(s.grp||'')!==g0)return false;const l=ctLvIdx(fid,a);return l<=to&&(l>l0||(l===l0&&csAmbIdx(a)>=i0))};
-  const end=()=>{let e='';for(const[row]of rd)for(const y of wsRow(ws,fid,row.k)){if(!inR(S.amb.get(y.ambId)))continue;const d=(y.days||[]).slice().sort().pop();if(d&&d>e)e=d}return e};out.end0=end();
-  for(const[row,r]of rd){const span=r.off[r.off.length-1]+1;const takt=+cfg.rit>0?+cfg.rit:+cfg.rit<0?span:Math.max(span,r.takt||gT||span);/* «como estaba», pero sin encimar: si el sector ahora dura más que el ritmo, va uno tras otro (10-12-2026) */const info={name:row.name,dur:r.M.length,takt,n:0};out.rows.push(info);
-    let cur=a0,lvS=l0,st=r.M[0];
-    for(let g=0;g<600;g++){const nx=ctNextAmb(cur,fid);if(!nx)break;const li=ctLvIdx(fid,nx);if(li>to)break;cur=nx;const y=wsRow(ws,fid,row.k).find(z=>z.ambId===nx.id);
-      /* ya cumplido en Campo: no se reprograma ni ocupa turno */
-      if(y&&!y._new&&(y.days||[]).some(d=>{const rc=recOf(d,y.id);return rc&&rc.status==='ok'&&!rc._prop})){out.done++;continue}
-      st=wshift(st,takt+(li!==lvS?gap:0));lvS=li;const nd=new Set(r.off.map(o=>o?wshift(st,o):st));
-      if(y)for(const d of(y.days||[]).slice())if(d>t&&!ctLock(d)&&!nd.has(d)){wsDel(ws,fid,row.k,y,d);out.rem++}
-      for(const d of nd){if(ctLock(d))continue;const cy=wsRow(ws,fid,row.k).find(z=>z.ambId===nx.id);if(cy&&cy.days.includes(d))continue;wsAdd(ws,fid,row,nx.id,d);out.add++}
-      info.n++}}
-  out.end1=end();
-  /* para dibujar el resultado: por fila, qué sector cae cada día (n: nuevo, q: se quita, m: el modelo) */
-  const d0=rd.map(x=>x[1].M[0]).sort()[0];out.d0=d0;out.grid=rd.map(([row])=>{const C=[];const now=new Set();
-    for(const y of wsRow(ws,fid,row.k)){const a=S.amb.get(y.ambId);if(!inR(a))continue;const x0=y._new?null:S.act.get(y.id);for(const d of y.days||[]){if(d<d0)continue;now.add(y.ambId+'|'+d);C.push({d,a,n:!x0||!(x0.days||[]).includes(d),m:a.id===a0.id})}}
-    for(const x of ctLive()){if(ctFrOfAct(x)!==fid||ctKey(x)!==row.k)continue;const a=S.amb.get(x.ambId);if(!inR(a))continue;for(const d of x.days||[])if(d>=d0&&!now.has(x.ambId+'|'+d))C.push({d,a,q:1})}
-    return{name:row.name,C}});
+/* ---------- «⟳ Reprogramar desde aquí» y «⇡ Proyectar»: un solo motor (10-12-2026, auditoría con el dueño) ----------
+   Reemplazó a «Actualizar desde aquí» (calculaba un atraso adivinando desde días viejos) y a «Sincerar» (deducía la duración de lo escrito: un
+   sector escrito un día tarde ponía todos los siguientes en dos días); con un tren ya desordenado las dos juntaban varios sectores el mismo día.
+   - Reprogramar: se escribe el sector donde de verdad va (escribir encima reemplaza) y desde esa celda se rehace lo que sigue en las filas elegidas.
+   - Proyectar: la receta sale del tren tipo (el primer sector de cada fila en el nivel modelo); sirve también a medio camino: lo cumplido y lo que
+     está en curso se queda, el primer sector sin terminar se programa de nuevo desde mañana y lo que sigue se rehace.
+   En los dos, por fila: cuánto dura el primer sector (n), cuánto los siguientes (m) y cuántos días hábiles después de la fila de arriba empieza
+   cada sector (off: ninguna partida adelanta a la de arriba); todo se ve y se cambia en la ventana. Un sector tras otro, sin juntar dos el mismo
+   día. Hoy y lo pasado no se tocan (lo que caería ahí empieza mañana); un sector cumplido en Campo no se reprograma ni ocupa turno. */
+const ctOrd=(fid,a)=>ctLvIdx(fid,a)*1000+csAmbIdx(a);
+/** días hábiles seguidos con ese sector desde d */
+function ctRun(days,d){let k=0;while(k<60&&days.includes(k?wshift(d,k):d))k++;return k}
+/** cuánto dura de costumbre un sector en la fila: lo más repetido en los tres sectores anteriores (su último tramo seguido); si no, el catálogo */
+function ctUsual(fid,row,a0,ws){const g0=(csSecOf(a0)||{}).grp||'',o0=ctOrd(fid,a0);const by=new Map();
+  for(const y of wsRow(ws,fid,row.k)){const a=S.amb.get(y.ambId),s=csSecOf(a);if(!s||(s.grp||'')!==g0||ctOrd(fid,a)>=o0||!(y.days||[]).length)continue;const k=ctOrd(fid,a);by.set(k,[...(by.get(k)||[]),...y.days])}
+  const L=[...by].sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,D])=>{D=[...new Set(D)].sort();let n=1;for(let i=D.length-1;i>0&&wshift(D[i-1],1)===D[i];i--)n++;return n});
+  if(L.length){const c=new Map();L.forEach(n=>c.set(n,(c.get(n)||0)+1));let b=L[0];for(const n of L)if(c.get(n)>c.get(b))b=n;return b}
+  const c=row.cat?MX.cat.get(row.cat):null;return c&&+c.dur>0?Math.round(+c.dur):0}
+/** desfase de siempre entre dos filas: los días hábiles entre sus inicios que más se repiten (empate: el del sector más antiguo) en los sectores
+    que tienen las dos antes de `o0` (el tren tipo y lo ya hecho; lo de adelante puede estar desordenado); si no hay, en todos. Solo cuentan los
+    sectores de un tramo seguido en las dos filas: un día viejo sin cumplir o un sector reescrito no lo tuercen */
+function ctOffOf(fid,up,row,ws,o0){const f=k=>{const M=new Map();for(const y of wsRow(ws,fid,k)){if(!(y.days||[]).length)continue;const a=S.amb.get(y.ambId);if(!csSecOf(a))continue;const v=M.get(y.ambId)||{o:ctOrd(fid,a),D:[]};v.D.push(...y.days);M.set(y.ambId,v)}
+    for(const v of M.values()){v.D=[...new Set(v.D)].sort();v.ok=ctRun(v.D,v.D[0])===v.D.length}return M};
+  const U=f(up.k),R=f(row.k);let L=[];for(const[amb,v]of R){const u=U.get(amb);if(u&&u.ok&&v.ok)L.push([v.o,wdist(u.D[0],v.D[0])])}
+  if(o0!=null&&L.some(x=>x[0]<o0))L=L.filter(x=>x[0]<o0);if(!L.length)return null;
+  L.sort((p,q)=>p[0]-q[0]);const c=new Map();L.forEach(([,n])=>c.set(n,(c.get(n)||0)+1));let b=L[0][1];for(const[,n]of L)if(c.get(n)>c.get(b))b=n;return b}
+/** días hábiles de espera entre niveles que ya tiene la fila (del último sector de un nivel al primero del siguiente), el cambio de nivel más
+    cercano al sector a0; sin dato, 0 */
+function ctGapOf(fid,k,a0){const g0=(csSecOf(a0)||{}).grp||'',l0=ctLvIdx(fid,a0);const by=new Map();
+  for(const y of ctLive()){if(ctFrOfAct(y)!==fid||ctKey(y)!==k||!(y.days||[]).length)continue;const a=S.amb.get(y.ambId),s=csSecOf(a);if(!s||(s.grp||'')!==g0)continue;const o=ctOrd(fid,a);const v=by.get(o)||{a,D:[]};v.D.push(...y.days);by.set(o,v)}
+  const L=[...by].sort((p,q)=>p[0]-q[0]).map(([,v])=>({l:ctLvIdx(fid,v.a),D:[...new Set(v.D)].sort()}));let best=null;
+  for(let i=0;i+1<L.length;i++){if(L[i+1].l!==L[i].l+1)continue;const g=Math.max(0,wdist(L[i].D[L[i].D.length-1],L[i+1].D[0])-1);if(g>30)continue;const far=Math.abs(L[i].l-l0);if(!best||far<best.far)best={g,far}}return best?best.g:0}
+/** sector cumplido: su último día pasado tiene «cumplido» en Campo y no le queda nada programado adelante */
+function ctDoneAt(Y,t){if(Y.some(y=>(y.days||[]).some(d=>d>t)))return false;let ld='',ly=null;for(const y of Y)for(const d of y.days||[])if(d<=t&&d>ld){ld=d;ly=y}if(!ly||ly._new)return false;const rc=recOf(ld,ly.id);return!!(rc&&rc.status==='ok'&&!rc._prop)}
+/** la fila de arriba de cada una (la más cercana con algo programado en ese grupo de sectores, elegida o no: ninguna partida adelanta a la de
+    arriba), su desfase de siempre (si no hay sector en común y es la elegida de arriba, que esta termine antes) y lo cambiado a mano en la ventana (`ov`) */
+function ctRpOffs(fid,items,ws,ov){const R=ctRows(fid);
+  for(let i=0;i<items.length;i++){const it=items[i],g0=(csSecOf(it.a0)||{}).grp||'',ri=R.findIndex(r=>r.k===it.row.k);it.upK='';it.off=null;
+    for(let j=ri-1;j>=0;j--)if(wsRow(ws,fid,R[j].k).some(y=>(y.days||[]).length&&((csSecOf(S.amb.get(y.ambId))||{}).grp||'')===g0)){it.upK=R[j].k;break}
+    if(it.upK){const o=ctOffOf(fid,R.find(r=>r.k===it.upK),it.row,ws,ctOrd(fid,it.a0));const pv=items[i-1];it.off=o!=null?o:pv&&pv.row.k===it.upK?pv.m:null}
+    const v=ov&&ov.get(it.row.k);if(v){if(v.n!=null)it.n=v.n;if(v.m!=null)it.m=v.m;if(v.o!=null&&it.upK)it.off=v.o}}}
+/** Reprogramar: las filas elegidas (ctx.ris), desde el sector ctx.a0 que se escribió el día ctx.T en la fila ctx.ri0 */
+function ctRpItemsR(fid,ctx,ov){const R=ctRows(fid),ws=ctWS(),a0=ctx.a0,g0=(csSecOf(a0)||{}).grp||'';const items=[],skip=[];
+  for(const ri of ctx.ris){const row=R[ri];if(!row)continue;const gr=ctGrpOf(row);if(gr&&g0&&gr!==g0){skip.push(row.name);continue}
+    const days=[...new Set(wsRow(ws,fid,row.k).filter(y=>y.ambId===a0.id).flatMap(y=>y.days||[]))].sort();const fix=ri===ctx.ri0;
+    const run=fix?ctRun(days,ctx.T):0,m=ctUsual(fid,row,a0,ws)||run||1;items.push({row,a0,fix,st:fix?ctx.T:'',n:fix?(run||m):m,m,off:null})}
+  ctRpOffs(fid,items,ws,ov);return{items,skip,warn:items.length?'':'Esas filas no llevan ese sector.'}}
+/** Proyectar: por fila, la receta del tren tipo y desde dónde sigue (lo cumplido y lo que está en curso se quedan) */
+function ctPjItems(fid,cfg,rows,ov){const LA=ctLevels(fid),mi=LA.findIndex(p=>p.id===cfg.model);let to=LA.findIndex(p=>p.id===cfg.to);if(to<0)to=LA.length-1;const out={items:[],skip:[],warn:''};
+  if(mi<0||to<mi){out.warn='Elige un nivel destino igual o por encima del modelo.';return out}
+  const ws=ctWS(),t=todayIso();let withM=0,gap=cfg.gap==null?null:Math.max(0,Math.round(+cfg.gap||0));
+  for(const row of ctRows(fid)){if(rows&&!rows.has(row.k))continue;const L=wsRow(ws,fid,row.k).filter(y=>(y.days||[]).length);
+    const inM=L.filter(y=>ctLvIdx(fid,S.amb.get(y.ambId))===mi);if(!inM.length)continue;withM++;
+    const a1=S.amb.get(inM.map(y=>y.ambId).sort((p,q)=>csAmbIdx(S.amb.get(p))-csAmbIdx(S.amb.get(q)))[0]);const T1=L.filter(y=>y.ambId===a1.id);
+    const D0=[...new Set(T1.flatMap(y=>y.days))].sort();const m=ctRun(D0,D0[0]);/* la receta: el primer tramo seguido del tren tipo */
+    let cur=a1,lc=a1,cursor=wshift(D0[0],m-1),a0=null,stat='';
+    for(let g=0;g<800;g++){const nx=ctNextAmb(cur,fid);if(!nx||ctLvIdx(fid,nx)>to)break;cur=nx;const Yn=L.filter(y=>y.ambId===nx.id);const D=[...new Set(Yn.flatMap(y=>y.days))].sort();const past=D.filter(d=>d<=t),fut=D.filter(d=>d>t);
+      if(past.length&&fut.length){cursor=fut[fut.length-1];lc=nx;continue}/* en curso: se queda */
+      if(past.length&&ctDoneAt(Yn,t)){cursor=past[past.length-1];lc=nx;continue}/* cumplido en Campo */
+      a0=nx;stat=past.length?'pend':'';break}
+    if(!a0){out.skip.push(row.name);continue}
+    if(gap==null)gap=cfg.gap=ctGapOf(fid,row.k,a0);let min=wshift(cursor,1);if(gap&&ctLvIdx(fid,a0)!==ctLvIdx(fid,lc))min=wshift(min,gap);
+    out.items.push({row,a0,fix:false,st:'',min,n:m,m,off:null,stat,tipo:T1.map(y=>y.id)})}
+  if(!out.items.length)out.warn=!withM?(rows?'Esas filas no tienen sectores programados en el nivel modelo.':'Ninguna fila de este frente tiene sectores programados en el nivel modelo. Escribe el primer sector (S1) en cada partida o usa «Cargar secuencia típica».'):'El tren ya llega hasta ese nivel: no queda nada que proyectar.';
+  ctRpOffs(fid,out.items,ws,ov);return out}
+/** el motor: rehace cada fila desde su primer sector (it.a0) con su receta; cfg {to (id del nivel), gap (días hábiles entre niveles; sin dar, el que ya tiene el tren)} */
+function ctRpPlan(fid,items,cfg){const ws=ctWS(),t=todayIso(),tm=csTomorrow(),gap=cfg.gap==null?(items[0]?ctGapOf(fid,items[0].row.k,items[0].a0):0):Math.max(0,Math.round(+cfg.gap||0)),LA=ctLevels(fid);let to=LA.findIndex(p=>p.id===cfg.to);if(to<0)to=LA.length-1;
+  const out={ops:[],keys:new Set(),rows:[],add:0,rem:0,from:'',bad:new Set(),msg:[],cruce:0,warn:'',gap};
+  const Y=(k,amb)=>wsRow(ws,fid,k).filter(y=>y.ambId===amb);const fd=(k,amb)=>{let f='';for(const y of Y(k,amb))for(const d of y.days||[])if(!f||d<f)f=d;return f};
+  const rg=n=>Array.from({length:Math.max(1,n)},(_,i)=>i);
+  /* las filas de arriba de la que tiene el sector escrito empiezan hacia atrás desde él, con su desfase (nunca antes de mañana) */
+  const ia=items.findIndex(it=>it.fix);items.forEach(it=>{it.s0=it.fix?it.st:'';it.plan=null});
+  for(let i=ia-1;i>=0&&ia>0;i--){if(items[i+1].upK!==items[i].row.k||items[i+1].off==null)break;const s=wshift(items[i+1].s0,-items[i+1].off);items[i].s0=s<tm?tm:csNextWork(s)}
+  for(const it of items){const row=it.row,k=row.k,a0=it.a0,g0=(csSecOf(a0)||{}).grp||'',o0=ctOrd(fid,a0);
+    const inR=a=>{const s=csSecOf(a);return!!s&&(s.grp||'')===g0&&ctLvIdx(fid,a)<=to};
+    const endOf=()=>{let e='';for(const y of wsRow(ws,fid,k)){const a=S.amb.get(y.ambId);if(!inR(a)||ctOrd(fid,a)<o0)continue;for(const d of y.days||[])if(d>e)e=d}return e};const end0=endOf();
+    /* precedencia: el sector empieza `off` días hábiles después que en la fila de arriba */
+    const ui=it.upK?items.find(x=>x.row.k===it.upK&&x.plan):null;const pre=(amb,s)=>{if(!it.upK||it.off==null)return s;const UP=ui&&ui.plan.get(amb),u=UP?UP[0]:fd(it.upK,amb);if(!u)return s;const p=wshift(u,it.off);return p>s?p:s};
+    let st=it.s0;if(!st){st=csNextWork(it.min&&it.min>tm?it.min:tm);st=pre(a0.id,st);if(st<tm)st=tm}
+    const plan=new Map();let cur=a0,first=true;
+    for(let g=0;g<800&&cur;g++){
+      if(first||!ctDoneAt(Y(k,cur.id),t)){const P=rg(first?it.n:it.m);plan.set(cur.id,P.map(o=>o?wshift(st,o):st));st=wshift(st,P.length)}
+      const nx=ctNextAmb(cur,fid);if(!nx||ctLvIdx(fid,nx)>to)break;if(gap&&ctLvIdx(fid,nx)!==ctLvIdx(fid,cur))st=wshift(st,gap);
+      st=pre(nx.id,st);if(st<tm)st=tm;cur=nx;first=false}
+    /* se quita lo que sobra desde mañana: de los sectores rehechos, lo que no calza; de los anteriores, solo el día que choca con lo nuevo
+       (un pendiente que no estorba no se pierde) */
+    const s0=(plan.get(a0.id)||[''])[0],PD=new Set([...plan.values()].flat());if(!out.from||s0<out.from)out.from=s0;
+    for(const y of wsRow(ws,fid,k).slice()){const a=S.amb.get(y.ambId);if(!inR(a))continue;const P=plan.get(y.ambId),o=ctOrd(fid,a);
+      for(const d of(y.days||[]).slice()){if(d<=t)continue;if(P?P.includes(d):!(o<o0&&PD.has(d)))continue;wsDel(ws,fid,k,y,d);out.rem++}}
+    for(const[amb,D]of plan)for(const d of D){if(Y(k,amb).some(y=>(y.days||[]).includes(d)))continue;wsAdd(ws,fid,row,amb,d);out.add++}
+    it.plan=plan;out.rows.push({k,name:row.name,tag:ctTag(a0),st:s0,fix:!!it.fix,stat:it.stat||'',n:it.n,m:it.m,off:it.off,first:!it.upK,end0,end1:endOf()})}
   /* el metrado pendiente se reparte en los días nuevos (lo ya pasado conserva su cantidad) */
-  for(const[id,m]of ws.mod){const x=S.act.get(id);if(!x||!m.days.length||!(+m.metrado>0))continue;if(m.days.join()===(x.days||[]).slice().sort().join())continue;if(x.qa===true||(x.qty&&Object.keys(x.qty).length))m.qty=ctQty(x,m.days,+m.metrado,t)}
-  out.ops=wsOps(ws);return out}
-function ctSincOpen(fid,ambId,keys){if(!ctEd()){toast('Para sincerar el tren entra a ✎ Programar.');return}const a0=S.amb.get(ambId);if(!a0)return;const LV=ctSeq(fid),l0=ctLvIdx(fid,a0);const selK=new Set(keys||[]),allK=new Set(ctRows(fid).map(r=>r.k));let all=selK.size<2;const KS=()=>all?allK:selK;const p0=ctSincPlan(fid,ambId,KS(),{});
-  if(p0.warn){toast(p0.warn);return}const old=document.getElementById('ctsm');if(old)old.remove();const tag=ctTag(a0);
-  /* hasta el último nivel donde el frente ya tiene algo programado (antes el último del edificio: un tren hasta T2 se alargaba hasta T8) */
-  const lvMax=Math.max(l0,...ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length).map(y=>ctLvIdx(fid,S.amb.get(y.ambId))).filter(i=>i>=0));
-  const lv=LV.map((p,i)=>i<l0?'':`<option value="${p.id}"${i===lvMax?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}</option>`).join('');
-  const m=document.createElement('div');m.className='lqm';m.id='ctsm';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="ctst"><h3 id="ctst">Sincerar el tren desde ${esc(tag)} · ${esc(ctFrName(fid))}</h3>
-    <p class="note">Cada fila toma de <b>${esc(a0.code)}</b> (como lo dejaste escrito en el Tren) cuántos días dura y dónde va; con eso se rehacen los sectores que siguen y los niveles siguientes. Los sectores anteriores, hoy y lo pasado no se tocan; lo ya cumplido en Campo no se reprograma. Abajo ves cómo queda antes de aplicar; se deshace con un solo Deshacer.</p>
-    <div class="csgf"><label>Filas<select id="cts_f"><option value="all"${all?' selected':''}>Todas las que tienen ${esc(a0.code)} programado</option>${selK.size?`<option value="sel"${all?'':' selected'}>Solo ${selK.size>1?`las ${selK.size} seleccionadas`:'la fila de la celda'}</option>`:''}</select></label><label>Ritmo<select id="cts_r" title="Cada cuántos días hábiles empieza el sector siguiente"><option value="0">Como estaba (el de la tabla)</option><option value="-1">Un sector tras otro (lo que dura)</option><option value="1">Un sector por día</option><option value="2">Un sector cada 2 días</option><option value="3">Un sector cada 3 días</option></select></label>
-    <label>Días hábiles entre niveles<input type="number" id="cts_g" min="0" max="60" value="${p0.gap}"></label>${ctZG(fid)?'':`<label>Sincerar hasta<select id="cts_to">${lv}</select></label>`}</div>
-    <div class="callout" id="cts_prev" aria-live="polite"></div>
-    <div class="csrow"><span style="flex:1"></span><button class="ib" data-cts="x">Cancelar</button><button class="ib pri" data-cts="ok">Sincerar</button></div></div>`;
-  document.body.appendChild(m);const cfg=()=>({rit:+$('#cts_r').value||0,gap:Math.max(0,+$('#cts_g').value||0),to:($('#cts_to')||{}).value||''});const dd=n=>`${n} día${n===1?'':'s'}`;
-  const WD=['D','L','M','M','J','V','S'];const draw=pl=>{if(!pl.grid||!pl.d0)return'';const D=[];let d=pl.d0;const last=pl.grid.reduce((e,r)=>r.C.reduce((e2,c)=>c.d>e2?c.d:e2,e),pl.d0);while(d<=last&&D.length<48){D.push(d);d=wshift(d,1)}const cut=d<=last;
-      const cell=c=>{const col=CS_SCOL[csAmbIdx(c.a)%CS_SCOL.length];return`<i class="ctsk${c.q?' q':c.m?' m':c.n?' n':''}" style="--c:${esc(col)};--ci:${lum(col)>.6?'#111':'#fff'}" title="${esc(ctTag(c.a))}${c.q?' · se quita de este día':c.m?' · sector modelo':c.n?' · nuevo':' · queda igual'}">${esc(c.a.code)}</i>`};
-      return`<div class="ctsg"><table><thead><tr><th></th>${D.map(x=>`<th${x.slice(5,7)!==(D[D.indexOf(x)-1]||x).slice(5,7)||x===D[0]?` class="mo"`:''}><small>${WD[pd(x).getUTCDay()]}</small>${x.slice(8)}</th>`).join('')}</tr></thead><tbody>${pl.grid.map(r=>`<tr><th>${esc(r.name)}</th>${D.map(x=>`<td>${r.C.filter(c=>c.d===x).sort((p,q)=>(p.q||0)-(q.q||0)).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-        <p class="note ctslg"><i class="ctsk m" style="--c:#888;--ci:#fff">${esc(a0.code)}</i> sector modelo <i class="ctsk n" style="--c:#888;--ci:#fff">A</i> cambia de día <i class="ctsk" style="--c:#888;--ci:#fff">A</i> queda igual <i class="ctsk q" style="--c:#888">A</i> se quita de ese día${cut?` · se muestran los primeros ${D.length} días hábiles (desde el ${fmtD(pl.d0)})`:` · desde el ${fmtD(pl.d0)}`}</p>`};
-  const prev=()=>{all=($('#cts_f')||{}).value!=='sel';const pl=ctSincPlan(fid,ambId,KS(),cfg());const df=pl.end0&&pl.end1?wdist(pl.end0,pl.end1):0;
-    $('#cts_prev').innerHTML=pl.warn?esc(pl.warn):`${draw(pl)}<details class="ctsd"><summary>Detalle por fila</summary><table class="ctpt"><thead><tr><th>Fila</th><th>Cada sector dura</th><th>Empieza uno cada</th><th>Sectores que se rehacen</th></tr></thead><tbody>${pl.rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${dd(r.dur)}</td><td>${dd(r.takt)}</td><td>${r.n||'—'}</td></tr>`).join('')}</tbody></table></details>
-      ${!pl.ops.length?'<p class="note">El tren ya está así desde ese sector: no hay cambios.</p>':`<p class="note">Se programan ${pl.add} día(s) y se quitan ${pl.rem} de lo que estaba desde mañana.</p>`}
-      ${pl.end1?`<p class="note" id="cts_end">Estas filas terminan el <b>${fmtD(pl.end1)}</b>${pl.end0&&pl.end0!==pl.end1?` (antes: ${fmtD(pl.end0)}): <b>${dd(Math.abs(df))} hábil${Math.abs(df)===1?'':'es'} ${df>0?'después':'antes'}</b>`:pl.end0?': la misma fecha que antes':''}.</p>`:''}
-      ${pl.done?`<p class="note">${pl.done} sector(es) ya cumplidos en Campo se dejan como están.</p>`:''}${pl.skip.length&&!all?`<p class="ctwarn">⚠ Sin ${esc(a0.code)} programado desde mañana, no se sinceran: ${esc(pl.skip.slice(0,4).join(', '))}${pl.skip.length>4?` y ${pl.skip.length-4} más`:''}.</p>`:''}`;return pl};
-  prev();m.addEventListener('change',prev);m.addEventListener('input',e=>{if(e.target.type==='number')prev()});const close=()=>m.remove();m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-  m.addEventListener('click',e=>{if(e.target===m){close();return}const b=e.target.closest('[data-cts]');if(!b)return;if(b.dataset.cts==='x'){close();return}const pl=prev();if(pl.warn||!pl.ops.length){toast(pl.warn||'El tren ya está así desde ese sector: no hay cambios.');return}close();
-    const df=pl.end0&&pl.end1?wdist(pl.end0,pl.end1):0;apply(pl.ops,`Tren: sincerar desde ${a0.code}`,()=>{toast(`Tren sincerado desde ${a0.code}: ${pl.rows.length} fila${pl.rows.length>1?'s':''}${df?`, termina ${dd(Math.abs(df))} ${df>0?'después':'antes'}`:''}`,'Deshacer',undo);ctRedraw()})});
-  setTimeout(()=>{const f=$('#cts_r');if(f)f.focus()},30)}
+  for(const[id,m]of ws.mod){m.days.sort();const x=S.act.get(id);if(!x||!m.days.length||!(+m.metrado>0))continue;if(m.days.join()===(x.days||[]).slice().sort().join())continue;if(x.qa===true||(x.qty&&Object.keys(x.qty).length))m.qty=ctQty(x,m.days,+m.metrado,t)}
+  out.ops=wsOps(ws);const fin=ctFinal(fid,out.ops);out.fin=fin;for(const{r,X}of fin)if(X.some(z=>z.e.join()!==z.b.join()))out.keys.add(r.k);
+  const c=ctClash(fin);out.bad=c.bad;out.msg=c.msg;c.rows.forEach(k=>out.keys.add(k));
+  /* aviso (no bloquea): el nivel siguiente empieza en un sector antes de vaciar la losa de ese sector en el nivel de abajo */
+  const f1=new Map();for(const{X}of fin)for(const z of X){if(!z.e.length)continue;const a=S.amb.get(z.x.ambId),s=csSecOf(a);const key=ctLvIdx(fid,a)+'|'+(s&&s.grp)+'|'+csAmbIdx(a);if(!f1.has(key)||z.e[0]<f1.get(key))f1.set(key,z.e[0])}
+  for(const{r,X}of fin){const cc=r.cat?MX.cat.get(r.cat):null;if(!cc||!cc.vac||cc.grp==='A')continue;for(const z of X){if(!z.e.length)continue;const a=S.amb.get(z.x.ambId),s=csSecOf(a);const nx=f1.get((ctLvIdx(fid,a)+1)+'|'+(s&&s.grp)+'|'+csAmbIdx(a));if(nx&&nx>t&&nx<=z.e[z.e.length-1])out.cruce++}}
+  return out}
+/** Proyectar sin ventana (lo usan las pruebas): cfg {model, to, gap, rows} */
+function ctProjPlan(fid,cfg){const r=ctPjItems(fid,cfg,cfg.rows||null,null);if(r.warn)return{ops:[],warn:r.warn,add:0,rem:0,rows:[],keys:new Set(),msg:[],bad:new Set()};return ctRpPlan(fid,r.items,cfg)}
+function ctProjOpen(fid,rows){ctRpOpen(fid,'p',{rows:rows&&rows.size?rows:null})}
+/** la ventana de los dos: por fila la receta (editable), el tren dibujado «Cómo queda» / «Ahora» con los choques en rojo, y aplicar con un Deshacer */
+function ctRpOpen(fid,mode,ctx){const PJ=mode==='p';if(!ctEd()){toast(`Para ${PJ?'proyectar':'reprogramar'} entra a ✎ Programar.`);return}if(!PJ&&!(ctx&&ctx.a0)){toast('Ese sector ya no existe.');return}
+  const LV=ctSeq(fid),LA=ctLevels(fid);const old=document.getElementById('ctrm');if(old)old.remove();
+  const inFr=ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length),pisOf=y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId,withActs=new Set(inFr.map(pisOf));
+  const rows=PJ?ctx.rows||null:null;let model='';
+  /* con filas elegidas, el nivel modelo es el primero donde ESAS filas tienen algo */
+  if(PJ){const withSel=rows?new Set(inFr.filter(y=>rows.has(ctKey(y))).map(pisOf)):withActs;model=(LV.find(p=>withSel.has(p.id))||LV.find(p=>withActs.has(p.id))||LV[0]||{}).id;if(!model){toast('Este frente no tiene niveles.');return}}
+  const l0=PJ?0:Math.max(0,ctLvIdx(fid,ctx.a0)),lvMax=Math.max(l0,...inFr.map(y=>ctLvIdx(fid,S.amb.get(y.ambId))).filter(i=>i>=0));
+  /* hasta: Proyectar, el último nivel; Reprogramar, el último nivel donde el frente ya tiene algo programado */
+  const cfg={model,to:PJ?(LV[LV.length-1]||{}).id:(LA[lvMax]||{}).id,gap:null};const ov=new Map();let view='a',P=null;
+  const lvOpts=(sel,min)=>LV.map(p=>LA.indexOf(p)<min?'':`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}${withActs.has(p.id)?' ●':''}</option>`).join('');
+  const tag=PJ?'':ctTag(ctx.a0),ttl=PJ?`⇡ Proyectar ${rows?(rows.size>1?rows.size+' filas':'una fila'):'el tren'}`:`⟳ Reprogramar desde ${tag}`;
+  const m=document.createElement('div');m.className='lqm';m.id='ctrm';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="crp_t"><h3 id="crp_t">${esc(ttl)} · ${esc(ctFrName(fid))}</h3>
+    <p class="note">${PJ?'Cada fila sigue su <b>tren tipo</b> (su primer sector en el nivel modelo): cuántos días dura y cuántos días después de la fila de arriba empieza. Lo cumplido en Campo y lo que está en curso se quedan; el primer sector sin terminar se programa de nuevo y lo que sigue se rehace, un sector tras otro.':`Escribiste <b>${esc(tag)}</b> el <b>${fmtD(ctx.T)}</b>. Desde ahí se rehace lo que sigue, un sector tras otro y sin juntar dos el mismo día; cada partida empieza detrás de la de arriba. Lo anterior a ese sector no se toca.`} Hoy y lo pasado no se tocan: lo que caería ahí empieza mañana. Cambia los días en la tabla y mira cómo queda; se deshace con un solo Deshacer.</p>
+    <div class="csgf">${PJ?`<label>Nivel modelo (tren tipo)<select id="crp_m">${lvOpts(model,0)}</select></label>`:''}${LV.length?`<label>Hasta<select id="crp_to">${lvOpts(cfg.to,l0)}</select></label>`:''}<label title="Espera entre el último sector de un nivel y el primero del siguiente; se lee del tren">Días hábiles entre niveles<input type="number" id="crp_g" min="0" max="60"></label></div>
+    <div id="crp_rows"></div>
+    <div class="seg ctym" role="group" aria-label="Qué ver"><button type="button" data-crv="a" class="on">Cómo queda</button><button type="button" data-crv="b">Ahora</button></div>
+    <div class="callout" id="crp_prev" aria-live="polite"></div>
+    <div class="csrow"><span style="flex:1"></span><button class="ib" data-crb="x">Cancelar</button><button class="ib pri" data-crb="ok" id="crp_ok">${PJ?'Proyectar':'Reprogramar'}</button></div></div>`;
+  document.body.appendChild(m);const $m=q=>m.querySelector(q);const dd=n=>`día${n===1?'':'s'}`;
+  const calc=()=>{const r=PJ?ctPjItems(fid,cfg,rows,ov):ctRpItemsR(fid,ctx,ov);P=r.warn?{warn:r.warn,ops:[],rows:[],msg:[],bad:new Set(),keys:new Set()}:ctRpPlan(fid,r.items,cfg);P.skip=r.skip||[];P.tipo=new Set(r.items.flatMap(it=>it.tipo||[]))};
+  const inp=(f,x,lab,min)=>`<input type="number" class="ci" data-crf="${f}" min="${min}" max="60" aria-label="${esc(lab+' · '+x.name)}">`;
+  const rowsHtml=()=>`<table class="ctpt ctrp"><thead><tr><th>Fila</th><th>Desde</th><th>${PJ?'Ese sector':'Este sector'}</th><th>Los siguientes</th><th>Días tras la fila de arriba</th><th>Termina</th></tr></thead><tbody>${P.rows.map(x=>`<tr data-rk="${esc(x.k)}"><td><b>${esc(x.name)}</b></td><td data-c="f"></td><td>${inp('n',x,'Días del primer sector',1)} <span data-c="nd"></span></td><td>${inp('m',x,'Días de los sectores siguientes',1)} <span data-c="md"></span></td><td>${x.first?'—':inp('o',x,'Días tras la fila de arriba',-30)}</td><td data-c="e"></td></tr>`).join('')}</tbody></table>`;
+  const fill=()=>{const tb=$m('#crp_rows');for(const x of P.rows){const tr=tb.querySelector(`tr[data-rk="${CSS.escape(x.k)}"]`);if(!tr)continue;
+      tr.querySelector('[data-c="f"]').innerHTML=`<b>${esc(x.tag)}</b> · ${fmtD(x.st)}${x.fix?' <span class="mu">(escrito)</span>':x.stat==='pend'?' <span class="mu">(sin terminar)</span>':''}`;
+      tr.querySelector('[data-c="nd"]').textContent=dd(x.n);tr.querySelector('[data-c="md"]').textContent=dd(x.m);
+      tr.querySelector('[data-c="e"]').innerHTML=x.end1?`<b>${fmtD(x.end1)}</b>${x.end0&&x.end0!==x.end1?` <span class="mu">(antes ${fmtD(x.end0)})</span>`:''}`:'—';
+      for(const[f,v]of[['n',x.n],['m',x.m],['o',x.off]]){const i=tr.querySelector(`[data-crf="${f}"]`);if(i&&i!==document.activeElement)i.value=v==null?'':v}}};
+  const prevHtml=()=>{if(P.warn)return`<p>${esc(P.warn)}</p>`;if(!P.ops.length)return`<p class="note">${PJ?'Ya está proyectado así':'El tren ya está así desde ese sector'}: no hay cambios.</p>`;
+    const tp=[...P.tipo][0],mc=PJ?((S.amb.get((S.act.get(tp)||{}).ambId)||{}).code||'A1'):ctx.a0.code;
+    const g=ctOpsGrid(fid,P.ops,P.keys,{fin:P.fin,mode:view,T:PJ?'':ctx.T,from:P.from,max:120,bad:P.bad,mLab:PJ?'tren tipo':'el que escribiste',mCode:mc,
+      isM:PJ?(x,d)=>!x._n&&P.tipo.has(x.id)&&(x.days||[]).includes(d):(x,d)=>x.id===ctx.aid&&d===ctx.T});const n=P.msg.length;
+    return g+(n?`<p class="ctwarn" id="crp_bad">⚠ En rojo, lo que choca: ${esc(P.msg.slice(0,4).join(' · '))}${n>4?` y ${n-4} aviso${n-4>1?'s':''} más`:''}. Elige también esa fila (con «☐ Seleccionar» o desde su nombre) o cambia los días en la tabla.</p>`:'')+
+      `<p class="note">Se programan ${P.add} día(s) y se quitan ${P.rem} de lo que estaba desde mañana.</p>`+
+      (P.skip.length?`<p class="note">${PJ?'Ya llegan al final o no tienen tren tipo':'No llevan ese sector'}, no cambian: ${esc(P.skip.slice(0,4).join(', '))}${P.skip.length>4?` y ${P.skip.length-4} más`:''}.</p>`:'')+
+      (P.cruce?`<p class="ctwarn">⚠ En ${P.cruce} sector(es) el nivel siguiente empieza antes de vaciar la losa de ese sector en el nivel de abajo. Si no es lo que quieres, sube los días entre niveles.</p>`:'')};
+  const draw=()=>{calc();if(cfg.gap==null&&P.gap!=null)cfg.gap=P.gap;const gi=$m('#crp_g');if(gi!==document.activeElement)gi.value=cfg.gap==null?0:cfg.gap;const tb=$m('#crp_rows'),sig=P.rows.map(x=>x.k+(x.first?'1':'')).join('|');if(tb._sig!==sig){tb._sig=sig;tb.innerHTML=P.rows.length?rowsHtml():''}fill();
+    $m('#crp_prev').innerHTML=prevHtml();ctGridTo($m('.ctsg'));const ok=$m('#crp_ok');ok.disabled=!!P.warn||!P.ops.length;
+    ok.textContent=P.ops.length?`${PJ?'Proyectar':'Reprogramar'} ${P.rows.length} fila${P.rows.length>1?'s':''}`:PJ?'Proyectar':'Reprogramar'};
+  draw();const close=()=>m.remove();m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  m.addEventListener('change',e=>{const el=e.target;if(el.id==='crp_m')cfg.model=el.value;else if(el.id==='crp_to')cfg.to=el.value;else if(el.id==='crp_g')cfg.gap=Math.max(0,Math.min(60,Math.round(+el.value)||0));
+    else if(el.dataset&&el.dataset.crf){const k=el.closest('tr').dataset.rk,f=el.dataset.crf;let v=el.value===''?null:Math.round(+el.value);if(v!=null&&!isFinite(v))v=null;if(v!=null)v=f==='o'?Math.max(-30,Math.min(60,v)):Math.max(1,Math.min(60,v));const o=ov.get(k)||{};o[f]=v;ov.set(k,o)}else return;draw()});
+  m.addEventListener('click',e=>{if(e.target===m){close();return}const v=e.target.closest('[data-crv]');if(v){view=v.dataset.crv;m.querySelectorAll('[data-crv]').forEach(x=>x.classList.toggle('on',x===v));$m('#crp_prev').innerHTML=prevHtml();ctGridTo($m('.ctsg'));return}
+    const b=e.target.closest('[data-crb]');if(!b)return;if(b.dataset.crb==='x'){close();return}if(P.warn||!P.ops.length)return;const Q=P;close();
+    apply(Q.ops,PJ?`Proyectar el tren (${Q.add} días)`:`Tren: reprogramar desde ${ctx.a0.code}`,()=>{toast(`${PJ?'Tren proyectado':`Tren reprogramado desde ${ctx.a0.code}`}: ${Q.rows.length} fila${Q.rows.length>1?'s':''}, ${Q.add} día(s) programados${Q.rem?`, ${Q.rem} quitados`:''}${Q.msg.length?` · ⚠ ${Q.msg.length} choque(s)`:''}.`,'Deshacer',undo);ctRedraw()})});
+  setTimeout(()=>{const f=$m('#crp_ok');if(f&&!f.disabled)f.focus()},30)}
 
 /* ---------- ficha de un chip ---------- */
 function ctFicha(btn,id){const x=S.act.get(id);if(!x)return;const a=S.amb.get(x.ambId),s=csSecOf(a),p=S.pis.get(s&&s.pisoId),g=(s&&s.grp)||'';const c=csCatOf(x),con=conOf(x.sc);

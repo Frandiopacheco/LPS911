@@ -42,7 +42,7 @@ test('casco: carga la obra de ejemplo en cs_ y arma el tren sin tocar Last Plann
 });
 
 /* «La selección manda» (09-12-2026): solo se mueve lo que se selecciona; adelante o atrás; reprogramar lo no cumplido */
-test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin montarse), filas por su nombre y «Actualizar el tren desde aquí»', async ({ page }) => {
+test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin montarse), filas por su nombre y «⟳ Reprogramar desde aquí»', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
   const info = await page.evaluate(() => {
@@ -99,57 +99,49 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await expect.poll(() => page.evaluate(i => S.act.get(i.id).days.includes(i.e1) && !S.act.get(i.id).days.includes(i.d0), { id: info.id, e1 })).toBe(true);
   await page.evaluate(() => undo());
   await expect.poll(snap).toBe(info.all);
-  /* «Actualizar el tren desde aquí»: se escribe el sector real en su día y el atraso sale solo. Se arma un atraso de verdad: en la fila 5, los dos
-     primeros sectores pasan a ayer y hoy (sin cumplir); mañana se vuelve a escribir el primero */
+  /* «⟳ Reprogramar desde aquí» (10-12-2026, reemplazó a «Actualizar» y «Sincerar»): se escribe el sector real en su día y desde ahí se rehace lo
+     que sigue, un sector tras otro, sin juntar dos el mismo día. Se arma un atraso de verdad: en la fila 5, el primer sector ayer (sin cumplir)
+     y otra vez mañana; el segundo, hoy (sin cumplir) */
   const sy = await page.evaluate(async () => { const R = ctRows('_'); const k = R[5].k, k6 = R[6].k; const t = todayIso(); const ord = x => { const a = S.amb.get(x.ambId); return ctLvIdx('_', a) * 100 + csAmbIdx(a); };
     const g = S.sec.get(S.amb.get(ctLive().find(y => ctKey(y) === k).ambId).sectorId).grp; const row = kk => ctLive().filter(y => ctKey(y) === kk && (csSecOf(S.amb.get(y.ambId)) || {}).grp === g).sort((a, b) => ord(a) - ord(b));
     const A = row(k), B = row(k6); const y1 = wshift(t, -1), T = wshift(t, 1);
     await fcol('acts').doc(A[0].id).update({ days: [y1, T], qty: {} }); await fcol('acts').doc(A[1].id).update({ days: [t], qty: {} });
-    return { a0: A[0].id, a1: A[1].id, a2: A[2].id, a2d: A[2].days.slice(), b0: B[0].id, b0d: B[0].days.slice(), y1, t, T, k6, base: null }; });
+    return { a0: A[0].id, a1: A[1].id, a2: A[2].id, amb0: A[0].ambId, b0: B[0].id, y1, t, T, k, k6 }; });
   await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.join() === [o.y1, o.T].join() && S.act.get(o.a1).days.join() === o.t, sy)).toBe(true);
   const base = await snap();
-  const pl = await page.evaluate(o => { const P = ctSyncPlan('_', o.a0, o.T, []); const af = id => (P.ops.find(z => z.id === id) || {}).after; return { delta: P.delta, rows: P.rows, a0: af(o.a0) ? af(o.a0).days : null, a1: af(o.a1).days, a2: af(o.a2).days, b0: !!af(o.b0), w2: o.a2d.map(d => wshift(d, 2)), t2: wshift(o.t, 2) }; }, sy);
-  expect(pl.delta).toBe(2); expect(pl.rows).toBe(1);
-  expect(pl.a0).toBe(null);                      /* el sector escrito ya está donde debe: ayer (constancia) y mañana */
-  expect(pl.a1).toEqual([sy.t, pl.t2]);          /* el de hoy, sin cumplir, se queda y se programa de nuevo dos días después */
-  expect(pl.a2).toEqual(pl.w2);                  /* lo futuro se corre dos días */
-  expect(pl.b0).toBe(false);                     /* otra fila, sin seleccionar, no se toca */
-  expect(await page.evaluate(o => { const P = ctSyncPlan('_', o.a0, o.T, [o.k6]); const x = P.ops.find(z => z.id === o.b0); return P.rows === 2 && !!x && x.after.days.join() === o.b0d.map(d => d > todayIso() ? wshift(d, 2) : d).join(); }, sy)).toBe(true);   /* con la fila elegida, el mismo atraso desde su mismo sector */
-  /* desde el menú de la celda: dice el atraso y aplica; ya no existe «No se cumplió: reprogramar» */
+  /* sin superposición en la fila y, con dos filas, la de abajo nunca empieza un sector antes que la de arriba */
+  const rp = await page.evaluate(o => { const run = ris => { const r = ctRpItemsR('_', { a0: S.amb.get(o.amb0), T: o.T, ri0: 5, ris }, null); return ctRpPlan('_', r.items, { to: (ctLevels('_').slice(-1)[0] || {}).id }); };
+    const chk = (P, kk) => { const F = P.fin.find(z => z.r.k === kk); const by = new Map(); for (const z of F.X) for (const d of z.e) if (d > todayIso()) by.set(d, (by.get(d) || 0) + 1); return [...by.values()].every(n => n === 1); };
+    const fst = (P, kk, amb) => { const F = P.fin.find(z => z.r.k === kk); return F.X.filter(z => z.x.ambId === amb).flatMap(z => z.e).sort()[0] || ''; };
+    const P1 = run([5]), P2 = run([5, 6]); const af = (P, id) => (P.ops.find(z => z.id === id) || {}).after;
+    const F5 = P2.fin.find(z => z.r.k === o.k), ambs = new Set(F5.X.filter(z => z.e.length).map(z => z.x.ambId));
+    const R = ctRows('_'), k4 = R[4].k; const F1 = P1.fin.find(z => z.r.k === o.k), A1 = af(P1, o.a1).days, fut = A1.filter(d => d > todayIso());
+    const precOf = (P, up, lo) => { const F = P.fin.find(z => z.r.k === lo); return [...new Set(F.X.filter(z => z.e.length).map(z => z.x.ambId))].every(a => { const l = (P.fin.find(z => z.r.k === lo).X.filter(z => z.x.ambId === a).flatMap(z => z.e).filter(d => d > todayIso()).sort())[0]; return a === o.amb0 || !l || !fst(P, up, a) || l >= fst(P, up, a); }); };
+    return { a0: af(P1, o.a0) ? af(P1, o.a0).days.join() : null, a1t: A1.includes(o.t), a1n: fut.length === P1.rows[0].m && fut[0] >= wshift(o.T, P1.rows[0].n), b0: !!af(P1, o.b0), ok1: chk(P1, o.k), prec1: precOf(P1, k4, o.k),
+      ok2: chk(P2, o.k) && chk(P2, o.k6), prec: precOf(P2, o.k, o.k6) && precOf(P2, k4, o.k), b0b: !!af(P2, o.b0), rows: P2.rows.length, past: P2.ops.every(z => !z.after || !S.act.get(z.id) || z.after.days.filter(d => d <= todayIso()).join() === (S.act.get(z.id).days || []).filter(d => d <= todayIso()).sort().join()) }; }, sy);
+  expect(rp.a0).toBe(null);                      /* el sector escrito ya está donde va: ayer (constancia) y mañana */
+  expect(rp.a1t).toBe(true); expect(rp.a1n).toBe(true);   /* el de hoy, sin cumplir, se queda y se programa otra vez detrás del escrito */
+  expect(rp.prec1).toBe(true);                   /* y nunca antes que la fila de arriba, aunque no esté elegida (salvo el sector escrito: va donde lo pusiste) */
+  expect(rp.b0).toBe(false);                     /* otra fila, sin elegir, no se toca */
+  expect(rp.ok1).toBe(true); expect(rp.ok2).toBe(true);   /* nunca dos sectores el mismo día */
+  expect(rp.rows).toBe(2); expect(rp.b0b).toBe(true); expect(rp.prec).toBe(true);   /* con la fila 6 elegida: detrás de la fila 5 */
+  expect(rp.past).toBe(true);                    /* hoy y lo pasado no se tocan */
+  /* desde el menú de la celda: ventana con la receta por fila y el tren dibujado; aplicar y deshacer. Ya no existen «Actualizar» ni «Sincerar» */
   await page.evaluate(o => { U.week = weekOf(o.T); render(); }, sy);
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${sy.T}"]`).click({ button: 'right' });
-  await expect(page.locator('.pop')).toContainText('atraso de 2 días');
-  await expect(page.locator('.pop [data-do="rp"]')).toHaveCount(0);
-  await page.locator('.pop [data-do="sy"]').first().click();
-  await expect(page.locator('#cty_prev')).toContainText('actividad');   /* vista previa antes de aplicar (10-12-2026) */
-  await page.locator('#ctym [data-cty="ok"]').click();
-  await expect.poll(() => page.evaluate(o => S.act.get(o.a1).days.join(), sy)).toBe([sy.t, pl.t2].join());
-  expect(await page.evaluate(o => S.act.get(o.a2).days.join(), sy)).toBe(pl.w2.join());
-  /* segunda vez (el sector se vuelve a atrasar): el atraso se mide desde su día pendiente, no desde el vencido, y lo ya reprogramado se mueve sin duplicarse */
-  const s2 = await page.evaluate(async o => { const T3 = wshift(o.T, 3); await fcol('acts').doc(o.a0).update({ days: [o.y1, o.T, T3] }); return { T3 }; }, sy);
-  await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(3);
-  const p2 = await page.evaluate(([o, T3]) => { const P = ctSyncPlan('_', o.a0, T3, []); const af = id => (P.ops.find(z => z.id === id) || {}).after; return { delta: P.delta, a0: af(o.a0).days.join(), a1: af(o.a1).days.join(), e0: [o.y1, T3].join(), e1: [o.t, wshift(wshift(o.t, 2), 3)].join() }; }, [sy, s2.T3]);
-  expect(p2.delta).toBe(3); expect(p2.a0).toBe(p2.e0); expect(p2.a1).toBe(p2.e1);
-  /* un día viejo sin cumplir (p. ej. la constancia de una actualización anterior) no cuenta: el atraso va desde el pendiente más reciente
-     (10-12-2026, reporte del dueño: salía 13 días en vez de 2) */
-  const old = await page.evaluate(async o => { const d = wshift(o.t, -13); await fcol('acts').doc(o.a0).update({ days: [d, o.y1, o.T] }); return d; }, sy);
-  await expect.poll(() => page.evaluate(([o, d]) => S.act.get(o.a0).days.slice().sort().join(), [sy, old])).toBe([old, sy.y1, sy.T].join());
-  expect(await page.evaluate(o => ctSyncDelta(S.act.get(o.a0), o.T), sy)).toBe(2);
-  expect(old < sy.y1).toBe(true);
-  await page.evaluate(async o => { await fcol('acts').doc(o.a0).update({ days: [o.y1, o.T] }); }, sy);
-  await expect.poll(() => page.evaluate(o => S.act.get(o.a0).days.length, sy)).toBe(2);
-  /* la vista previa dibuja el tren y el corrimiento se corrige con − / + */
-  await page.evaluate(o => { CT.cur = { fid: '_', ri: 5, di: CT.days.indexOf(o.T) }; ctSync(o.a0, o.T, []); }, sy);
-  await expect(page.locator('#ctym .ctsg td .ctsk.m')).toHaveCount(1);
-  await expect(page.locator('#ctym .ctsg td .ctsk.n').first()).toBeVisible();
-  await expect(page.locator('#cty_t')).toContainText('atraso de 2');
-  await page.locator('#ctym [data-cty="p"]').click();
-  await expect(page.locator('#cty_t')).toContainText('atraso de 3');
-  expect(await page.locator('#ctym [data-cty="ok"]').textContent()).toMatch(/Actualizar \d+ actividad/);
-  await page.locator('#ctym [data-cty="vb"]').click();
-  await expect(page.locator('#ctym .ctsg td .ctsk.n').first()).toBeVisible();
-  await page.locator('#ctym [data-cty="x"]').click();
-  await expect(page.locator('#ctym')).toHaveCount(0);
+  await expect(page.locator('.pop [data-do="sy"], .pop [data-do="sz"]')).toHaveCount(0);
+  await page.locator('.pop [data-do="rp"]').first().click();
+  await expect(page.locator('#ctrm .ctsg td .ctsk.m')).toHaveCount(1);
+  await expect(page.locator('#ctrm .ctsg td .ctsk.n').first()).toBeVisible();
+  await expect(page.locator('#crp_rows tr[data-rk]')).toHaveCount(1);
+  /* «los siguientes duran 2 días»: el segundo sector pasa a dos días */
+  await page.locator('#crp_rows [data-crf="m"]').fill('2'); await page.locator('#crp_rows [data-crf="m"]').dispatchEvent('change');
+  await page.locator('#ctrm [data-crv="b"]').click();
+  await expect(page.locator('#ctrm .ctsg td .ctsk.n').first()).toBeVisible();
+  await page.locator('#ctrm [data-crv="a"]').click();
+  await page.locator('#ctrm [data-crb="ok"]').click();
+  await expect(page.locator('#ctrm')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(o => { const D = S.act.get(o.a1).days.slice().sort(), f = D.filter(d => d > todayIso()); return D.includes(o.t) && f.length === 2 && wshift(f[0], 1) === f[1]; }, sy)).toBe(true);
   /* el tren sigue el orden de los códigos (A1, A2… A10), no el de creación */
   expect(await page.evaluate(() => [csCodeCmp('A6', 'A7') < 0, csCodeCmp('A10', 'A9') > 0, csCodeCmp('ESC', 'S1') === 0, [{ code: 'A7', order: 6, id: 'x' }, { code: 'A6', order: 7, id: 'y' }, { code: 'A10', order: 1, id: 'z' }].sort(csAmbCmp).map(a => a.code).join()])).toEqual([true, true, true, 'A6,A7,A10']);
   await page.evaluate(() => undo());
@@ -311,11 +303,11 @@ test('casco: Proyectar continúa la serie de cada fila (S1 en diagonal → todo 
   /* Proyectar hasta el techo 3, tren continuo (0 días entre niveles) */
   await page.locator('[data-ctfm="_"]').click();
   await page.locator('#pop button[data-do="pj"]').click();
-  await page.locator('#ctp_m').selectOption('n1');
-  await page.locator('#ctp_to').selectOption('n3');
-  await expect(page.locator('#ctp_prev')).toContainText('Se agregan');
+  await page.locator('#crp_m').selectOption('n1');
+  await page.locator('#crp_to').selectOption('n3');
+  await expect(page.locator('#crp_prev')).toContainText('Se programan');
   if (SHOT) await page.screenshot({ path: SHOT + '/proyectar.png' });
-  await page.locator('#ctpm [data-ctp2="ok"]').click();
+  await page.locator('#ctrm [data-crb="ok"]').click();
   /* cada fila: días hábiles seguidos desde su S1 hasta el último sector del techo 3 */
   const N = sc.n1 + sc.n2 + sc.n3;
   for (let i = 0; i < sc.names.length; i++) {
@@ -336,7 +328,7 @@ test('casco: Proyectar continúa la serie de cada fila (S1 en diagonal → todo 
 });
 
 /* El tren tipo se arma en el Tren mismo (09-12-2026): secuencia típica en el primer sector, proyectar con ritmo y por filas; ya no hay ventana */
-test('casco: Tren › cargar la secuencia típica en el primer sector, proyectar (ritmo y solo unas filas) y copiar de otro frente', async ({ page }) => {
+test('casco: Tren › cargar la secuencia típica en el primer sector, proyectar (un sector tras otro y solo unas filas) y copiar de otro frente', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
   const lv = await page.evaluate(async () => {
@@ -360,25 +352,24 @@ test('casco: Tren › cargar la secuencia típica en el primer sector, proyectar
   await expect(page.locator('#trw [data-ctsd="frA"]')).toHaveCount(0);   /* ya tiene tren: el atajo queda solo en ⋯ */
   /* cargar otra vez no pisa nada */
   expect(await page.evaluate(p0 => { const P = ctSeedPlan('frA', p0, csTomorrow(), ctTipica()); return [P.ops.length, P.skip]; }, lv.p0)).toEqual([0, n]);
-  /* ritmo: por defecto un sector tras otro; «cada 2 días» separa los inicios dos días hábiles; «solo estas filas» no toca las demás */
+  /* un sector tras otro (lo que dura en el tren tipo); «solo estas filas» no toca las demás */
   const pr = await page.evaluate(l => { const R = ctRows('frA'); const k0 = ctTipica()[0].row.k; const x0 = [...S.act.values()].find(y => ctKey(y) === k0); const A = ctSecs(l.p0, 'E', 'frA');
     const first = (cfg) => { const P = ctProjPlan('frA', { model: l.p0, to: l.p1, gap: 0, rep: true, ...cfg }); const o = P.ops.map(z => z.after || z.v || z).find(z => z && z.ambId === A[1].id && ctKey(z) === k0); return { d: o && o.days[0], n: P.ops.length }; };
-    const a = first({}), b = first({ rit: 2 }), c = first({ rows: new Set([k0]) });
-    return { run: x0.days.length, d0: x0.days[0], a, b, c, secs: A.length + ctSecs(l.p1, 'E', 'frA').length }; }, lv);
+    const a = first({}), c = first({ rows: new Set([k0]) });
+    return { run: x0.days.length, d0: x0.days[0], a, c, secs: A.length + ctSecs(l.p1, 'E', 'frA').length }; }, lv);
   expect(pr.a.d).toBe(await page.evaluate(o => wshift(o.d0, o.run), pr));
-  expect(pr.b.d).toBe(await page.evaluate(o => wshift(o.d0, 2), pr));
   expect(pr.c.n).toBe(pr.secs - 1); expect(pr.a.n).toBeGreaterThan(pr.c.n);
   /* el botón ⇡ Proyectar de la franja abre la ventanita y proyecta */
   await page.locator('#trw [data-ctpj="frA"]').click();
-  await page.locator('#ctp_to').selectOption(lv.p1);
-  await expect(page.locator('#ctp_prev')).toContainText('Se agregan');
-  await page.locator('#ctpm [data-ctp2="ok"]').click();
+  await page.locator('#crp_to').selectOption(lv.p1);
+  await expect(page.locator('#crp_prev')).toContainText('Se programan');
+  await page.locator('#ctrm [data-crb="ok"]').click();
   await expect.poll(() => page.evaluate(p1 => ctSecs(p1, 'E', 'frA').every(a => [...S.act.values()].some(y => y.ambId === a.id)), lv.p1)).toBe(true);
   /* clic derecho en una celda: «Proyectar esta fila…» */
   const cell = await page.evaluate(() => { const x = [...S.act.values()].find(y => ctKey(y) === ctTipica()[0].row.k && csAmbIdx(S.amb.get(y.ambId)) === 0); return { name: x.name, d: x.days[0] }; });
   await page.locator(cellSel(cell.name, cell.d)).first().click({ button: 'right' });
   await page.locator('.pop [data-do="pjr"]').click();
-  await expect(page.locator('#ctpt')).toContainText('una fila');
+  await expect(page.locator('#crp_t')).toContainText('una fila');
   await page.keyboard.press('Escape');
   /* otro frente toma el tren de este: mismas separaciones, en su primer sector */
   const cp = await page.evaluate(l => { const it = ctSeedOf('frA'); return { n: it.length, min: Math.min(...it.flatMap(i => i.offs)), srcs: ctSeedSrcs('frB').map(f => f.id) }; }, lv);
@@ -950,50 +941,44 @@ test('zonas generales: Last Planner marca un piso como zona general y el selecto
   expect(errors).toEqual([]);
 });
 
-test('casco: Tren › «Sincerar desde aquí»: las filas elegidas toman del sector modelo su duración y se rehacen los sectores que siguen', async ({ page }) => {
+test('casco: Tren › «⟳ Reprogramar desde aquí» cuando un sector dura más: ese sector, los siguientes y la vista previa con choques', async ({ page }) => {
   const errors = await casco(page);
   await cargarEjemplo(page);
-  /* fila 5: su segundo sector pasa a durar dos días (así se va a ejecutar de verdad); es el sector modelo */
+  /* fila 5: su segundo sector se escribe en dos días (así se va a ejecutar de verdad) */
   const o = await page.evaluate(async () => { const R = ctRows('_'); const k = R[5].k, k6 = R[6].k; const ord = x => { const a = S.amb.get(x.ambId); return ctLvIdx('_', a) * 100 + csAmbIdx(a); };
     const g = S.sec.get(S.amb.get(ctLive().find(y => ctKey(y) === k).ambId).sectorId).grp; const row = kk => ctLive().filter(y => ctKey(y) === kk && (csSecOf(S.amb.get(y.ambId)) || {}).grp === g).sort((a, b) => ord(a) - ord(b));
     const A = row(k), B = row(k6); const M = A[1]; const d = M.days[0]; const a0 = S.amb.get(M.ambId); const n1 = ctNextAmb(a0, '_'), n2 = ctNextAmb(n1, '_');
     const id = amb => (A.find(y => y.ambId === amb.id) || {}).id;
     await fcol('acts').doc(M.id).update({ days: [d, wshift(d, 1)], qty: {} });
     U.tab = 'look'; U.lkV = 'tren'; U.week = weekOf(d); lkEdit(true); render();
-    return { k, k6, amb: a0.id, code: a0.code, m: M.id, d, prev: A[0].id, prevD: A[0].days.join(), n1: id(n1), n2: id(n2), b: B.map(y => [y.id, y.days.join()]),
-      e1: [wshift(d, 1), wshift(d, 2)].join(), e2: [wshift(d, 2), wshift(d, 3)].join(), e1b: [wshift(d, 3), wshift(d, 4)].join() }; });
+    return { k, k6, amb: a0.id, m: M.id, d, prev: A[0].id, prevD: A[0].days.join(), n1: id(n1), n2: id(n2), b: B.map(y => [y.id, y.days.join()]),
+      e1: [wshift(d, 2), wshift(d, 3)].join(), e2: [wshift(d, 4), wshift(d, 5)].join(), f1: wshift(d, 2), f2: wshift(d, 3) }; });
   await expect.poll(() => page.evaluate(o => S.act.get(o.m).days.length, o)).toBe(2);
   const snap = () => page.evaluate(() => JSON.stringify([...S.act.values()].map(y => [y.id, y.days]).sort()));
   const base = await snap();
-  /* el plan: solo la fila elegida; cada sector siguiente dura dos días y empieza según el ritmo */
-  const pl = await page.evaluate(o => { const P = ctSincPlan('_', o.amb, [o.k], { rit: 1, gap: 0 }); const af = id => (P.ops.find(z => z.id === id) || {}).after; const P3 = ctSincPlan('_', o.amb, [o.k], { rit: 3, gap: 0 }); const P0 = ctSincPlan('_', o.amb, [o.k], {});
-    return { rows: P.rows.length, dur: P.rows[0].dur, takt: P.rows[0].takt, n1: af(o.n1).days.join(), n2: af(o.n2).days.join(), m: !!af(o.m), prev: !!af(o.prev), b: o.b.some(z => !!af(z[0])), fut: P.ops.every(z => !z.after || !S.act.get(z.id) || z.after.days.filter(d => d <= todayIso()).join() === (S.act.get(z.id).days || []).filter(d => d <= todayIso()).join()),
-      n1c: af3(P3, o.n1), t0: P0.rows[0].takt, end: P.end1 >= P.end0 || true };
-    function af3(Q, id) { return (Q.ops.find(z => z.id === id) || {}).after.days.join(); } }, o);
-  expect(pl.rows).toBe(1); expect(pl.dur).toBe(2); expect(pl.takt).toBe(1);
-  expect(pl.n1).toBe(o.e1); expect(pl.n2).toBe(o.e2);
-  expect(pl.n1c).toBe(o.e1b);                    /* ritmo de 3 días: el siguiente empieza tres días hábiles después */
-  expect(pl.t0).toBeGreaterThan(0);              /* «como estaba»: lo lee de la tabla */
-  expect(pl.m).toBe(false); expect(pl.prev).toBe(false); expect(pl.b).toBe(false);   /* el modelo, el sector anterior y la otra fila no se tocan */
-  expect(pl.fut).toBe(true);                     /* hoy y lo pasado quedan igual */
-  /* sin el sector modelo en la fila: se avisa y no hay cambios */
-  expect(await page.evaluate(o => { const P = ctSincPlan('_', 'no-existe', [o.k], {}); return !!P.warn && !P.ops.length; }, o)).toBe(true);
-  /* desde el menú de la celda: ventana con vista previa, aplicar y deshacer */
+  /* el plan: ese sector dura lo que se escribió (2); los siguientes, lo de costumbre (1) o lo que se diga (2) */
+  const pl = await page.evaluate(o => { const ctx = { a0: S.amb.get(o.amb), T: o.d, ri0: 5, ris: [5] }; const go = ov => { const r = ctRpItemsR('_', ctx, ov); return ctRpPlan('_', r.items, { to: (ctLevels('_').slice(-1)[0] || {}).id }); };
+    const af = (P, id) => (P.ops.find(z => z.id === id) || {}).after; const P = go(null), P2 = go(new Map([[o.k, { m: 2 }]]));
+    return { n: P.rows[0].n, m: P.rows[0].m, n1: af(P, o.n1).days.join(), n2: af(P, o.n2).days.join(), n1b: af(P2, o.n1).days.join(), n2b: af(P2, o.n2).days.join(), mod: !!af(P, o.m), prev: !!af(P, o.prev), b: o.b.some(z => !!af(P, z[0])), keys: [...P2.keys] }; }, o);
+  expect(pl.n).toBe(2); expect(pl.m).toBe(1);
+  expect(pl.n1).toBe(o.f1); expect(pl.n2).toBe(o.f2);
+  expect(pl.n1b).toBe(o.e1); expect(pl.n2b).toBe(o.e2);
+  expect(pl.mod).toBe(false); expect(pl.prev).toBe(false); expect(pl.b).toBe(false);   /* el escrito, el sector anterior y la otra fila no se tocan */
+  /* con dos días cada sector, la fila de abajo (sin elegir) empezaría sectores antes que la fila 5: entra a la vista previa, en rojo */
+  expect(pl.keys).toContain(o.k6);
+  /* desde el menú de la celda: la receta en la tabla (ese sector, 2 días), los choques en rojo; «los siguientes: 2» y aplicar */
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
-  await page.locator('.pop [data-do="sz"]').first().click();
-  await expect(page.locator('#ctsm')).toBeVisible();
-  /* una sola celda: por defecto, todas las filas que tienen ese sector; el resultado se dibuja (modelo, lo que cambia, lo que se quita) */
-  await expect(page.locator('#cts_f')).toHaveValue('all');
-  await expect(page.locator('#cts_prev .ctsg .ctsk.m').first()).toBeVisible();
-  await page.locator('#cts_f').selectOption('sel');
-  expect(await page.locator('#cts_prev .ctsg tbody tr').count()).toBe(1);
-  expect(await page.locator('#cts_prev .ctsg .ctsk.n').count()).toBeGreaterThan(0);
-  if (SHOT) await page.screenshot({ path: SHOT + '/sinc.png' });
-  await expect(page.locator('#cts_prev')).toContainText('2 días');
-  await expect(page.locator('#cts_end')).toContainText('terminan el');
-  await page.locator('#cts_r').selectOption('1'); await page.locator('#cts_g').fill('0');
-  await page.locator('#ctsm [data-cts="ok"]').click();
-  await expect(page.locator('#ctsm')).toHaveCount(0);
+  await page.locator('.pop [data-do="rp"]').first().click();
+  await expect(page.locator('#ctrm')).toBeVisible();
+  await expect(page.locator('#crp_rows [data-crf="n"]')).toHaveValue('2');
+  await expect(page.locator('#crp_rows [data-crf="m"]')).toHaveValue('1');
+  await expect(page.locator('#crp_bad')).toHaveCount(0);
+  await page.locator('#crp_rows [data-crf="m"]').fill('2'); await page.locator('#crp_rows [data-crf="m"]').dispatchEvent('change');
+  await expect(page.locator('#crp_bad')).toContainText('antes que');
+  await expect(page.locator('#ctrm .ctsg .ctsk.x').first()).toBeVisible();
+  if (SHOT) await page.screenshot({ path: SHOT + '/reprogramar.png' });
+  await page.locator('#ctrm [data-crb="ok"]').click();
+  await expect(page.locator('#ctrm')).toHaveCount(0);
   await expect.poll(() => page.evaluate(o => S.act.get(o.n1).days.join(), o)).toBe(o.e1);
   expect(await page.evaluate(o => S.act.get(o.n2).days.join(), o)).toBe(o.e2);
   expect(await page.evaluate(o => S.act.get(o.prev).days.join(), o)).toBe(o.prevD);
