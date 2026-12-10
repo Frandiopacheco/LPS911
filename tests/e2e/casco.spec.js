@@ -977,13 +977,22 @@ test('casco: Tren › «⟳ Reprogramar desde aquí» cuando un sector dura más
   await expect(page.locator('#crp_bad')).toContainText('antes que');
   await expect(page.locator('#ctrm .ctsg .ctsk.x').first()).toBeVisible();
   if (SHOT) await page.screenshot({ path: SHOT + '/reprogramar.png' });
+  await page.locator('#crp_rows [data-crf="m"]').blur();
+  /* otra persona cambia el tren con la ventana abierta: al aplicar se recalcula, se avisa y no se pisa (Codex, 10-12-2026) */
+  const far = await page.evaluate(async o => { const f = wshift(o.d, 40); await fcol('acts').doc(o.n2).update({ days: [...S.act.get(o.n2).days, f] }); return f; }, o);
+  await expect.poll(() => page.evaluate(([o, f]) => S.act.get(o.n2).days.includes(f), [o, far])).toBe(true);
+  await page.locator('#ctrm [data-crb="ok"]').click();
+  await expect(page.locator('#ctrm')).toBeVisible();
+  await expect(page.locator('#toast')).toContainText('cambió mientras mirabas');
   await page.locator('#ctrm [data-crb="ok"]').click();
   await expect(page.locator('#ctrm')).toHaveCount(0);
   await expect.poll(() => page.evaluate(o => S.act.get(o.n1).days.join(), o)).toBe(o.e1);
   expect(await page.evaluate(o => S.act.get(o.n2).days.join(), o)).toBe(o.e2);
   expect(await page.evaluate(o => S.act.get(o.prev).days.join(), o)).toBe(o.prevD);
   expect(await page.evaluate(o => o.b.every(z => S.act.get(z[0]).days.join() === z[1]), o)).toBe(true);
+  expect(await page.evaluate(([o, f]) => S.act.get(o.n2).days.includes(f), [o, far])).toBe(false);   /* lo de la otra persona se ve en la vista previa y se rehace con todo */
   await page.evaluate(() => undo());
+  await page.evaluate(async ([o, f]) => { await fcol('acts').doc(o.n2).update({ days: S.act.get(o.n2).days.filter(d => d !== f) }); }, [o, far]);
   await expect.poll(snap).toBe(base);
   expect(errors).toEqual([]);
 });

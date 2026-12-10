@@ -120,5 +120,8 @@ test('casco: Tren › Proyectar a medio camino con el tren tipo en el pasado y u
   await expect.poll(() => rowTxt(page, 0, 8)).toBe(exp);
   /* otra vez: ya está así, no cambia nada */
   expect(await page.evaluate(() => ctProjPlan('frA', { model: 'n1', to: 'n1', gap: 0 }).ops.length)).toBe(0);
+  /* el administrador reprograma desde un día pasado (A1, hace dos días) y le pone 3 días: no se agregan días en hoy ni en el pasado (Codex) */
+  expect(await page.evaluate(o => { const r = ctRpItemsR('frA', { a0: S.amb.get(o.a[0]), T: o.y2, ri0: 0, ris: [0] }, new Map([[o.k, { n: 3 }]])); const P = ctRpPlan('frA', r.items, { to: 'n1', gap: 0 }); const t = todayIso();
+    return P.ops.every(z => { const b = ((z.before || {}).days || []).filter(d => d <= t).sort().join(), a = ((z.after || {}).days || []).filter(d => d <= t).sort().join(); return a === b; }); }, o)).toBe(true);
   expect(errors).toEqual([]);
 });
