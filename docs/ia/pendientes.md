@@ -29,6 +29,17 @@ Parte de la guía para IA (ver `CLAUDE.md`). Léela solo si tu tarea toca este t
 - **Observaciones de la Matriz (punch list, 19-11-2026; `matriz.md` «Observaciones»): YA EN PRODUCCIÓN (19-11-2026, aprobado por el dueño, PR #559 con #555–#558 por cherry-pick, sin Casco).** Pensadas para la obra en curso (decisión del dueño). Sin Casco: `matriz-obs.js` nuevo + enganches en `matriz.js`, `matriz-look.js`, `matriz-plano.js`, `lookahead.js` (insignia), `plano.js` (`ambMap` `o.pins`), `interfaz.js`, `base.js`, `auditoria.js`, CSS, reglas `mobs` (sin la sección CASCO en `produccion`) y `storage.rules`. Pasan cuando el dueño las apruebe en la copia de prueba.
 - **No van todavía:** «Traer ambientes del plano» (ya no depende de Casco desde el 17-11-2026: `plDxfLam` en `planos-dxf.js`; falta la aprobación del dueño), las láminas del plan diario desde Planos (#467) y todo Casco.
 
+## Punch list del Data Center en la Matriz (11-12-2026, conversado con el dueño; lo retoma él)
+
+El dueño trajo el Excel «PUNCH LIST - DATA CENTER» (zona crítica: 127 ítems, 12 salas, columnas Item, Sala, Sistema, Descripción, Responsable, Fecha de cierre, Estado, Observación) y preguntó si el sistema está listo. Respuesta: en lo esencial sí (observaciones de la Matriz, `matriz.md` «Observaciones», ya en producción), pero falta, **para hacer cuando el dueño lo pida** (dijo «todavía no»):
+- **Importar observaciones desde Excel** con cuadro de equivalencias (sala → ambiente, responsable → SC, sistema → tipo/actividad); hoy solo se cargan una por una.
+- Campos opcionales en `mobs` (aditivos, la obra sigue igual): **fecha de compromiso**, estado **«En proceso»** (hoy solo `ab`/`lev`/`anu`) y **nota de bloqueo** (p. ej. «pendiente aprobar formato de rótulo»; hoy iría como restricción aparte). Revisar `mobShape` en las reglas y el `hasOnly` del SC.
+- Responsable doble («ILLAPAY/GECODEM»): `mobs.sc` es uno solo; decidir con el dueño (partir en dos o un SC principal).
+- Pasar a producción los **Tipos de observación** (`matriz-obt.js`, solo en `main`): el punch se repite por sala (pintado, limpieza fina, face plate, sello cortafuego, rotulado).
+- Exporte PDF/Excel por SC (ya estaba en la fase 2 de `matriz.md`).
+- En la obra (lo revisa el dueño): las 12 salas como ambientes de la Matriz, los SC dados de alta (GECODEM, ILLAPAY, CPP 911, FRAMSA, ATIS, KUNKEL, MWF, ICR) y actividades de instalaciones especiales en el catálogo (rotulado, cableado estructurado, CCTV, aterramiento, sello cortafuego).
+- El Excel trae errores a limpiar antes de importar: «Arquietectura», «Sistema electrico» sin tilde, «CPP 912», 3 filas sin responsable, falta el ítem 11, nota del rótulo en el ítem 24 (sello cortafuego).
+
 ## Avance ya está en la obra; Casco no pasa hasta terminarlo (decidido con el dueño, 25/26-11-2026)
 
 Tras ver el análisis de abajo, el dueño decidió **no** hacer el pase completo: «Casco todavía está en proceso de implementación, a diferencia de Avance; antes de que pase a producción me gustaría primero terminarlo por completo. Solo quisiera que pase Avance».
