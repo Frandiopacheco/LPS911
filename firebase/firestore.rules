@@ -253,6 +253,48 @@ service cloud.firestore {
         || (isArea() && areaRestrOk(resource.data) && areaRestrOk(request.resource.data));
       allow delete: if isSC() && scRestrOk(resource.data);
     }
+    // Notas de una restricción (12-12-2026, docs/ia/restricciones.md «Notas»): cada nota es su propio documento, así dos notas
+    // a la vez no se pisan y Deshacer un cambio de la restricción no las toca. Las leen todos los de LPS; las agregan admin, editor,
+    // campo y las áreas; el SC, en las restricciones de su partida, a su cargo o que registró. No se editan: el autor o el
+    // administrador la quitan (arch). Borrar, solo el administrador. El administrador además escribe cualquier nota con la forma
+    // correcta (cargar un respaldo trae notas de otros autores y las ya quitadas).
+    // Las reglas de las notas están al límite de 1000 expresiones (sobre todo en Casco, donde antes se evalúa la regla general):
+    // el miembro se lee una sola vez (rnotaRol) y el administrador va primero. Revisión del asesor, 12-12-2026.
+    function rnotaAdm(d) {
+      return isAdmin() && d.keys().hasOnly(['rid', 'txt', 'by', 'n', 't', 'arch']) && d.rid is string && d.txt is string && d.by is string;
+    }
+    // t: solo tope superior (una nota escrita sin internet llega tarde); n: el nombre que se muestra, corto
+    function rnotaOk(d) {
+      return d.keys().hasOnly(['rid', 'txt', 'by', 'n', 't']) && d.rid is string && d.rid != ''
+        && d.txt is string && d.txt.size() > 0 && d.txt.size() <= 1000 && d.by == mid()
+        && d.n is string && d.n.size() <= 80 && d.t is number && d.t <= request.time.toMillis() + 600000
+        && exists(/databases/$(database)/documents/restr/$(d.rid));
+    }
+    // el SC: en lo de su partida (sc, respSc, la registró él o la actividad es suya). Un SC sin partida (scs = ['']) no anota:
+    // si no, '' in scs coincidía con toda restricción sin respSc.
+    function rnotaSc(rid, scs) {
+      let r = get(/databases/$(database)/documents/restr/$(rid)).data;
+      let a = r.get('actId', '');
+      return !('' in scs) && (r.get('sc', '') in scs || r.get('respSc', '') in scs || r.get('by', '') == mid()
+        || (a != '' && get(/databases/$(database)/documents/acts/$(a)).data.get('sc', '') in scs));
+    }
+    function rnotaRol(rid) {
+      let m = get(memberPath()).data;
+      let rl = m.get('role', '');
+      return rl in ['admin', 'editor', 'campo', 'area'] || (rl == 'sc' && rnotaSc(rid, m.get('scs', [m.get('sc', '')])));
+    }
+    // quitar: el autor pone arch una sola vez, con su propio nombre (no pisa el arch del administrador)
+    function rnotaArch(o, n) {
+      return o.by == mid() && o.get('arch', null) == null && n.diff(o).affectedKeys().hasOnly(['arch'])
+        && n.arch is map && n.arch.keys().hasOnly(['t', 'by', 'n']) && n.arch.by == mid();
+    }
+    match /rnota/{id} {
+      allow read: if lpsMember();
+      allow create: if rnotaAdm(request.resource.data)
+        || (signedIn() && rnotaOk(request.resource.data) && rnotaRol(request.resource.data.rid));
+      allow update: if rnotaAdm(request.resource.data) || (lpsMember() && rnotaArch(resource.data, request.resource.data));
+      allow delete: if isAdmin();
+    }
     // Liberaciones de calidad: las solicita el SC (de su partida), el ingeniero de producción o Calidad;
     // las programa y decide Calidad (o el editor / administrador). El SC solo pide, levanta observaciones o anula las suyas.
     match /lib/{id} {
@@ -1044,6 +1086,37 @@ service cloud.firestore {
       allow update: if (isSC_cs() && scRestrOk_cs(resource.data) && scRestrOk_cs(request.resource.data))
         || (isArea_cs() && areaRestrOk_cs(resource.data) && areaRestrOk_cs(request.resource.data));
       allow delete: if isSC_cs() && scRestrOk_cs(resource.data);
+    }
+    function rnotaAdm_cs(d) {
+      return isAdmin_cs() && d.keys().hasOnly(['rid', 'txt', 'by', 'n', 't', 'arch']) && d.rid is string && d.txt is string && d.by is string;
+    }
+    function rnotaOk_cs(d) {
+      return d.keys().hasOnly(['rid', 'txt', 'by', 'n', 't']) && d.rid is string && d.rid != ''
+        && d.txt is string && d.txt.size() > 0 && d.txt.size() <= 1000 && d.by == mid_cs()
+        && d.n is string && d.n.size() <= 80 && d.t is number && d.t <= request.time.toMillis() + 600000
+        && exists(/databases/$(database)/documents/cs_restr/$(d.rid));
+    }
+    function rnotaSc_cs(rid, scs) {
+      let r = get(/databases/$(database)/documents/cs_restr/$(rid)).data;
+      let a = r.get('actId', '');
+      return !('' in scs) && (r.get('sc', '') in scs || r.get('respSc', '') in scs || r.get('by', '') == mid_cs()
+        || (a != '' && get(/databases/$(database)/documents/cs_acts/$(a)).data.get('sc', '') in scs));
+    }
+    function rnotaRol_cs(rid) {
+      let m = get(memberPath_cs()).data;
+      let rl = m.get('role', '');
+      return rl in ['admin', 'editor', 'campo', 'area'] || (rl == 'sc' && rnotaSc_cs(rid, m.get('scs', [m.get('sc', '')])));
+    }
+    function rnotaArch_cs(o, n) {
+      return o.by == mid_cs() && o.get('arch', null) == null && n.diff(o).affectedKeys().hasOnly(['arch'])
+        && n.arch is map && n.arch.keys().hasOnly(['t', 'by', 'n']) && n.arch.by == mid_cs();
+    }
+    match /cs_rnota/{id} {
+      allow read: if modOn('cas') && (lpsMember_cs());
+      allow create: if rnotaAdm_cs(request.resource.data)
+        || (signedIn_cs() && rnotaOk_cs(request.resource.data) && rnotaRol_cs(request.resource.data.rid));
+      allow update: if rnotaAdm_cs(request.resource.data) || (lpsMember_cs() && rnotaArch_cs(resource.data, request.resource.data));
+      allow delete: if isAdmin_cs();
     }
     match /cs_lib/{id} {
       allow read: if modOn('cas') && (lpsMember_cs());

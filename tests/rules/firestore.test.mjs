@@ -1825,6 +1825,69 @@ test('lkcom: Control de proyecto, editores y admin comentan; nadie más los lee 
   await assertSucceeds(deleteDoc(doc(user(OWNER), 'lkcom/c3')));
 });
 
+// Notas de una restricción (12-12-2026): cada nota es un documento; no se editan, el autor las quita (arch); el SC solo en lo suyo
+test('rnota: notas de restricciones por rol; no se editan, se quitan; el SC solo en lo de su partida', async () => {
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'restr/r-otro'), { actId: 'x9', sc: 'c-otro', by: 'editor@obra.pe', status: 'pend', freed: '' });
+    await setDoc(doc(db, 'restr/r-resp'), { actId: 'x9', sc: 'c-otro', respSc: 'c-gabel', by: 'editor@obra.pe', status: 'pend', freed: '' });
+    await setDoc(doc(db, 'restr/r-libre'), { actId: '', grp: 'area', area: 'OT', by: 'editor@obra.pe', status: 'pend', freed: '' });
+    await setDoc(doc(db, 'members/scx@obra.pe'), { role: 'sc', name: 'SC sin partida' });
+    await setDoc(doc(db, 'cs_acts/cx1'), { name: 'Vaciado', sc: 'c-gabel', ambId: 'a1' });
+    await setDoc(doc(db, 'cs_restr/cr1'), { actId: 'cx1', by: 'editor@obra.pe', status: 'pend', freed: '' });
+    await setDoc(doc(db, 'cs_restr/cr2'), { actId: '', sc: 'c-gabel', by: 'editor@obra.pe', status: 'pend', freed: '' });
+    await setDoc(doc(db, 'cs_restr/cr3'), { actId: 'x9', sc: 'c-otro', by: 'editor@obra.pe', status: 'pend', freed: '' });
+  });
+  const N = (by, rid = 'r-ed') => ({ rid, txt: 'Llamé al proveedor, confirma el jueves', by, n: by, t: 1 });
+  // admin, editor, campo y las áreas anotan en cualquiera
+  await assertSucceeds(setDoc(doc(user(OWNER), 'rnota/n1'), N(OWNER)));
+  await assertSucceeds(setDoc(doc(user('editor@obra.pe'), 'rnota/n2'), N('editor@obra.pe', 'r-otro')));
+  await assertSucceeds(setDoc(doc(user('campo@obra.pe'), 'rnota/n3'), N('campo@obra.pe', 'r-libre')));
+  await assertSucceeds(setDoc(doc(user('ot@obra.pe'), 'rnota/n4'), N('ot@obra.pe', 'r-cal')));
+  // el SC: de su partida (sc, actividad suya, a su cargo o registrada por él), no en otras
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'rnota/s1'), N('sc@obra.pe', 'r-ed')));
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'rnota/s2'), N('sc@obra.pe', 'r-ot')));
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'rnota/s3'), N('sc@obra.pe', 'r-resp')));
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'rnota/s4'), N('sc@obra.pe', 'r-sc')));
+  await assertFails(setDoc(doc(user('sc@obra.pe'), 'rnota/s5'), N('sc@obra.pe', 'r-otro')));
+  await assertFails(setDoc(doc(user('sc@obra.pe'), 'rnota/s6'), N('sc@obra.pe', 'r-libre')));
+  // un SC sin partida asignada no anota en ninguna (antes '' coincidía con toda restricción sin respSc)
+  await assertFails(setDoc(doc(user('scx@obra.pe'), 'rnota/x1'), N('scx@obra.pe', 'r-otro')));
+  await assertFails(setDoc(doc(user('scx@obra.pe'), 'rnota/x2'), N('scx@obra.pe', 'r-libre')));
+  // en Casco el SC también anota en lo suyo (las reglas están cerca del límite de expresiones) y no en lo ajeno
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'cs_rnota/c1'), N('sc@obra.pe', 'cr1')));
+  await assertSucceeds(setDoc(doc(user('sc@obra.pe'), 'cs_rnota/c2'), N('sc@obra.pe', 'cr2')));
+  await assertFails(setDoc(doc(user('sc@obra.pe'), 'cs_rnota/c3'), N('sc@obra.pe', 'cr3')));
+  await assertSucceeds(setDoc(doc(user('ot@obra.pe'), 'cs_rnota/c4'), N('ot@obra.pe', 'cr3')));
+  // fecha en el futuro (quedaría «última» para siempre) o nombre larguísimo: no
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m5'), { ...N('editor@obra.pe'), t: Date.now() + 864e5 }));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m6'), { ...N('editor@obra.pe'), n: 'x'.repeat(81) }));
+  // lector, veedor, capataz y tareo no anotan; a nombre de otro, vacía, de una restricción que no existe o con campos extra: no
+  for (const who of ['lector@obra.pe', 'veedor@obra.pe', 'tcos@obra.pe']) await assertFails(setDoc(doc(user(who), 'rnota/x-' + who.replace(/\W/g, '')), N(who)));
+  await assertFails(setDoc(doc(cap('u_cap1'), 'rnota/x-cap'), N('u_u_cap1')));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m1'), N('campo@obra.pe')));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m2'), { ...N('editor@obra.pe'), txt: '' }));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m3'), N('editor@obra.pe', 'no-existe')));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/m4'), { ...N('editor@obra.pe'), arch: { t: 1 } }));
+  // las leen todos los de LPS; no quien solo es de tareo
+  for (const who of ['lector@obra.pe', 'sc@obra.pe', 'veedor@obra.pe', 'ot@obra.pe']) await assertSucceeds(getDoc(doc(user(who), 'rnota/n1')));
+  await assertFails(getDoc(doc(user('tcos@obra.pe'), 'rnota/n1')));
+  // no se editan; el autor (o el administrador) la quita con arch; borrar, solo el administrador
+  await assertFails(updateDoc(doc(user('editor@obra.pe'), 'rnota/n2'), { txt: 'Otro texto' }));
+  await assertFails(updateDoc(doc(user('campo@obra.pe'), 'rnota/n2'), { arch: { t: 2, by: 'campo@obra.pe', n: 'Campo' } }));
+  await assertFails(updateDoc(doc(user('editor@obra.pe'), 'rnota/n2'), { arch: { t: 2, by: 'campo@obra.pe', n: 'Editor' } }));
+  await assertFails(updateDoc(doc(user('editor@obra.pe'), 'rnota/n2'), { arch: { t: 2, by: 'editor@obra.pe', n: 'Editor', x: 'y' } }));
+  await assertSucceeds(updateDoc(doc(user('editor@obra.pe'), 'rnota/n2'), { arch: { t: 2, by: 'editor@obra.pe', n: 'Editor' } }));
+  // ya quitada: el autor no vuelve a escribir arch (no pisa al administrador)
+  await assertFails(updateDoc(doc(user('editor@obra.pe'), 'rnota/n2'), { arch: { t: 3, by: 'editor@obra.pe', n: 'Editor' } }));
+  await assertSucceeds(updateDoc(doc(user(OWNER), 'rnota/n3'), { arch: { t: 2, by: OWNER, n: 'Dueño' } }));
+  // el administrador carga notas de otros (respaldo), también ya quitadas; nadie más
+  await assertSucceeds(setDoc(doc(user(OWNER), 'rnota/b1'), { ...N('campo@obra.pe'), arch: { t: 3, by: 'campo@obra.pe', n: 'Campo' } }));
+  await assertFails(setDoc(doc(user('editor@obra.pe'), 'rnota/b2'), { ...N('editor@obra.pe'), arch: { t: 3 } }));
+  await assertFails(deleteDoc(doc(user('editor@obra.pe'), 'rnota/n4')));
+  await assertSucceeds(deleteDoc(doc(user(OWNER), 'rnota/n4')));
+});
+
 // Revisión de flujos por ambiente (oct 2026): la escriben el SC (de su partida) y los ingenieros; todos la ven
 test('revisión de flujos: el SC solo la de su partida; ingenieros todas; no se borra', async () => {
   const R = sc => ({ n: 59, amb: 'a1', sc, pid: 'p1', f: { mat: 'ok' }, st: 'ok', by: 'x', t: 1 });
