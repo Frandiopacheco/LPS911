@@ -282,7 +282,7 @@ function restrWs(X,list,sub){const p=P();const today=todayIso();
   const B={style:'thin',color:{rgb:'BFBFBF'}};const bd={top:B,bottom:B,left:B,right:B};
   const st=(o={})=>{const r={border:o.nb?undefined:bd,font:{name:'Calibri',sz:o.sz||10,bold:!!o.b,color:{rgb:o.c||'000000'}},alignment:{horizontal:o.h||'left',vertical:'center',wrapText:!!o.w}};if(o.fill)r.fill={patternType:'solid',fgColor:{rgb:o.fill}};return r};
   const ws={};const M=[];const set=(r,c,v,s)=>{ws[X.utils.encode_cell({r,c})]={v:v??'',t:typeof v==='number'?'n':'s',s:s||st()}};
-  const H=['N.º','ESTADO','PISO','CÓDIGO','AMBIENTE','ACTIVIDAD','AFECTA A','TIPO','CLASE / ÁREA','DESCRIPCIÓN','RESPONSABLE','REGISTRÓ','F. REGISTRO','REQUERIDA','LIBERADA','LIBERÓ','DÍAS DE ATRASO'];const nc=H.length;
+  const H=['N.º','ESTADO','PISO','CÓDIGO','AMBIENTE','ACTIVIDAD','AFECTA A','TIPO','CLASE / ÁREA','DESCRIPCIÓN','RESPONSABLE','REGISTRÓ','F. REGISTRO','REQUERIDA','LIBERADA','LIBERÓ','DÍAS DE ATRASO','ÚLTIMA NOTA'];const nc=H.length;
   set(0,0,'RESTRICCIONES',st({nb:true,b:true,sz:16,c:'1F3A4D'}));set(1,0,sub||'',st({nb:true,sz:10,c:'555555'}));
   [['PROYECTO',p.fullName||p.name||''],['FECHA',fmtD(today)+' '+today.slice(0,4)]].forEach(([k,v],i)=>{set(i,6,k,st({nb:true,b:true,sz:9,c:'6B7785',h:'right'}));set(i,7,v,st({nb:true,sz:10,b:i===0}))});
   const pend=list.filter(r=>r.status!=='lib'),late=pend.filter(r=>r.need&&r.need<today);
@@ -291,12 +291,12 @@ function restrWs(X,list,sub){const p=P();const today=todayIso();
   let r=hr+1;list.forEach((q,i)=>{const x=S.act.get(q.actId);const a=x&&S.amb.get(x.ambId);const pp=S.pis.get(restrPiso(q));const lib=q.status==='lib';const vl=!lib&&q.need&&q.need<today;
     const est=lib?'Liberada':vl?'Vencida':'Pendiente';const ef=lib?'E2EFDA':vl?'FCE4E4':'FFF2CC',ec=lib?'2E7D32':vl?'C62828':'7A5200';
     const atr=vl?wdist(q.need,today):lib&&q.need&&q.freed&&q.freed>q.need?wdist(q.need,q.freed):'';
-    const row=[i+1,est,pp?pp.code:'',a?a.code:'',a?a.name:'',x?x.name:(q.actId?'(ya no está en el lookahead)':''),rAff(q),q.type||'',grpOf(q)==='area'?('Otras áreas'+(q.area?' · '+q.area:'')):'Campo',q.desc||'',q.resp||'',rReg(q),q.created?fmtD(q.created):'',q.need?fmtD(q.need):'',q.freed?fmtD(q.freed):'',q.libN||'',atr];
-    row.forEach((v,c)=>set(r,c,v,c===1?st({b:true,h:'center',fill:ef,c:ec}):c===0||c===2||c===3||c>=12?st({h:'center'}):c===9?st({w:true}):st()));r++});
+    const row=[i+1,est,pp?pp.code:'',a?a.code:'',a?a.name:'',x?x.name:(q.actId?'(ya no está en el lookahead)':''),rAff(q),q.type||'',grpOf(q)==='area'?('Otras áreas'+(q.area?' · '+q.area:'')):'Campo',q.desc||'',q.resp||'',rReg(q),q.created?fmtD(q.created):'',q.need?fmtD(q.need):'',q.freed?fmtD(q.freed):'',q.libN||'',atr,typeof rnLastTxt==='function'?rnLastTxt(q.id):''];
+    row.forEach((v,c)=>set(r,c,v,c===1?st({b:true,h:'center',fill:ef,c:ec}):c===0||c===2||c===3||(c>=12&&c<=16)?st({h:'center'}):c===9||c===17?st({w:true}):st()));r++});
   if(!list.length){set(r,0,'Sin restricciones en este filtro.',st({nb:true,c:'777777'}));r++}
   ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(r-1,hr),c:nc-1}});ws['!merges']=M;
   ws['!autofilter']={ref:X.utils.encode_range({s:{r:hr,c:0},e:{r:Math.max(r-1,hr),c:nc-1}})};
-  ws['!cols']=[{wch:5},{wch:11},{wch:6},{wch:8},{wch:20},{wch:30},{wch:18},{wch:16},{wch:18},{wch:40},{wch:18},{wch:18},{wch:11},{wch:11},{wch:11},{wch:16},{wch:9}];
+  ws['!cols']=[{wch:5},{wch:11},{wch:6},{wch:8},{wch:20},{wch:30},{wch:18},{wch:16},{wch:18},{wch:40},{wch:18},{wch:18},{wch:11},{wch:11},{wch:11},{wch:16},{wch:9},{wch:44}];
   ws['!rows']=[{hpt:22}];ws['!views']=[{state:'frozen',xSplit:0,ySplit:hr+1}];return ws}
 /** hoja «PPC del SC» (semana congelada n, pisos visibles): por subcontratista el PPC bruto y el PPC del SC (sin lo que no
     dependía de él) y el detalle de cada no cumplido con su causa y quién responde. La hoja del formato de la empresa no cambia. */
