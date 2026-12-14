@@ -45,5 +45,11 @@ test('Restricciones por responsable: agrupa las pendientes, filtra uno y exporta
   await page.click('[data-rprls]');
   await expect(page.locator('#rvw [data-v=""]')).toHaveClass(/on/);
   expect(await page.evaluate(() => U.rF.who)).toBe('Oficina Técnica');
+
+  // crear una restricción desde una actividad con «Por responsable» puesto vuelve a la lista y deja escribir la fila nueva
+  await page.click('#rvw [data-v="resp"]');
+  await page.evaluate(() => { U.rF = {}; newRestr('t0'); });
+  await expect(page.locator('#rvw [data-v=""]')).toHaveClass(/on/);
+  await expect(page.locator('.ci[data-f="desc"]:focus')).toHaveCount(1);
   noErrors(errors);
 });
