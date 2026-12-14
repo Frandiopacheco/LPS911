@@ -5586,6 +5586,18 @@ body:has(#pdg) #lqm{z-index:400}body:has(#pdg) #pop{z-index:440}
 .rrkr.lib{background:var(--ok-soft);color:var(--ok)}.rrkr.pend{background:var(--warn-soft);color:var(--warn)}.rrkr.del{background:var(--accent-soft);color:var(--accent)}
 .rrar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px}.rrar .pill{min-width:110px;justify-content:center}
 .rrarn{flex:1 1 300px;min-width:0;display:flex;flex-direction:column}.rrarn b{font-size:15.5px}.rrarn small{color:var(--ink2)}.rrart{flex:0 1 320px;font-weight:500}
+/* Restricciones › Por responsable (restr-resp.js): pendientes agrupadas, con PDF y copiar */
+.rprhd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.rprhd select{min-height:36px;max-width:min(320px,80vw)}
+.rprg{padding:0;overflow:hidden}
+.rprgh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.rprsw{width:6px;align-self:stretch;border-radius:3px;flex:none}
+.rprgn{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}.rprgn h3{margin:0;font-size:18px}.rprgn .mu{font-size:13px}
+.rprgb{display:flex;flex-wrap:wrap;gap:6px}.rprgb .ib{min-height:40px}
+.rprr{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.rprr:last-child{border-bottom:0}
+.rprn{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);font-family:var(--f-mono);font-weight:600;font-size:13px}
+.rprb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.rprb>b{font-size:15px}
+.rprt{display:flex;flex-wrap:wrap;gap:5px}.rprt .pill{white-space:normal}
+.rprm{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;color:var(--ink2)}.rprm .bad{color:var(--bad)}
 /* Restricciones › notas (rnota, restr-reunion.js): la última nota bajo la restricción y el hilo en la ventanita */
 .rnl{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;max-width:100%;min-width:0;text-align:left;margin:4px 0 0;padding:5px 9px;border:0;border-left:3px solid var(--accent);border-radius:0 var(--r-ctl) var(--r-ctl) 0;background:var(--panel2);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .rnl:hover,.rnl:focus-visible{background:var(--accent-soft)}
