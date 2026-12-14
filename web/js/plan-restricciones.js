@@ -638,7 +638,10 @@ function respOpts(cur,r){const C=respChoices();cur=String(cur||'').trim();const 
    +(ar.length?`<optgroup label="Áreas">${ar.map(n=>`<option value="${esc(n)}"${sel(n)}>${esc(n)}</option>`).join('')}</optgroup>`:'')}
 function rRespSel(attrs,cur,ro,r){const bad=!respOk(cur);return`<select class="ci rresp${bad?' rbad':''}" ${attrs}${ro||''}${bad?' title="Ese nombre no está en el equipo: elige a alguien de la lista"':''}>${respOpts(cur,r)}</select>`}
 function rWho(r){return(r.status==='lib'?(r.libN||rRespN(r)):rRespN(r))||'—'}
-function rFOk(r){const F=U.rF||{};return(!F.aff||rAff(r)===F.aff)&&(!F.reg||rReg(r)===F.reg)&&(!F.who||rWho(r)===F.who)
+/* registros diarios que necesita rPosLib: desde la restricción de «No va» más antigua (máx. 60 días); también la usa «Por responsable» */
+function rPosLoad(pend){const today=todayIso();const c0=pend.filter(r=>r.via==='plan diario'&&r.created).map(r=>r.created).sort()[0];if(c0)ensureDaily(c0<addD(today,-60)?addD(today,-60):c0)}
+/* «Afecta a» y «La libera» sin distinguir mayúsculas ni tildes (como los grupos de «Por responsable», que usan fold) */
+function rFOk(r){const F=U.rF||{};return(!F.aff||fold(rAff(r))===fold(F.aff))&&(!F.reg||rReg(r)===F.reg)&&(!F.who||fold(rWho(r))===fold(F.who))
   &&(!F.c1||(r.created||'')>=F.c1)&&(!F.c2||(r.created&&r.created<=F.c2))&&(!F.l1||(r.freed&&r.freed>=F.l1))&&(!F.l2||(r.freed&&r.freed<=F.l2))}
 function rFBar(all){const F=U.rF||{};const opts=(k,fn,lbl)=>{const v=[...new Set(all.map(fn))].filter(x=>x&&x!=='—').sort((a,b)=>a.localeCompare(b,'es'));return`<label class="rfl">${lbl}<select data-rf="${k}"><option value="">Todos</option>${[...new Set([...v,F[k]].filter(Boolean))].map(o=>`<option${o===F[k]?' selected':''}>${esc(o)}</option>`).join('')}</select></label>`};
   const on=Object.values(F).some(Boolean);
@@ -659,7 +662,7 @@ function renderRestr(main){
   list.sort((a,b)=>(a.need||'9').localeCompare(b.need||'9')||String(a.created).localeCompare(String(b.created)));
   const pend=all.filter(rOpenC);
   /* C-23: las de un «No va» cuya actividad ya se ejecutó van aparte (no cuentan como vencidas) */
-  {const c0=pend.filter(r=>r.via==='plan diario'&&r.created).map(r=>r.created).sort()[0];if(c0)ensureDaily(c0<addD(today,-60)?addD(today,-60):c0)}
+  rPosLoad(pend);
   const POS=new Map();for(const r of pend){const p=rPosLib(r);if(p)POS.set(r.id,p)}
   const late=pend.filter(r=>r.need&&r.need<today&&!POS.has(r.id));
   const winEnd=weekDays(U.week+U.win-1)[5];const inWin=pend.filter(r=>{const x=S.act.get(r.actId);return x&&(x.days||[]).some(d=>d>=weekStart(U.week)&&d<=winEnd)});

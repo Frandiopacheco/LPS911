@@ -41,10 +41,16 @@ test('Restricciones por responsable: agrupa las pendientes, filtra uno y exporta
   expect(pdf.rows).toHaveLength(1);
   expect(pdf.rows[0]).toContain('Falta plano de detalle');
 
-  // «Ver en la lista» abre la lista filtrada por «La libera»
-  await page.click('[data-rprls]');
+  // «Ver en la lista» abre la lista filtrada por «La libera», sin el filtro de actividad que hubiera, y sin distinguir
+  // mayúsculas ni tildes (una con «OFICINA TECNICA» escrito a mano sale en el mismo grupo y en la lista)
+  await page.evaluate(() => { const r = S.res.get('r2'); apply([op('restr', 'r4', { ...r, desc: 'Falta memoria', resp: 'OFICINA TECNICA', actId: '' })]); U.rAct = 't0'; });
+  await page.locator('.rprg[data-rprg="oficina tecnica"] [data-rprls]').click();
   await expect(page.locator('#rvw [data-v=""]')).toHaveClass(/on/);
-  expect(await page.evaluate(() => U.rF.who)).toBe('Oficina Técnica');
+  expect(await page.evaluate(() => [U.rF.who, U.rAct])).toEqual(['Oficina Técnica', null]);
+  await expect(page.locator('.rtab .ci[data-f="desc"]')).toHaveCount(2);
+
+  // una nota con una fecha imposible (escrita a mano en la base) no rompe la pantalla
+  expect(await page.evaluate(() => rnWhen(-9e15))).toBe('');
 
   // crear una restricción desde una actividad con «Por responsable» puesto vuelve a la lista y deja escribir la fila nueva
   await page.click('#rvw [data-v="resp"]');
