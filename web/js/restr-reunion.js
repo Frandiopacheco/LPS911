@@ -71,6 +71,10 @@ async function rnArch(id){const n=RNOTA.get(id);if(!n||!rnCanArch(n))return;
 const rruSc=r=>r.sc||((S.act.get(r.actId)||{}).sc)||'';
 const rruScN=k=>k?conOf(k).name:'Sin subcontratista';
 const rruEv=r=>r&&r.rev&&r.rev.d===todayIso()?r.rev:null;
+/* responsable antes de una delegación de hoy (o null) */
+const rruPrevN=r=>{const e=rruEv(r);if(!e||e.k!=='del'||!e.prev)return null;const p=e.prev;return(p.respSc&&conHas(p.respSc)?conOf(p.respSc).name:p.resp)||''};
+/* con el filtro «La levanta» puesto, Acuerdos y su imagen lo dicen (no parezca el acta completa) */
+const rruWhoTxt=()=>{if(!RRU||RRU.who==null)return'';let n='';for(const x of rruList()){if(fold(rRespN(x)||'')===RRU.who){n=rRespN(x);break}const p=rruPrevN(x);if(p!=null&&fold(p)===RRU.who)n=p}return' · La levanta: '+(n||'sin responsable')};
 /* pendientes a la vista (mismo alcance que la lista: rol y piso) más las que se evaluaron hoy, aunque ya estén liberadas */
 function rruList(){return restrInScope().filter(r=>!rArch(r)&&(r.status!=='lib'||rruEv(r)))}
 const rruDd=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
@@ -131,10 +135,12 @@ function rruCard(o){const r=o.r,e=o.ev,x=S.act.get(r.actId);const lib=r.status==
 
 function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays(curWeek())[5];
   /* filtro «La levanta» (14-12-2026, pedido del dueño): solo lo de un responsable (fold del nombre; '' = sin responsable) */
-  const L0=rruList();const WH=new Map();for(const r of L0){const k=fold(rRespN(r)||'');const o=WH.get(k);if(o)o.n++;else WH.set(k,{k,name:rRespN(r)||'Sin responsable',n:1})}
+  /* una delegada hoy sigue a la vista del responsable anterior (para ver «Delegada a…» y poder «Cambiar») */
+  const L0=rruList();const WH=new Map();const wk=r=>{const k=[fold(rRespN(r)||'')];const p=rruPrevN(r);if(p!=null&&!k.includes(fold(p)))k.push(fold(p));return k};
+  for(const r of L0){const p=rruPrevN(r);for(const k of wk(r)){const o=WH.get(k);if(o)o.n++;else WH.set(k,{k,name:(k===fold(rRespN(r)||'')?rRespN(r):p)||'Sin responsable',n:1})}}
   if(R.who!=null&&!WH.has(R.who))R.who=null;
   const whos=[...WH.values()].sort((a,b)=>(a.k?0:1)-(b.k?0:1)||a.name.localeCompare(b.name,'es'));
-  const full=L0.filter(r=>R.who==null||fold(rRespN(r)||'')===R.who).map(r=>({r,g:rruUrg(r,today,wkEnd),ev:rruEv(r)}));
+  const full=L0.filter(r=>R.who==null||wk(r).includes(R.who)).map(r=>({r,g:rruUrg(r,today,wkEnd),ev:rruEv(r)}));
   const all=full.filter(o=>R.scope==='sem'||o.g.u<=1);
   const by=new Map();for(const o of all){const k=rruSc(o.r);if(!by.has(k))by.set(k,[]);by.get(k).push(o)}
   const scs=[...by.keys()].sort((a,b)=>(a?0:1)-(b?0:1)||rruScN(a).localeCompare(rruScN(b),'es'));
@@ -159,7 +165,7 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
     <div class="tile"><span class="k">Frenan esta semana</span><span class="v">${nF}</span><small>vencidas o con inicio hasta el sábado</small></div>
     <div class="tile"><span class="k">Evaluadas hoy</span><span class="v" style="color:var(--accent)">${evd.length} de ${all.length}</span><small>${all.length&&evd.length===all.length?'reunión completa':pl(all.length-evd.length,'falta','faltan')}</small></div></div>`;
   if(R.view==='acu'){const nk=k=>acu.filter(o=>o.ev.k===k).length;const left=all.length-evd.length;
-    h+=`<div class="card rruch"><div class="rrucn"><h3>Acuerdos de la reunión</h3><span class="s">${pl(nk('lib'),'levantada','levantadas')} · ${pl(nk('pend'),'sigue pendiente','siguen pendientes')} · ${pl(nk('del'),'delegada','delegadas')}</span></div>${acu.length?'<button type="button" class="ib pri" id="rrush" title="En el celular y la tablet abre WhatsApp; en la computadora copia la imagen para pegarla">Compartir imagen</button>':''}</div>`;
+    h+=`<div class="card rruch"><div class="rrucn"><h3>Acuerdos de la reunión${esc(rruWhoTxt())}</h3><span class="s">${pl(nk('lib'),'levantada','levantadas')} · ${pl(nk('pend'),'sigue pendiente','siguen pendientes')} · ${pl(nk('del'),'delegada','delegadas')}</span></div>${acu.length?'<button type="button" class="ib pri" id="rrush" title="En el celular y la tablet abre WhatsApp; en la computadora copia la imagen para pegarla">Compartir imagen</button>':''}</div>`;
     if(!acu.length)h+='<div class="empty">Todavía no se evaluó ninguna restricción hoy. Vuelve a «Por subcontratista» y marca cada una.</div>';
     for(const o of acu){const r=o.r,x=S.act.get(r.actId);h+=`<div class="card rrar"><span class="pill ${o.ev.k==='lib'?'ok':o.ev.k==='pend'?'warn':'neu'}">${RRU_K[o.ev.k]}</span><div class="rrarn"><b>${esc(x?x.name:r.desc||'Sin actividad')}</b><small>${esc(x?actLoc(x.id):rruScN(rruSc(r)))}${x&&r.desc?' · '+esc(r.desc):''}</small>${rnLine(r)}</div><span class="rrart">${esc(rruResTxt(r,o.ev))}</span></div>`}
     if(left)h+=`<div class="callout warnc">${pl(left,'restricción quedó sin evaluar','restricciones quedaron sin evaluar')} en esta reunión.</div>`}
@@ -232,7 +238,7 @@ function rruCanvas(acu,left){const W=1080,M=44,SCL=2,RH=64,HD=168;const rh=o=>RH
   g.fillStyle='#FFFFFF';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';
   g.fillStyle=C.mu;f(600,17);g.fillText(cut(P().name||'LPS 911',W-2*M),M,50);
   g.fillStyle=C.ink;f(700,30);g.fillText('Acuerdos de la reunión de restricciones',M,88);
-  g.fillStyle=C.mu;f(400,18);g.fillText(rruDay(todayIso())+' · '+(U.piso?(S.pis.get(U.piso)||{}).name||'':'Todos los pisos'),M,116);
+  g.fillStyle=C.mu;f(400,18);g.fillText(cut(rruDay(todayIso())+' · '+(U.piso?(S.pis.get(U.piso)||{}).name||'':'Todos los pisos')+rruWhoTxt(),W-2*M),M,116);
   const nk=k=>acu.filter(o=>o.ev.k===k).length;g.fillStyle=C.ink;f(600,18);g.fillText(nk('lib')+' levantadas · '+nk('pend')+' siguen pendientes · '+nk('del')+' delegadas',M,146);
   g.fillStyle=C.line;g.fillRect(M,HD-10,W-2*M,2);let y=HD;const TX=M+170;
   for(const o of acu){const r=o.r,x=S.act.get(r.actId);g.fillStyle=C[o.ev.k];f(700,16);g.fillText(RRU_K[o.ev.k],M,y+26);
