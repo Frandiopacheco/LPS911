@@ -649,6 +649,15 @@ function rFBar(all){const F=U.rF||{};const opts=(k,fn,lbl)=>{const v=[...new Set
     <label class="rfl">Registrada<span><input type="date" data-rf="c1" value="${esc(F.c1||'')}" aria-label="Registrada desde"> – <input type="date" data-rf="c2" value="${esc(F.c2||'')}" aria-label="Registrada hasta"></span></label>
     <label class="rfl">Liberada<span><input type="date" data-rf="l1" value="${esc(F.l1||'')}" aria-label="Liberada desde"> – <input type="date" data-rf="l2" value="${esc(F.l2||'')}" aria-label="Liberada hasta"></span></label>
     ${on?'<button class="ib" id="rfclr">Quitar filtros</button>':''}</div>`}
+/* guarda un campo de una restricción (data-r / data-f); lo usan la lista y «Por responsable» (restr-resp.js) */
+/* Liberar hoy / Reabrir */
+function rTogLib(id){const r=S.res.get(id);if(!r||!rCanLib(r))return;const lib=r.status==='lib';apply([op('restr',r.id,{...r,status:lib?'pend':'lib',freed:lib?'':todayIso(),libBy:lib?'':me.email,libN:lib?'':(me.name||me.email)})],lib?'Restricción reabierta':'Restricción liberada')}
+function rFieldSave(t){const r=S.res.get(t.dataset.r);if(!r||!rCanEd(r))return;const f=t.dataset.f;if(SCK()&&(f==='status'||f==='freed'))return;if(AREA()&&(f==='grp'||f==='area'))return;const n={...r,[f]:t.value};if(f==='resp'&&t.value&&!respOk(t.value)&&t.value!==r.resp&&t.value!==rRespN(r)){toast('Elige al responsable de la lista del equipo.');render();return}
+  if(f==='resp'){const rs=respScOf(t.value);if(rs)n.respSc=rs;else delete n.respSc}
+  if(SCK()&&f==='actId'){const x=S.act.get(t.value);if(!x||!myScsI().includes(x.sc)){toast('Elige una actividad de tu partida.');render();return}n.sc=x.sc}if(f==='grp'&&t.value==='campo')n.area='';
+  if(f==='status'&&t.value==='lib'&&!r.freed)n.freed=todayIso();if(f==='status'&&t.value==='pend')n.freed='';if(f==='freed'&&t.value)n.status='lib';if(f==='freed'&&!t.value&&r.status==='lib')n.status='pend';if(f==='freed'&&t.value&&t.value>todayIso()){toast('La fecha de liberación no puede ser futura.');render();return}
+  if(n.status==='lib'&&r.status!=='lib'){n.libBy=me.email;n.libN=me.name||me.email}if(n.status!=='lib'&&r.status==='lib'){n.libBy='';n.libN=''}if(f==='actId'&&t.value)n.pisoId=pisoOfAct(t.value);
+  t.dataset.o=t.value;apply([op('restr',r.id,rLogged(r,n))])}
 function renderRestr(main){
   ensureRnota(); /* notas de las restricciones (restr-reunion.js) */
   if(RRU){rruRender(main);return} /* modo reunión (restr-reunion.js) */
@@ -730,7 +739,7 @@ function renderRestr(main){
     const b=e.target.closest('[data-rdel]');if(b){const r=S.res.get(b.dataset.rdel);if(!r||!rCanDel(r))return;(async()=>{if(!await uiAsk({title:'¿Eliminar esta restricción?',text:canWrite&&!PM()?'Va a la Papelera (Configuración): desde ahí se puede restaurar.':'',ok:'Eliminar',tone:'danger'}))return;apply([arc('restr',r.id)],'Restricción eliminada')})();return} /* auditoría 09/10: eliminar = archivar (Papelera), nunca borrar; sus fotos se conservan */
     const pl_=e.target.closest('[data-rposlib]');if(pl_){const r=S.res.get(pl_.dataset.rposlib);if(!r||!rCanLib(r)||r.status==='lib')return;const d=pl_.dataset.d||todayIso();
       apply([op('restr',r.id,{...r,status:'lib',freed:d,libBy:me.email,libN:me.name||me.email})],`Restricción liberada al ${fmtD(d)}`);return}
-    const tg=e.target.closest('[data-rtog]');if(tg){const r=S.res.get(tg.dataset.rtog);if(!r||!rCanLib(r))return;const lib=r.status==='lib';apply([op('restr',r.id,{...r,status:lib?'pend':'lib',freed:lib?'':todayIso(),libBy:lib?'':me.email,libN:lib?'':(me.name||me.email)})],lib?'Restricción reabierta':'Restricción liberada');return}
+    const tg=e.target.closest('[data-rtog]');if(tg){rTogLib(tg.dataset.rtog);return}
     const rn=e.target.closest('[data-rnota]');if(rn){rnOpen(rn,rn.dataset.rnota);return}
     const rg=e.target.closest('[data-rgo]');if(rg){gotoAct(rg.dataset.rgo);return}
     const rm=e.target.closest('[data-rmap]');if(rm){gotoPlano(rm.dataset.rmap);return}
@@ -742,12 +751,7 @@ function renderRestr(main){
       try{toast('Comprimiendo foto…');const data=await shrinkPhoto(f);const fid=uid('f');FOTO.set(fid,data);
         await fcol('fotos').doc(fid).set({data,restrId:r.id,pisoId:restrPiso(r)||'',by:me.email,ts:NOW()});
         const r2=S.res.get(r.id)||r;apply([op('restr',r.id,{...r2,photos:[...(r2.photos||[]),fid]})]);toast(`Foto agregada (${Math.round(data.length*.75/1024)} KB)`)}catch(err){toast('No se pudo guardar la foto: '+(err.code||err.message))}return}
-    if(!t.dataset.r)return;const r=S.res.get(t.dataset.r);if(!r||!rCanEd(r))return;const f=t.dataset.f;if(SCK()&&(f==='status'||f==='freed'))return;if(AREA()&&(f==='grp'||f==='area'))return;const n={...r,[f]:t.value};if(f==='resp'&&t.value&&!respOk(t.value)&&t.value!==r.resp&&t.value!==rRespN(r)){toast('Elige al responsable de la lista del equipo.');render();return}
-    if(f==='resp'){const rs=respScOf(t.value);if(rs)n.respSc=rs;else delete n.respSc}
-    if(SCK()&&f==='actId'){const x=S.act.get(t.value);if(!x||!myScsI().includes(x.sc)){toast('Elige una actividad de tu partida.');render();return}n.sc=x.sc}if(f==='grp'&&t.value==='campo')n.area='';
-    if(f==='status'&&t.value==='lib'&&!r.freed)n.freed=todayIso();if(f==='status'&&t.value==='pend')n.freed='';if(f==='freed'&&t.value)n.status='lib';if(f==='freed'&&!t.value&&r.status==='lib')n.status='pend';if(f==='freed'&&t.value&&t.value>todayIso()){toast('La fecha de liberación no puede ser futura.');render();return}
-    if(n.status==='lib'&&r.status!=='lib'){n.libBy=me.email;n.libN=me.name||me.email}if(n.status!=='lib'&&r.status==='lib'){n.libBy='';n.libN=''}if(f==='actId'&&t.value)n.pisoId=pisoOfAct(t.value);
-    t.dataset.o=t.value;apply([op('restr',r.id,rLogged(r,n))])};
+    if(t.dataset.r)rFieldSave(t)};
   main.onfocusin=e=>{if(e.target.dataset&&e.target.dataset.alz)actFill(e.target);if(e.target.classList.contains('ci'))e.target.dataset.o=e.target.value};
   main.onmousedown=e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.dataset.alz)actFill(t)};
   /* auditoría REN-06: escucha pasiva (no frena el desplazamiento táctil) y solo actúa en Restricciones: #main se reutiliza en las

@@ -6,6 +6,7 @@
    (restrInScope) y Campo / Otras áreas (U.rgrp). U.rView / U.rBy se guardan en saveUI; el grupo elegido (RPR_SEL), solo en la sesión.
    Parte de la app: index.html carga los archivos de js/ en orden y todos comparten las mismas variables globales. */
 let RPR_SEL=null; /* clave del grupo elegido; null = todos */
+const RPR_ED=new Set(); /* filas abiertas para editar (solo la sesión) */
 const rprBy=()=>U.rBy==='sc'?'sc':'resp';
 const rprKey=(r,by)=>by==='sc'?rruSc(r):fold(rRespN(r)||'');
 /* grupos de pendientes → [{k,name,color,L:[{r,u,pos}],late,soon,cl}] (Sin responsable / Sin subcontratista al final) */
@@ -40,7 +41,7 @@ function rprRender(main){rByNames();const by=rprBy();const G=rprGroups();if(RPR_
       h+=`<div class="rprr"><span class="rprn">${i+1}</span><div class="rprb"><div class="rprt"><span class="pill ${rprUrgK(o)}">${esc(rprUrgT(o))}</span>${r.type?`<span class="pill neu">${esc(r.type)}</span>`:''}${rCompMoves(r)?`<span class="pill neu">${rMovTxt(rCompMoves(r))}</span>`:''}</div>
         <b>${x?esc(x.name):'<span class="mu">Sin actividad</span>'}</b>${x?`<span class="rloc">${esc(rprLoc(x.id))} <button type="button" class="lnkb" data-rgo="${x.id}">Ver en el lookahead ↗</button></span>`:''}
         <div><span class="mu">Qué falta: </span>${esc(r.desc||'(sin descripción)')}${r.obsAs?` <span class="mu">· Obs. del área: </span>${esc(r.obsAs)}`:''}</div>
-        <div class="rprm"><span>${esc(rprOther(r,by))}</span><span>Requerida <b>${r.need?fmtD(r.need):'—'}</b></span><span${rCompLate(r)?` class="bad" title="${RCLTIP}"`:''}>Compromiso <b>${r.comp?fmtD(r.comp):'sin fecha'}</b></span></div>${rnLine(r)}</div></div>`});
+        <div class="rprm"><span>${esc(rprOther(r,by))}</span><span>Requerida <b>${r.need?fmtD(r.need):'—'}</b></span><span${rCompLate(r)?` class="bad" title="${RCLTIP}"`:''}>Compromiso <b>${r.comp?fmtD(r.comp):'sin fecha'}</b></span></div>${rnLine(r)}${rprEdit(r)}</div></div>`});
     h+='</section>'}
   h+='</div></div>';main.innerHTML=h;
   rprViewBind(main);
@@ -51,12 +52,27 @@ function rprRender(main){rByNames();const by=rprBy();const G=rprGroups();if(RPR_
   main.onclick=e=>{const t=e.target;
     const rn=t.closest('[data-rnota]');if(rn){rnOpen(rn,rn.dataset.rnota);return}
     const rg=t.closest('[data-rgo]');if(rg){gotoAct(rg.dataset.rgo);return}
+    const ed=t.closest('[data-rpred]');if(ed){const id=ed.dataset.rpred;RPR_ED.has(id)?RPR_ED.delete(id):RPR_ED.add(id);render();return}
+    const tg=t.closest('[data-rtog]');if(tg){rTogLib(tg.dataset.rtog);return}
     const cp=t.closest('[data-rprcp]');if(cp){const g=G.find(o=>o.k===cp.dataset.rprcp);if(g)toCopy(rprTxt(g,by),'Lista copiada: pégala en WhatsApp.');return}
     const pf=t.closest('[data-rprpdf]');if(pf){const g=G.find(o=>o.k===pf.dataset.rprpdf);if(g)rprPdf([g],pf);return}
     const ls=t.closest('[data-rprls]');if(ls){const g=G.find(o=>o.k===ls.dataset.rprls);if(!g)return;
       /* la lista filtra por nombre (sin mayúsculas ni tildes) y sin los filtros de actividad o de «no ejecutada» que hubiera: «La libera» (rWho) o «Afecta a» (rAff) */
       U.rF=by==='sc'?{aff:g.k?g.name:'—'}:{who:g.k?g.name:'—'};U.rAct=null;RVEN=false;U.rView='';U.rfilter='pend';U.rLim=0;saveUI();render()}};
-  main.onchange=null}
+  /* los campos se guardan igual que en la lista (rFieldSave, plan-restricciones.js) */
+  main.onchange=e=>{const t=e.target;if(t.dataset&&t.dataset.r)rFieldSave(t)};
+  main.onfocusin=e=>{if(e.target.classList&&e.target.classList.contains('ci'))e.target.dataset.o=e.target.value}}
+
+/* botones de la fila y, abierta, los campos que se corrigen en la reunión (lo demás, en la lista) */
+function rprEdit(r){const ce=rCanEd(r),cl=rCanLib(r);if(!ce&&!cl)return'';const op_=ce&&RPR_ED.has(r.id);
+  const fk=f=>`data-r="${r.id}" data-f="${f}" data-fk="r:${r.id}:${f}"`;
+  const bt=`<div class="rprbt">${cl?`<button type="button" class="ib pri" data-rtog="${r.id}">Liberar hoy</button>`:''}${ce?`<button type="button" class="ib" data-rpred="${r.id}" aria-expanded="${op_}">${op_?'Listo':'Editar'}</button>`:''}</div>`;
+  if(!op_)return bt;
+  return`<div class="rf rpref"><label>Qué falta<input class="ci" ${fk('desc')} value="${esc(r.desc||'')}" placeholder="¿Qué falta liberar?"></label>
+    <label>Responsable${rRespSel(fk('resp'),rRespN(r),'',r)}</label>
+    <label>Fecha requerida<input class="ci" type="date" ${fk('need')} value="${esc(r.need||'')}"></label>
+    <label>Compromiso del área (AS)<input class="ci" type="date" ${fk('comp')} value="${esc(r.comp||'')}"></label>
+    <label>Observaciones del área (AS)<input class="ci" ${fk('obsAs')} value="${esc(r.obsAs||'')}" placeholder="Impedimento para levantarla, comentarios…"></label></div>`+bt}
 
 /* selector Lista | Por responsable (va en la cabecera de las dos vistas) */
 const rprViewSeg=()=>`<span class="seg" id="rvw"><button data-v="" class="${U.rView==='resp'?'':'on'}">Lista</button><button data-v="resp" class="${U.rView==='resp'?'on':''}" title="Pendientes agrupadas por responsable o subcontratista, con PDF">Por responsable</button></span>`;

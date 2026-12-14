@@ -59,3 +59,38 @@ test('Restricciones por responsable: agrupa las pendientes, filtra uno y exporta
   await expect(page.locator('.ci[data-f="desc"]:focus')).toHaveCount(1);
   noErrors(errors);
 });
+
+test('Por responsable: se edita y se libera desde la vista; la Reunión filtra por quien la levanta', async ({ page }) => {
+  const errors = await openApp(page, { tab: 'restr' });
+  await page.evaluate(() => { const r = S.res.get('r1'); apply([op('restr', 'r2', { ...r, desc: 'Falta plano de detalle', resp: 'Oficina Técnica' })]); });
+  await page.click('#rvw [data-v="resp"]');
+  // editar: compromiso y responsable se guardan (con su historial) y la fila pasa al otro grupo
+  await page.locator('.rprg[data-rprg="sc tarrajeo"] [data-rpred]').click();
+  const comp = await page.evaluate(() => wshift(todayIso(), 3));
+  await page.locator('.rpref [data-f="comp"]').fill(comp);
+  await page.locator('.rpref [data-f="comp"]').dispatchEvent('change');
+  await expect.poll(() => page.evaluate(() => window.__dbGet('restr', 'r1').comp)).toBe(comp);
+  const to = await page.evaluate(() => { const s = document.querySelector('.rpref [data-f="resp"]'); return [...s.options].map(o => o.value).find(v => v && v !== s.value); });
+  await page.selectOption('.rpref [data-f="resp"]', to);
+  await expect.poll(() => page.evaluate(() => window.__dbGet('restr', 'r1').resp)).toBe(to);
+  expect((await page.evaluate(() => window.__dbGet('restr', 'r1').clog)).some(e => e.k === 'resp' && e.a === to)).toBe(true);
+  await page.evaluate(to => { const r = S.res.get('r1'); apply([op('restr', 'r1', { ...r, resp: 'Oficina Técnica' })]); }, to);
+  await expect(page.locator('.rprg')).toHaveCount(1);
+  // liberar hoy
+  await page.locator('[data-rtog="r2"]').click();
+  await expect.poll(() => page.evaluate(() => window.__dbGet('restr', 'r2').status)).toBe('lib');
+  await expect(page.locator('.rprr')).toHaveCount(1);
+
+  // Reunión: «La levanta» deja solo las de ese responsable
+  await page.evaluate(() => { const r = S.res.get('r1'); apply([op('restr', 'r3', { ...r, desc: 'Falta andamio', resp: 'SC TARRAJEO', comp: '' })]); });
+  await page.click('#rvw [data-v=""]');
+  await page.click('#rrun');
+  await expect(page.locator('.rrk')).toHaveCount(2);
+  const ot = await page.locator('#rruwho option', { hasText: 'Oficina Técnica' }).getAttribute('value');
+  await page.selectOption('#rruwho', ot);
+  await expect(page.locator('.rrk')).toHaveCount(1);
+  await expect(page.locator('.rrk')).toContainText('Falta arena fina');
+  await page.selectOption('#rruwho', '');
+  await expect(page.locator('.rrk')).toHaveCount(2);
+  noErrors(errors);
+});

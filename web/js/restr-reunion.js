@@ -8,7 +8,7 @@
 let RRU=null;
 const RRU_K={lib:'Se levantó',pend:'Sigue pendiente',del:'Delegada'},RRU_O={lib:0,pend:1,del:2};
 const rruCan=()=>!!me&&!SCK()&&me.role!=='capataz';
-function rruStart(){if(!rruCan())return;RRU={sc:null,scope:'sem',view:'sc',ask:null,zoom:1,foc:null,plan:innerWidth>=1100,ph:null};requestRender()}
+function rruStart(){if(!rruCan())return;RRU={sc:null,scope:'sem',view:'sc',ask:null,zoom:1,foc:null,plan:innerWidth>=1100,ph:null,who:null};requestRender()}
 function rruStop(){RRU=null;requestRender()}
 
 /* ---------- historial del compromiso (también lo llena la lista de Restricciones) ---------- */
@@ -130,7 +130,11 @@ function rruCard(o){const r=o.r,e=o.ev,x=S.act.get(r.actId);const lib=r.status==
     ${foot}</article>`}
 
 function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays(curWeek())[5];
-  const full=rruList().map(r=>({r,g:rruUrg(r,today,wkEnd),ev:rruEv(r)}));
+  /* filtro «La levanta» (14-12-2026, pedido del dueño): solo lo de un responsable (fold del nombre; '' = sin responsable) */
+  const L0=rruList();const WH=new Map();for(const r of L0){const k=fold(rRespN(r)||'');const o=WH.get(k);if(o)o.n++;else WH.set(k,{k,name:rRespN(r)||'Sin responsable',n:1})}
+  if(R.who!=null&&!WH.has(R.who))R.who=null;
+  const whos=[...WH.values()].sort((a,b)=>(a.k?0:1)-(b.k?0:1)||a.name.localeCompare(b.name,'es'));
+  const full=L0.filter(r=>R.who==null||fold(rRespN(r)||'')===R.who).map(r=>({r,g:rruUrg(r,today,wkEnd),ev:rruEv(r)}));
   const all=full.filter(o=>R.scope==='sem'||o.g.u<=1);
   const by=new Map();for(const o of all){const k=rruSc(o.r);if(!by.has(k))by.set(k,[]);by.get(k).push(o)}
   const scs=[...by.keys()].sort((a,b)=>(a?0:1)-(b?0:1)||rruScN(a).localeCompare(rruScN(b),'es'));
@@ -145,6 +149,7 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
    <header class="rruh"><div class="rruht"><h2>Restricciones · Reunión</h2><span>Semana ${curWeek()} · ${esc(rruDay(today))} · ${pisoLabel()}</span></div>
     <span class="seg" id="rruv"><button data-v="sc" class="${R.view==='sc'?'on':''}">Por subcontratista</button><button data-v="acu" class="${R.view==='acu'?'on':''}">Acuerdos (${acu.length})</button></span>
     <span class="seg" id="rrus" title="Semanal: todas las pendientes. Diaria: solo las vencidas y las que frenan esta semana."><button data-s="sem" class="${R.scope==='sem'?'on':''}">Semanal</button><button data-s="dia" class="${R.scope==='dia'?'on':''}">Diaria</button></span>
+    <label class="rfl rruw">La levanta<select id="rruwho" aria-label="Filtrar por responsable"><option value="">Todos</option>${whos.map(w=>`<option value="w:${esc(w.k)}"${w.k===R.who?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></label>
     <button type="button" class="ib${R.plan?' on':''}" data-rplan aria-pressed="${!!R.plan}" title="Muestra a la derecha el plano del piso con la ubicación de la actividad de la restricción elegida">▦ Plano</button><span class="rruz"><button type="button" class="ib" data-rz="-1" aria-label="Letra más chica">A−</button><button type="button" class="ib" data-rz="1" aria-label="Letra más grande">A+</button></span>
     <button type="button" class="ib pri" id="rrux" title="Volver a la lista de restricciones">Salir ✕</button></header>
    <div class="tiles">
@@ -194,7 +199,9 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
     const im=q('.rph img[data-ph]');if(im&&im.src&&im.src.startsWith('data:')){lightbox(im.src);return}
     /* tocar una tarjeta (fuera de sus botones) la ubica en el plano */
     if(R.plan&&(b=q('[data-rrk]'))&&!q('button,a,select,input,label')&&R.foc!==b.dataset.rrk){R.foc=b.dataset.rrk;render()}};
-  main.onchange=e=>{const t=e.target;if(!R.ask)return;
+  main.onchange=e=>{const t=e.target;
+    if(t.id==='rruwho'){const v=t.value;R.who=v.startsWith('w:')?v.slice(2):null;R.ask=null;R.sc=null;render();return}
+    if(!R.ask)return;
     if(t.dataset.rto!=null){R.ask.to=t.value;return}
     if(t.dataset.rdatein!=null&&t.value){const sel=main.querySelector('[data-rto]');rruMark(R.ask.id,R.ask.k,{comp:t.value,to:sel?sel.value:R.ask.to})}};
 }
