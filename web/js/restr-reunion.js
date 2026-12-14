@@ -36,7 +36,8 @@ const rnMe=()=>String(me&&me.email||'').toLowerCase();
 function rnOf(rid){if(RNX.k!==RNV){const m=new Map();for(const n of RNOTA.values()){if(n.arch||!n.rid)continue;const L=m.get(n.rid);if(L)L.push(n);else m.set(n.rid,[n])}
     for(const L of m.values())L.sort((a,b)=>(a.t||0)-(b.t||0));RNX={k:RNV,m}}return RNX.m.get(rid)||[]}
 const rnLast=rid=>{const L=rnOf(rid);return L[L.length-1]||null};
-const rnWhen=t=>t?fmtD(ldt(t))+' '+hhmm(t):'';
+/* una fecha imposible (escrita a mano en la base) no debe romper la pantalla: ldt lanzaría RangeError */
+const rnWhen=t=>{const v=+t;return v>0&&v<8.64e15?fmtD(ldt(v))+' '+hhmm(v):''};
 /** texto de la última nota para los exportes: «dd/mm hh:mm · Autor: texto» */
 const rnLastTxt=rid=>{const n=rnLast(rid);return n?rnWhen(n.t)+' · '+(n.n||n.by||'')+': '+n.txt:''};
 /** ¿puede agregar notas a esta restricción? (lo mismo que las reglas) */

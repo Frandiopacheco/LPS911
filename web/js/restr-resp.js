@@ -9,8 +9,9 @@ let RPR_SEL=null; /* clave del grupo elegido; null = todos */
 const rprBy=()=>U.rBy==='sc'?'sc':'resp';
 const rprKey=(r,by)=>by==='sc'?rruSc(r):fold(rRespN(r)||'');
 /* grupos de pendientes → [{k,name,color,L:[{r,u,pos}],late,soon,cl}] (Sin responsable / Sin subcontratista al final) */
-function rprGroups(){const by=rprBy();const today=todayIso();const wkEnd=weekDays(curWeek())[5];const G=new Map();
-  for(const r of restrInScope()){if(!rOpenC(r)||(U.rgrp&&grpOf(r)!==U.rgrp))continue;const k=rprKey(r,by);let g=G.get(k);
+function rprGroups(){const by=rprBy();const today=todayIso();const wkEnd=weekDays(curWeek())[5];const G=new Map();const all=restrInScope();
+  rPosLoad(all.filter(rOpenC)); /* sin esto, al entrar directo aquí una ya ejecutada contaba como vencida */
+  for(const r of all){if(!rOpenC(r)||(U.rgrp&&grpOf(r)!==U.rgrp))continue;const k=rprKey(r,by);let g=G.get(k);
     if(!g){g={k,name:by==='sc'?rruScN(k):(rRespN(r)||'Sin responsable'),color:by==='sc'&&k?conOf(k).color:'',L:[],late:0,soon:0,cl:0};G.set(k,g)}
     const pos=rPosLib(r);const u=rruUrg(r,today,wkEnd);g.L.push({r,u,pos});if(u.u===0&&!pos)g.late++;else if(u.u===1)g.soon++;if(rCompLate(r))g.cl++}
   for(const g of G.values())g.L.sort((a,b)=>a.u.u-b.u.u||(a.r.need||'9').localeCompare(b.r.need||'9')||String(a.r.created||'').localeCompare(String(b.r.created||'')));
@@ -53,8 +54,8 @@ function rprRender(main){rByNames();const by=rprBy();const G=rprGroups();if(RPR_
     const cp=t.closest('[data-rprcp]');if(cp){const g=G.find(o=>o.k===cp.dataset.rprcp);if(g)toCopy(rprTxt(g,by),'Lista copiada: pégala en WhatsApp.');return}
     const pf=t.closest('[data-rprpdf]');if(pf){const g=G.find(o=>o.k===pf.dataset.rprpdf);if(g)rprPdf([g],pf);return}
     const ls=t.closest('[data-rprls]');if(ls){const g=G.find(o=>o.k===ls.dataset.rprls);if(!g)return;
-      /* la lista filtra por nombre: «La libera» (rWho) o «Afecta a» (rAff) */
-      U.rF=by==='sc'?{aff:g.k?g.name:'—'}:{who:g.k?g.name:'—'};U.rView='';U.rfilter='pend';U.rLim=0;saveUI();render()}};
+      /* la lista filtra por nombre (sin mayúsculas ni tildes) y sin los filtros de actividad o de «no ejecutada» que hubiera: «La libera» (rWho) o «Afecta a» (rAff) */
+      U.rF=by==='sc'?{aff:g.k?g.name:'—'}:{who:g.k?g.name:'—'};U.rAct=null;RVEN=false;U.rView='';U.rfilter='pend';U.rLim=0;saveUI();render()}};
   main.onchange=null}
 
 /* selector Lista | Por responsable (va en la cabecera de las dos vistas) */
