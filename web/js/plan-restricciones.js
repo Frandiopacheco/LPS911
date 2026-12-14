@@ -589,7 +589,7 @@ function newRestr(actId){const x=actId&&S.act.get(actId);if(SCK()&&(!x||!myScsI(
   /* una actividad que el SC solo propuso aún no existe en el lookahead oficial: la base no aceptaría su restricción */
   if(SCK()&&actId){const off=ACT_OFF&&S.act._pm?ACT_OFF:S.act;if(!off.has(actId)){toast('Esta actividad todavía es una propuesta: podrás registrar su restricción cuando el ingeniero responsable la apruebe.');return}}if(AREA()&&!me.area){toast('Pide al administrador que te asigne un área en Equipo.');return}const id=uid('res');rOpen.add(id);
   apply([op('restr',id,{id,actId:actId||'',pisoId:actId?pisoOfAct(actId):(U.piso||''),type:(P().restrTypes||[])[0]||'',desc:'',resp:x?conOf(x.sc).name:'',...(x&&x.sc?{respSc:x.sc}:{}),need:x?actStats(x).ini:'',freed:'',status:'pend',created:todayIso(),...(x?{sc:x.sc}:{}),...(AREA()?{grp:'area',area:me.area,resp:me.area}:{}),by:me.email,byName:me.name||''})],'Restricción creada');
-  RRU=null;U.tab='restr';U.rfilter='pend';U.rAct=null;render();focusLater(`.ci[data-r="${id}"][data-f="desc"]`)}
+  RRU=null;U.rView='';U.tab='restr';U.rfilter='pend';U.rAct=null;render();focusLater(`.ci[data-r="${id}"][data-f="desc"]`)}
 /* el selector de actividad de cada restricción trae solo la elegida y se llena al abrirlo:
    armar miles de opciones por fila era lo que hacía lenta la pestaña */
 function actOne(aid){const x=aid&&S.act.get(aid);if(!x)return aid?`<option value="${esc(aid)}" selected>(actividad eliminada)</option>`:'<option value="">— Sin actividad —</option>';
@@ -638,7 +638,10 @@ function respOpts(cur,r){const C=respChoices();cur=String(cur||'').trim();const 
    +(ar.length?`<optgroup label="Áreas">${ar.map(n=>`<option value="${esc(n)}"${sel(n)}>${esc(n)}</option>`).join('')}</optgroup>`:'')}
 function rRespSel(attrs,cur,ro,r){const bad=!respOk(cur);return`<select class="ci rresp${bad?' rbad':''}" ${attrs}${ro||''}${bad?' title="Ese nombre no está en el equipo: elige a alguien de la lista"':''}>${respOpts(cur,r)}</select>`}
 function rWho(r){return(r.status==='lib'?(r.libN||rRespN(r)):rRespN(r))||'—'}
-function rFOk(r){const F=U.rF||{};return(!F.aff||rAff(r)===F.aff)&&(!F.reg||rReg(r)===F.reg)&&(!F.who||rWho(r)===F.who)
+/* registros diarios que necesita rPosLib: desde la restricción de «No va» más antigua (máx. 60 días); también la usa «Por responsable» */
+function rPosLoad(pend){const today=todayIso();const c0=pend.filter(r=>r.via==='plan diario'&&r.created).map(r=>r.created).sort()[0];if(c0)ensureDaily(c0<addD(today,-60)?addD(today,-60):c0)}
+/* «Afecta a» y «La libera» sin distinguir mayúsculas ni tildes (como los grupos de «Por responsable», que usan fold) */
+function rFOk(r){const F=U.rF||{};return(!F.aff||fold(rAff(r))===fold(F.aff))&&(!F.reg||rReg(r)===F.reg)&&(!F.who||fold(rWho(r))===fold(F.who))
   &&(!F.c1||(r.created||'')>=F.c1)&&(!F.c2||(r.created&&r.created<=F.c2))&&(!F.l1||(r.freed&&r.freed>=F.l1))&&(!F.l2||(r.freed&&r.freed<=F.l2))}
 function rFBar(all){const F=U.rF||{};const opts=(k,fn,lbl)=>{const v=[...new Set(all.map(fn))].filter(x=>x&&x!=='—').sort((a,b)=>a.localeCompare(b,'es'));return`<label class="rfl">${lbl}<select data-rf="${k}"><option value="">Todos</option>${[...new Set([...v,F[k]].filter(Boolean))].map(o=>`<option${o===F[k]?' selected':''}>${esc(o)}</option>`).join('')}</select></label>`};
   const on=Object.values(F).some(Boolean);
@@ -647,7 +650,9 @@ function rFBar(all){const F=U.rF||{};const opts=(k,fn,lbl)=>{const v=[...new Set
     <label class="rfl">Liberada<span><input type="date" data-rf="l1" value="${esc(F.l1||'')}" aria-label="Liberada desde"> – <input type="date" data-rf="l2" value="${esc(F.l2||'')}" aria-label="Liberada hasta"></span></label>
     ${on?'<button class="ib" id="rfclr">Quitar filtros</button>':''}</div>`}
 function renderRestr(main){
+  ensureRnota(); /* notas de las restricciones (restr-reunion.js) */
   if(RRU){rruRender(main);return} /* modo reunión (restr-reunion.js) */
+  if(U.rView==='resp'){rprRender(main);return} /* pendientes por responsable, con PDF (restr-resp.js) */
   rByNames();const today=todayIso();const all=restrInScope();const types=P().restrTypes||[];
   const aw=n=>{const x=S.act.get(n);return x&&actStats(x).ini?weekOf(actStats(x).ini):null};
   let list=all.filter(r=>U.rfilter==='all'||(U.rfilter==='pend'?r.status!=='lib':r.status==='lib'));
@@ -657,13 +662,13 @@ function renderRestr(main){
   list.sort((a,b)=>(a.need||'9').localeCompare(b.need||'9')||String(a.created).localeCompare(String(b.created)));
   const pend=all.filter(rOpenC);
   /* C-23: las de un «No va» cuya actividad ya se ejecutó van aparte (no cuentan como vencidas) */
-  {const c0=pend.filter(r=>r.via==='plan diario'&&r.created).map(r=>r.created).sort()[0];if(c0)ensureDaily(c0<addD(today,-60)?addD(today,-60):c0)}
+  rPosLoad(pend);
   const POS=new Map();for(const r of pend){const p=rPosLib(r);if(p)POS.set(r.id,p)}
   const late=pend.filter(r=>r.need&&r.need<today&&!POS.has(r.id));
   const winEnd=weekDays(U.week+U.win-1)[5];const inWin=pend.filter(r=>{const x=S.act.get(r.actId);return x&&(x.days||[]).some(d=>d>=weekStart(U.week)&&d<=winEnd)});
   const libW=all.filter(r=>r.status==='lib'&&r.freed&&weekOf(r.freed)===U.week).length;
   const showP=!U.piso&&S.pis.size>1;const mob=isNarrow();
-  let h=`<div class="scroll"><div class="wrap">${pageHead('Restricciones',`${pisoLabel()} · ${pend.length} pendiente${pend.length===1?'':'s'}${late.length?` · <b class="bad">${late.length} vencida${late.length===1?'':'s'}</b>`:''}`,(rruCan()?'<button class="ib" id="rrun" title="Modo reunión: recorre las restricciones por subcontratista y evalúa cada una (se levantó, sigue pendiente, se delega)">▶ Reunión</button>':'')+'<button class="ib" id="rxls" title="Exportar a Excel la lista con los filtros de abajo">Exportar Excel</button>'+(rCanAdd()?'<button class="ib pri" id="radd">+ Nueva restricción</button>':''))}<div class="tiles">
+  let h=`<div class="scroll"><div class="wrap">${pageHead('Restricciones',`${pisoLabel()} · ${pend.length} pendiente${pend.length===1?'':'s'}${late.length?` · <b class="bad">${late.length} vencida${late.length===1?'':'s'}</b>`:''}`,rprViewSeg()+(rruCan()?'<button class="ib" id="rrun" title="Modo reunión: recorre las restricciones por subcontratista y evalúa cada una (se levantó, sigue pendiente, se delega)">▶ Reunión</button>':'')+'<button class="ib" id="rxls" title="Exportar a Excel la lista con los filtros de abajo">Exportar Excel</button>'+(rCanAdd()?'<button class="ib pri" id="radd">+ Nueva restricción</button>':''))}<div class="tiles">
    <div class="tile"><span class="k">Pendientes</span><span class="v">${pend.length}<small> · ${pend.filter(r=>grpOf(r)==='campo').length} campo · ${pend.filter(r=>grpOf(r)==='area').length} otras áreas</small></span></div>
    <div class="tile"><span class="k">Vencidas</span><span class="v" style="color:${late.length?'var(--bad)':'inherit'}">${late.length}${POS.size?`<small> · ${POS.size} posiblemente liberada${POS.size>1?'s':''}</small>`:''}</span></div>
    <div class="tile"><span class="k">Afectan la ventana</span><span class="v">${inWin.length}<small> · sem ${U.week}–${U.week+U.win-1}</small></span></div>
@@ -696,12 +701,12 @@ function renderRestr(main){
           <label>Compromiso del área (AS)<input class="ci" type="date" ${fk('comp')} value="${esc(r.comp||'')}"${ro}></label>
           <label>Observaciones del área (AS)<input class="ci" ${fk('obsAs')} value="${esc(r.obsAs||'')}" placeholder="Impedimento para levantarla, comentarios…"${ro}></label></div>`
         :`<div>${esc(r.type||'')}${r.desc?' · '+esc(r.desc):''}</div>${r.resp?`<div class="mu" style="font-size:12.5px">Responsable: ${esc(rRespN(r))}</div>`:''}`}
-        ${rthumbs(r)}<div class="mu" style="font-size:12px">Afecta a ${esc(rAff(r))} · registró ${esc(rReg(r))}${r.created?' el '+fmtD(r.created):''}${r.status==='lib'&&r.libN?` · liberó ${esc(r.libN)}`:''}</div><div class="rbt">${rCanLib(r)?`<button class="ib${lib?'':' pri'}" data-rtog="${r.id}">${lib?'Reabrir':'Liberar hoy'}</button>`:''}${ce?`<button class="ib" data-ropen="${r.id}">${op_?'Listo':'Editar'}</button>${op_&&rCanDel(r)?`<button class="ib" data-rdel="${r.id}">Eliminar</button>`:''}`:''}</div></article>`;continue}
+        ${rnLine(r)}${rthumbs(r)}<div class="mu" style="font-size:12px">Afecta a ${esc(rAff(r))} · registró ${esc(rReg(r))}${r.created?' el '+fmtD(r.created):''}${r.status==='lib'&&r.libN?` · liberó ${esc(r.libN)}`:''}</div><div class="rbt">${rCanLib(r)?`<button class="ib${lib?'':' pri'}" data-rtog="${r.id}">${lib?'Reabrir':'Liberar hoy'}</button>`:''}${ce?`<button class="ib" data-ropen="${r.id}">${op_?'Listo':'Editar'}</button>${op_&&rCanDel(r)?`<button class="ib" data-rdel="${r.id}">Eliminar</button>`:''}`:''}</div></article>`;continue}
     /* columnas agrupadas para que la tabla entre en la pantalla sin desplazarse a los lados */
     h+=`<tr class="${isLate?'late':''}"><td class="rc-st"><select class="ci" ${fk('status')}${roL}><option value="pend"${r.status!=='lib'?' selected':''}>Pendiente</option><option value="lib"${r.status==='lib'?' selected':''}>Liberada</option></select>${r.status!=='lib'&&actVenc(r.actId)?`<div><span class="pill bad" title="${AVTIP}">Actividad no ejecutada</span></div>`:isLate?'<div><span class="pill bad">Vencida</span></div>':''}${rCompLate(r)?`<div><span class="pill warn" title="${RCLTIP}">Compromiso tardío</span></div>`:''}${rCompMoves(r)?`<div><span class="pill neu" title="Veces que se cambió una fecha de compromiso ya acordada">${rMovTxt(rCompMoves(r))}</span></div>`:''}<div class="rloc mono">${showP?esc(S.pis.get(restrPiso(r))?.code||'—')+' · ':''}${w!=null?'Sem '+w:''}</div></td>
     <td class="rc-act"><select class="ci" ${fk('actId')}${alz}${ro}>${ao}</select>${r.actId&&S.act.has(r.actId)?`<div class="rloc">${esc(actLoc(r.actId))} <button type="button" class="lnkb" data-rgo="${r.actId}">Ver en el lookahead ↗</button> <button type="button" class="lnkb" data-rmap="${r.actId}">Ver en el plano ↗</button></div>`:r.actId?`<div class="rloc">${rArch(r)?'<span class="pill neu">Actividad en la papelera · no cuenta como pendiente</span>':'La actividad ya no está en el lookahead'}</div>`:''}<div class="rloc">Afecta a ${esc(rAff(r))} · registró ${esc(rReg(r))}${r.created?' el '+fmtD(r.created):''}${r.status==='lib'&&r.libN?` · liberó ${esc(r.libN)}`:''}</div></td>
     <td class="rc-tp"><select class="ci" ${fk('type')}${ro} aria-label="Tipo">${[...new Set([...types,r.type].filter(Boolean))].map(t=>`<option${t===r.type?' selected':''}>${esc(t)}</option>`).join('')}</select>${gsel(r,fk)}</td>
-    <td class="rc-ds"><input class="ci" ${fk('desc')} value="${esc(r.desc)}" placeholder="¿Qué falta liberar?"${ro} aria-label="Descripción"><input class="ci rcobs" ${fk('obsAs')} value="${esc(r.obsAs||'')}" placeholder="Obs. del área (AS): impedimento, comentarios…"${ro} aria-label="Observaciones del área de soporte">${rthumbs(r)}</td>
+    <td class="rc-ds"><input class="ci" ${fk('desc')} value="${esc(r.desc)}" placeholder="¿Qué falta liberar?"${ro} aria-label="Descripción"><input class="ci rcobs" ${fk('obsAs')} value="${esc(r.obsAs||'')}" placeholder="Obs. del área (AS): impedimento, comentarios…"${ro} aria-label="Observaciones del área de soporte">${rnLine(r)}${rthumbs(r)}</td>
     <td class="rc-rp">${rRespSel(fk('resp')+' aria-label="Responsable"',rRespN(r),ro,r)}</td>
     <td class="rc-dt"><label class="rdl">Requerida<input class="ci" type="date" ${fk('need')} value="${esc(r.need)}"${ro}></label><label class="rdl${rCompLate(r)?' rcl':''}" title="${rCompLate(r)?RCLTIP:'Fecha en que el área de soporte se compromete a levantarla'}">Compromiso AS<input class="ci" type="date" ${fk('comp')} value="${esc(r.comp||'')}"${ro}></label><label class="rdl">Liberada<input class="ci" type="date" ${fk('freed')} value="${esc(r.freed)}"${roL}></label></td>
     <td class="rc-x">${rCanDel(r)?`<button class="ab" data-rdel="${r.id}" aria-label="Eliminar restricción" title="Eliminar">&times;</button>`:''}</td></tr>`}
@@ -712,6 +717,7 @@ function renderRestr(main){
 
   $('#rf',main).onclick=e=>{const b=e.target.closest('button');if(!b)return;U.rfilter=b.dataset.f;U.rLim=0;saveUI();render()};
   {const rb=$('#rrun',main);if(rb)rb.onclick=rruStart}
+  rprViewBind(main);
   const ra=$('#radd',main);if(ra)ra.onclick=()=>{if(SCK()){const x=U.rAct&&S.act.get(U.rAct);if(x&&myScsI().includes(x.sc))newRestr(U.rAct);else scRestrPick(ra);return}newRestr(U.rAct||'')};
   {const xb=$('#rxls',main);if(xb)xb.onclick=()=>{const F=U.rF||{};const fs=[U.rfilter==='pend'?'Pendientes':U.rfilter==='lib'?'Liberadas':'Todas',F.aff&&'Afecta a '+F.aff,F.reg&&'Registró '+F.reg,F.who&&'La libera '+F.who,(F.c1||F.c2)&&`Registrada ${F.c1?fmtD(F.c1):'…'}–${F.c2?fmtD(F.c2):'…'}`,(F.l1||F.l2)&&`Liberada ${F.l1?fmtD(F.l1):'…'}–${F.l2?fmtD(F.l2):'…'}`].filter(Boolean).join(' · ');restrXlsx(list,`${U.piso?(S.pis.get(U.piso)?.name||''):'Todos los pisos'} · ${fs}`)}}
   {const fc=$('#rfclr',main);if(fc)fc.onclick=()=>{U.rF={};U.rLim=0;render()}}
@@ -725,6 +731,7 @@ function renderRestr(main){
     const pl_=e.target.closest('[data-rposlib]');if(pl_){const r=S.res.get(pl_.dataset.rposlib);if(!r||!rCanLib(r)||r.status==='lib')return;const d=pl_.dataset.d||todayIso();
       apply([op('restr',r.id,{...r,status:'lib',freed:d,libBy:me.email,libN:me.name||me.email})],`Restricción liberada al ${fmtD(d)}`);return}
     const tg=e.target.closest('[data-rtog]');if(tg){const r=S.res.get(tg.dataset.rtog);if(!r||!rCanLib(r))return;const lib=r.status==='lib';apply([op('restr',r.id,{...r,status:lib?'pend':'lib',freed:lib?'':todayIso(),libBy:lib?'':me.email,libN:lib?'':(me.name||me.email)})],lib?'Restricción reabierta':'Restricción liberada');return}
+    const rn=e.target.closest('[data-rnota]');if(rn){rnOpen(rn,rn.dataset.rnota);return}
     const rg=e.target.closest('[data-rgo]');if(rg){gotoAct(rg.dataset.rgo);return}
     const rm=e.target.closest('[data-rmap]');if(rm){gotoPlano(rm.dataset.rmap);return}
     {const q=e.target.closest('[data-lqid]');if(q){libDetail(q.dataset.lqid);return}const k=e.target.closest('[data-lqask]');if(k){libAsk(k.dataset.lqask);return}if(e.target.closest('[data-lqgo]')){U.tab='lib';saveUI();render();return}}

@@ -21,6 +21,52 @@ function rLogged(r,n,t){const L=[];const w={t:t||NOW(),by:me.email,n:me.name||me
   const a=rRespN(r),b=rRespN(n);if(fold(a)!==fold(b))L.push({...w,k:'resp',de:a,a:b});
   if(L.length)n.clog=[...(r.clog||[]),...L].slice(-30);return n}
 
+/* ---------- notas de la restricción (12-12-2026, pedido del dueño) ----------
+   Hilo de notas libres con fecha y autor («llamé al proveedor, confirma el jueves»). Colección propia `rnota/{id}`
+   {rid, txt, by, n, t, arch?}: cada nota es un documento, así dos notas a la vez no se pisan (clog se guarda entero) y Deshacer un
+   cambio de la restricción no las toca. No se editan; el autor o el administrador la quitan (arch, no se borra). Las agregan admin,
+   editor, campo y las áreas; el SC en lo de su partida (las reglas dicen lo mismo). La última se ve debajo de la restricción
+   (reunión, lista, Acuerdos, imagen y Excel); tocarla abre el hilo. */
+const RNOTA=new Map();let rnotaUn=null,RNV=0,RNX={k:-1,m:null},RN_ANCH=null,RN_RID='';
+function ensureRnota(){if(typeof db==='undefined'||!db||rnotaUn||!me||(typeof TAR_ONLY==='function'&&TAR_ONLY()))return;
+  rnotaUn=fcol('rnota').onSnapshot(sn=>{RNOTA.clear();sn.docs.forEach(d=>RNOTA.set(d.id,{...d.data(),id:d.id}));RNV++;if(U.tab==='restr')requestRender()},
+    e=>{console.warn('rnota',e&&e.code);rnotaUn=null})}
+const rnMe=()=>String(me&&me.email||'').toLowerCase();
+/** notas vigentes de una restricción, de la más antigua a la más reciente (índice rehecho solo si cambian las notas) */
+function rnOf(rid){if(RNX.k!==RNV){const m=new Map();for(const n of RNOTA.values()){if(n.arch||!n.rid)continue;const L=m.get(n.rid);if(L)L.push(n);else m.set(n.rid,[n])}
+    for(const L of m.values())L.sort((a,b)=>(a.t||0)-(b.t||0));RNX={k:RNV,m}}return RNX.m.get(rid)||[]}
+const rnLast=rid=>{const L=rnOf(rid);return L[L.length-1]||null};
+/* una fecha imposible (escrita a mano en la base) no debe romper la pantalla: ldt lanzaría RangeError */
+const rnWhen=t=>{const v=+t;return v>0&&v<8.64e15?fmtD(ldt(v))+' '+hhmm(v):''};
+/** texto de la última nota para los exportes: «dd/mm hh:mm · Autor: texto» */
+const rnLastTxt=rid=>{const n=rnLast(rid);return n?rnWhen(n.t)+' · '+(n.n||n.by||'')+': '+n.txt:''};
+/** ¿puede agregar notas a esta restricción? (lo mismo que las reglas) */
+function rnCan(r){if(!me||!r)return false;if(canDaily||AREA())return true;if(!SCK())return false;const M=myScsI();const x=S.act.get(r.actId);
+  return M.includes(r.sc)||M.includes(r.respSc)||r.by===me.email||(!!x&&M.includes(x.sc))}
+const rnCanArch=n=>!!me&&(isAdmin||n.by===rnMe());
+/** línea bajo la restricción: la última nota (o «Agregar nota»); tocarla abre el hilo */
+function rnLine(r){const L=rnOf(r.id);const n=L[L.length-1];
+  if(!n)return rnCan(r)?`<button type="button" class="rnl rnl0" data-rnota="${esc(r.id)}" title="Agregar una nota a esta restricción">💬 Agregar nota</button>`:'';
+  return`<button type="button" class="rnl" data-rnota="${esc(r.id)}" title="Ver todas las notas${rnCan(r)?' y agregar otra':''}"><span class="rnlt">💬 ${esc(n.txt)}</span><small>${esc(n.n||n.by||'')} · ${rnWhen(n.t)}${L.length>1?' · '+L.length+' notas':''}</small></button>`}
+function rnOpen(anchor,rid){const r=S.res.get(rid);if(!r)return;ensureRnota();RN_ANCH=anchor;RN_RID=rid;const L=rnOf(rid);const can=rnCan(r);const x=S.act.get(r.actId);
+  const H={add:()=>rnAdd(rid)};L.forEach(n=>{H['ar_'+n.id]=()=>rnArch(n.id)});
+  openPop(anchor,`<div class="rnw"><div class="rnh">💬 Notas · ${esc(x?x.name:r.desc||'Restricción')}</div>
+    ${L.length?`<div class="rnls">${L.map(n=>`<div class="rnn"><div class="rnm"><b>${esc(n.n||n.by||'')}</b><span>${rnWhen(n.t)}</span>${rnCanArch(n)?`<button type="button" class="rnx" data-do="ar_${esc(n.id)}" title="Quitar la nota (queda guardada, no se borra)" aria-label="Quitar nota">×</button>`:''}</div><div class="rntx">${esc(n.txt)}</div></div>`).join('')}</div>`:'<div class="rne">Todavía no hay notas.</div>'}
+    ${can?`<div class="rnf"><textarea id="rnin" rows="2" maxlength="1000" placeholder="Escribe una nota (p. ej. llamé al proveedor, confirma el jueves)…" aria-label="Nueva nota"></textarea><button type="button" class="ib pri rnadd" data-do="add">Agregar nota</button></div>`:''}</div>`,H);
+  const ls=pop.querySelector('.rnls');if(ls)ls.scrollTop=ls.scrollHeight;
+  const ta=$('#rnin');if(ta){ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const b=pop.querySelector('[data-do="add"]');if(b)b.click()}});setTimeout(()=>ta.focus(),0)}}
+const rnReopen=rid=>setTimeout(()=>{const a=RN_ANCH&&RN_ANCH.isConnected?RN_ANCH:$(`[data-rnota="${rid}"]`);if(a&&U.tab==='restr')rnOpen(a,rid)},80);
+function rnErr(e){toast('No se pudo guardar la nota: '+(e&&e.code==='permission-denied'?'no tienes permiso (o faltan publicar las reglas nuevas)':(e&&(e.code||e.message))||'error'))}
+function rnAdd(rid){const r=S.res.get(rid);if(!r||!rnCan(r))return;const txt=(($('#rnin')||{}).value||'').trim().slice(0,1000);
+  if(!txt){toast('Escribe la nota.');rnReopen(rid);return}
+  const ref=fcol('rnota').doc();const d={rid,txt,by:rnMe(),n:String(me.name||me.email||'').slice(0,80),t:NOW()};
+  RNOTA.set(ref.id,{...d,id:ref.id});RNV++;requestRender();
+  ref.set(d).then(()=>toast('Nota guardada')).catch(e=>{RNOTA.delete(ref.id);RNV++;requestRender();rnErr(e)});rnReopen(rid)}
+async function rnArch(id){const n=RNOTA.get(id);if(!n||!rnCanArch(n))return;
+  if(!await uiAsk({title:'¿Quitar esta nota?',text:'Deja de verse en la restricción. Queda guardada en la base (no se borra).',ok:'Quitar',tone:'warn'})){rnReopen(n.rid);return}
+  const a={t:NOW(),by:rnMe(),n:String(me.name||me.email||'').slice(0,80)};RNOTA.set(id,{...n,arch:a});RNV++;requestRender();
+  fcol('rnota').doc(id).update({arch:a}).then(()=>toast('Nota quitada')).catch(e=>{RNOTA.set(id,n);RNV++;requestRender();rnErr(e)});rnReopen(n.rid)}
+
 /* ---------- qué se ve en la reunión ---------- */
 const rruSc=r=>r.sc||((S.act.get(r.actId)||{}).sc)||'';
 const rruScN=k=>k?conOf(k).name:'Sin subcontratista';
@@ -79,7 +125,7 @@ function rruCard(o){const r=o.r,e=o.ev,x=S.act.get(r.actId);const lib=r.status==
   else{const b=(rCanLib(r)?`<button type="button" class="ib okb" data-rlib="${r.id}">✓ Se levantó</button>`:'')+(rCanEd(r)?`<button type="button" class="ib rrpb" data-rask="pend" data-id="${r.id}">Sigue pendiente</button><button type="button" class="ib" data-rask="del" data-id="${r.id}">Delegar a otro…</button>`:'');if(b)foot=`<div class="rrka">${b}</div>`}
   return`<article class="card rrk${RRU.plan&&RRU.foc===r.id?' foc':''}" data-rrk="${r.id}"><div class="rrk1">${pill}${r.type?`<span class="pill neu">${esc(r.type)}</span>`:''}<span class="rgtag ${grpOf(r)}">${grpOf(r)==='area'?('Otras áreas'+(r.area?' · '+esc(r.area):'')):'Campo'}</span>${mv?`<span class="pill bad" title="Veces que se cambió una fecha de compromiso ya acordada">${rMovTxt(mv)}</span>`:''}</div>
     <div><h4>${x?esc(x.name):'<span class="mu">Sin actividad</span>'}</h4>${x?`<div class="rloc">${esc(actLoc(x.id))} <button type="button" class="lnkb" data-rgo="${x.id}">Ver en el lookahead ↗</button> <button type="button" class="lnkb" data-rmap="${x.id}">Ver en el plano ↗</button></div>`:''}</div>
-    <p class="rrkd"><span class="mu">Qué falta: </span>${esc(r.desc||'(sin descripción)')}</p>${r.obsAs?`<p class="rrkd rrko"><span class="mu">Obs. del área: </span>${esc(r.obsAs)}</p>`:''}
+    <p class="rrkd"><span class="mu">Qué falta: </span>${esc(r.desc||'(sin descripción)')}</p>${r.obsAs?`<p class="rrkd rrko"><span class="mu">Obs. del área: </span>${esc(r.obsAs)}</p>`:''}${rnLine(r)}
     <div class="rrkm"><span>La levanta <b>${esc(rRespN(r)||'—')}</b></span><span>Requerida <b>${r.need?esc(rruDay(r.need)):'—'}</b></span><span>Compromiso <b>${r.comp?esc(rruDay(r.comp)):'sin fecha'}</b></span></div>${(r.photos||[]).length?`<div class="rph">${r.photos.map(id=>{loadFoto(id);const src=FOTO.get(id)||'';return`<div class="th"><img data-ph="${id}" src="${src}" alt="Foto de la restricción"${src?'':' style="opacity:.3"'}></div>`}).join('')}</div>`:''}
     ${foot}</article>`}
 
@@ -110,7 +156,7 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
   if(R.view==='acu'){const nk=k=>acu.filter(o=>o.ev.k===k).length;const left=all.length-evd.length;
     h+=`<div class="card rruch"><div class="rrucn"><h3>Acuerdos de la reunión</h3><span class="s">${pl(nk('lib'),'levantada','levantadas')} · ${pl(nk('pend'),'sigue pendiente','siguen pendientes')} · ${pl(nk('del'),'delegada','delegadas')}</span></div>${acu.length?'<button type="button" class="ib pri" id="rrush" title="En el celular y la tablet abre WhatsApp; en la computadora copia la imagen para pegarla">Compartir imagen</button>':''}</div>`;
     if(!acu.length)h+='<div class="empty">Todavía no se evaluó ninguna restricción hoy. Vuelve a «Por subcontratista» y marca cada una.</div>';
-    for(const o of acu){const r=o.r,x=S.act.get(r.actId);h+=`<div class="card rrar"><span class="pill ${o.ev.k==='lib'?'ok':o.ev.k==='pend'?'warn':'neu'}">${RRU_K[o.ev.k]}</span><div class="rrarn"><b>${esc(x?x.name:r.desc||'Sin actividad')}</b><small>${esc(x?actLoc(x.id):rruScN(rruSc(r)))}${x&&r.desc?' · '+esc(r.desc):''}</small></div><span class="rrart">${esc(rruResTxt(r,o.ev))}</span></div>`}
+    for(const o of acu){const r=o.r,x=S.act.get(r.actId);h+=`<div class="card rrar"><span class="pill ${o.ev.k==='lib'?'ok':o.ev.k==='pend'?'warn':'neu'}">${RRU_K[o.ev.k]}</span><div class="rrarn"><b>${esc(x?x.name:r.desc||'Sin actividad')}</b><small>${esc(x?actLoc(x.id):rruScN(rruSc(r)))}${x&&r.desc?' · '+esc(r.desc):''}</small>${rnLine(r)}</div><span class="rrart">${esc(rruResTxt(r,o.ev))}</span></div>`}
     if(left)h+=`<div class="callout warnc">${pl(left,'restricción quedó sin evaluar','restricciones quedaron sin evaluar')} en esta reunión.</div>`}
   else{h+='<div class="rrug"><aside class="card rrul"><h3>Expone el subcontratista</h3>';
     if(!scs.length)h+=`<div class="empty">${R.scope==='dia'?'Nada frena esta semana.':'No hay restricciones pendientes.'}</div>`;
@@ -141,6 +187,7 @@ function rruRender(main){const R=RRU;const today=todayIso();const wkEnd=weekDays
     if(q('[data-rcancel]')){R.ask=null;render();return}
     if((b=q('[data-rdate]'))&&R.ask){const v=b.dataset.rdate;const sel=main.querySelector('[data-rto]');rruMark(R.ask.id,R.ask.k,{comp:v==='='?'':v,to:sel?sel.value:R.ask.to});return}
     if((b=q('[data-rundo]'))){rruUndo(b.dataset.rundo);return}
+    if((b=q('[data-rnota]'))){rnOpen(b,b.dataset.rnota);return}
     if(q('#rrush')){rruShare(acu,all.length-evd.length);return}
     if((b=q('[data-rgo]'))){gotoAct(b.dataset.rgo);return}
     if((b=q('[data-rmap]'))){gotoPlano(b.dataset.rmap);return}
@@ -170,7 +217,7 @@ function rruPlan(main,o,L){const box=$('#rrupl',main),note=$('#rrupn',main);if(!
   if(note)note.textContent=!API.basesOf(pid).length?'':has?'En color, el ambiente de la actividad restringida; en gris, las demás restricciones de este subcontratista en el piso. Toca otra tarjeta para ubicarla.':'El ambiente de esta actividad todavía no está ubicado en el plano (Sectorización): se muestra el piso completo.'}
 
 /* ---------- imagen de los acuerdos para WhatsApp (fondo blanco y colores claros, se vea como se vea la app) ---------- */
-function rruCanvas(acu,left){const W=1080,M=44,SCL=2,RH=64,HD=168;const H=HD+acu.length*RH+(left?44:0)+56;
+function rruCanvas(acu,left){const W=1080,M=44,SCL=2,RH=64,HD=168;const rh=o=>RH+(rnLast(o.r.id)?22:0);const H=HD+acu.reduce((t,o)=>t+rh(o),0)+(left?44:0)+56;
   const C={lib:'#2E7D4F',pend:'#9A6A12',del:'#1F5F7A',ink:'#1B211E',mu:'#646D67',line:'#E4E7E2'};
   const cv=document.createElement('canvas');cv.width=W*SCL;cv.height=H*SCL;const g=cv.getContext('2d');g.scale(SCL,SCL);
   const FF='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';const f=(w,s)=>{g.font=w+' '+s+'px '+FF};
@@ -184,7 +231,8 @@ function rruCanvas(acu,left){const W=1080,M=44,SCL=2,RH=64,HD=168;const H=HD+acu
   for(const o of acu){const r=o.r,x=S.act.get(r.actId);g.fillStyle=C[o.ev.k];f(700,16);g.fillText(RRU_K[o.ev.k],M,y+26);
     g.fillStyle=C.ink;f(700,18);g.fillText(cut(rruScN(rruSc(r))+' · '+(x?x.name:r.desc||'Sin actividad'),W-M-TX),TX,y+24);
     g.fillStyle=C.mu;f(400,15);g.fillText(cut((x&&r.desc?r.desc+' — ':'')+rruResTxt(r,o.ev),W-M-TX),TX,y+46);
-    g.fillStyle=C.line;g.fillRect(M,y+RH-6,W-2*M,1);y+=RH}
+    const nt=rnLast(r.id);if(nt){g.fillStyle=C.ink;f(400,14);g.fillText(cut('Nota: '+nt.txt+' ('+(nt.n||nt.by||'')+', '+fmtD(ldt(nt.t))+')',W-M-TX),TX,y+68)}
+    const h=rh(o);g.fillStyle=C.line;g.fillRect(M,y+h-6,W-2*M,1);y+=h}
   if(left){g.fillStyle=C.pend;f(600,17);g.fillText(left+(left===1?' restricción quedó sin evaluar':' restricciones quedaron sin evaluar')+' en esta reunión.',M,y+26);y+=44}
   g.fillStyle=C.mu;f(400,14);g.fillText('LPS 911 · '+fmtD(todayIso())+' '+hhmm(NOW()),M,H-22);return cv}
 /* compartir: hoja de compartir del equipo (celular/tablet → WhatsApp); si no hay, copia la imagen; si tampoco, la descarga */
