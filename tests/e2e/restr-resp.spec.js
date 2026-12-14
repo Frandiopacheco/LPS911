@@ -90,6 +90,15 @@ test('Por responsable: se edita y se libera desde la vista; la Reunión filtra p
   await page.selectOption('#rruwho', ot);
   await expect(page.locator('.rrk')).toHaveCount(1);
   await expect(page.locator('.rrk')).toContainText('Falta arena fina');
+  // delegar con el filtro puesto: la tarjeta sigue a la vista («Delegada a…» y «Cambiar») y Acuerdos dice el filtro
+  await page.click('[data-rask="del"]');
+  const to2 = await page.evaluate(() => { const s = document.querySelector('[data-rto]'); return [...s.options].map(o => o.value).find(v => v && v !== s.value); });
+  await page.selectOption('[data-rto]', to2);
+  await page.locator('.rrkq [data-rdate]').first().click();
+  await expect(page.locator('.rrkr.del')).toBeVisible();
+  await page.click('#rruv [data-v="acu"]');
+  await expect(page.locator('.rruch h3')).toContainText('La levanta: Oficina Técnica');
+  await page.click('#rruv [data-v="sc"]');
   await page.selectOption('#rruwho', '');
   await expect(page.locator('.rrk')).toHaveCount(2);
   noErrors(errors);
