@@ -66,6 +66,7 @@ Parte de la guía para IA (ver `CLAUDE.md`). Léela solo si tu tarea toca este t
 - Prueba: `tests/e2e/restr-reunion.spec.js`.
 
 ## Por responsable (`js/restr-resp.js`, 14-12-2026, pedido del dueño)
+- **En la obra desde el 14-12-2026** junto con las notas de la restricción (PR #692 a `produccion`: #688, #689, #690 y #691 por cherry-pick, sin la sección CASCO de las reglas ni los casos `cs_rnota` de sus pruebas; revisado por el asesor y por ChatGPT/Codex).
 - **Para qué:** ver qué tiene pendiente por levantar cada responsable o cada SC y mandárselo. Selector **Lista | Por responsable** (`#rvw`, `rprViewSeg`) en la cabecera de Restricciones; `U.rView='resp'` (en `saveUI`) hace que `renderRestr` dibuje `rprRender`. La Reunión (`RRU`) tiene prioridad.
 - **Grupos** (`rprGroups`): solo pendientes (`rOpenC`) dentro de `restrInScope` (rol y piso) y de Campo / Otras áreas (`U.rgrp`). **Por responsable** agrupa por `rRespN` (sin tildes ni mayúsculas, `fold`; «Sin responsable» al final); **Por subcontratista** (`U.rBy='sc'`) por `rruSc` (el SC afectado). Dentro, orden por urgencia como en la Reunión (`rruUrg`) y luego requerida; las posiblemente liberadas (`rPosLib`) van marcadas y no cuentan como vencidas. Selector «Ver» para un solo grupo (`RPR_SEL`, solo la sesión).
 - **Por grupo:** «Copiar» (texto para WhatsApp, `rprTxt` con `toCopy`), «PDF» (solo ese grupo) y «Ver en la lista» (vuelve a la lista con el filtro «La libera» o «Afecta a»). Cada fila muestra la última nota (`rnLine`).
