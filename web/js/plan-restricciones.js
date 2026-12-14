@@ -649,9 +649,9 @@ function rFBar(all){const F=U.rF||{};const opts=(k,fn,lbl)=>{const v=[...new Set
     <label class="rfl">Registrada<span><input type="date" data-rf="c1" value="${esc(F.c1||'')}" aria-label="Registrada desde"> – <input type="date" data-rf="c2" value="${esc(F.c2||'')}" aria-label="Registrada hasta"></span></label>
     <label class="rfl">Liberada<span><input type="date" data-rf="l1" value="${esc(F.l1||'')}" aria-label="Liberada desde"> – <input type="date" data-rf="l2" value="${esc(F.l2||'')}" aria-label="Liberada hasta"></span></label>
     ${on?'<button class="ib" id="rfclr">Quitar filtros</button>':''}</div>`}
-/* guarda un campo de una restricción (data-r / data-f); lo usan la lista y «Por responsable» (restr-resp.js) */
-/* Liberar hoy / Reabrir */
+/* Liberar hoy / Reabrir (alterna; «Por responsable» solo la llama si sigue pendiente) */
 function rTogLib(id){const r=S.res.get(id);if(!r||!rCanLib(r))return;const lib=r.status==='lib';apply([op('restr',r.id,{...r,status:lib?'pend':'lib',freed:lib?'':todayIso(),libBy:lib?'':me.email,libN:lib?'':(me.name||me.email)})],lib?'Restricción reabierta':'Restricción liberada')}
+/* guarda un campo de una restricción (data-r / data-f); lo usan la lista y «Por responsable» (restr-resp.js) */
 function rFieldSave(t){const r=S.res.get(t.dataset.r);if(!r||!rCanEd(r))return;const f=t.dataset.f;if(SCK()&&(f==='status'||f==='freed'))return;if(AREA()&&(f==='grp'||f==='area'))return;const n={...r,[f]:t.value};if(f==='resp'&&t.value&&!respOk(t.value)&&t.value!==r.resp&&t.value!==rRespN(r)){toast('Elige al responsable de la lista del equipo.');render();return}
   if(f==='resp'){const rs=respScOf(t.value);if(rs)n.respSc=rs;else delete n.respSc}
   if(SCK()&&f==='actId'){const x=S.act.get(t.value);if(!x||!myScsI().includes(x.sc)){toast('Elige una actividad de tu partida.');render();return}n.sc=x.sc}if(f==='grp'&&t.value==='campo')n.area='';

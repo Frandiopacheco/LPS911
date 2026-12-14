@@ -2,7 +2,7 @@
 /* LPS 911 · Restricciones › «Por responsable» (14-12-2026, pedido del dueño).
    Vista de la pestaña Restricciones que junta las pendientes por quien tiene que levantarlas (o por el subcontratista afectado),
    ordenadas por urgencia como en la Reunión (rruUrg), con un selector para ver a uno solo, «Exportar PDF» (todos o uno) y
-   «Copiar» (texto para WhatsApp). Solo presentación: no escribe nada. Respeta el piso (U.piso), lo que ve cada rol
+   «Copiar» (texto para WhatsApp); cada fila se libera o se edita ahí mismo (rTogLib / rFieldSave, como la lista). Respeta el piso (U.piso), lo que ve cada rol
    (restrInScope) y Campo / Otras áreas (U.rgrp). U.rView / U.rBy se guardan en saveUI; el grupo elegido (RPR_SEL), solo en la sesión.
    Parte de la app: index.html carga los archivos de js/ en orden y todos comparten las mismas variables globales. */
 let RPR_SEL=null; /* clave del grupo elegido; null = todos */
@@ -53,7 +53,7 @@ function rprRender(main){rByNames();const by=rprBy();const G=rprGroups();if(RPR_
     const rn=t.closest('[data-rnota]');if(rn){rnOpen(rn,rn.dataset.rnota);return}
     const rg=t.closest('[data-rgo]');if(rg){gotoAct(rg.dataset.rgo);return}
     const ed=t.closest('[data-rpred]');if(ed){const id=ed.dataset.rpred;RPR_ED.has(id)?RPR_ED.delete(id):RPR_ED.add(id);render();return}
-    const tg=t.closest('[data-rtog]');if(tg){rTogLib(tg.dataset.rtog);return}
+    const tg=t.closest('[data-rtog]');if(tg){const r=S.res.get(tg.dataset.rtog);if(r&&r.status!=='lib')rTogLib(r.id);return} /* si otro ya la liberó, no la reabre */
     const cp=t.closest('[data-rprcp]');if(cp){const g=G.find(o=>o.k===cp.dataset.rprcp);if(g)toCopy(rprTxt(g,by),'Lista copiada: pégala en WhatsApp.');return}
     const pf=t.closest('[data-rprpdf]');if(pf){const g=G.find(o=>o.k===pf.dataset.rprpdf);if(g)rprPdf([g],pf);return}
     const ls=t.closest('[data-rprls]');if(ls){const g=G.find(o=>o.k===ls.dataset.rprls);if(!g)return;
