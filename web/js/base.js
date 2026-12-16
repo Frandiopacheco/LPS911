@@ -728,8 +728,10 @@ function lockHits(ops,strict){const H=[];const t=todayIso();for(const o of ops){
        por el mismo control que quitar ese día (antes se archivaba sin aviso y Campo dejaba de ofrecerla). Lo pasado no entra aquí, y hoy
        solo si el plan de hoy está publicado (sin publicar se archiva como en Last Planner). */
     const gone=CS()&&!!a.arch&&!b.arch;
-    const bd=new Set(b.days||[]),ad=new Set(gone?[]:a.days||[]);const T=new Set();ad.forEach(d=>{if(!bd.has(d))T.add(d)});bd.forEach(d=>{if(!ad.has(d))T.add(d)});
-    const bq=b.qty||{},aq=a.qty||{};new Set([...Object.keys(bq),...Object.keys(aq)]).forEach(d=>{if(canon(bq[d]??null)!==canon(aq[d]??null))T.add(d)});
+    /* Casco (asesor, 16-12-2026): reponer una actividad de la cola (archivada al escribir otro sector encima) no toca el día que tenía al archivarse */
+    const back=CS()&&!!b.arch&&!!b.arch.cola&&!a.arch;
+    const bd=new Set(back?[]:b.days||[]),ad=new Set(gone?[]:a.days||[]);const T=new Set();ad.forEach(d=>{if(!bd.has(d))T.add(d)});bd.forEach(d=>{if(!ad.has(d))T.add(d)});
+    const bq=back?{}:b.qty||{},aq=a.qty||{};new Set([...Object.keys(bq),...Object.keys(aq)]).forEach(d=>{if(canon(bq[d]??null)!==canon(aq[d]??null))T.add(d)});
     for(const d of T){if(gone&&d===t&&!(dplanOf(d,pid)||{}).ids)continue;if((strict&&!gone&&d<=t)||(dayLocked(d,pid)&&!recReal(d,o.id)))H.push({d,pid,id:o.id})}}return H}
 /* se llama desde apply: false = no se aplica. El administrador puede seguir (queda registrado en el día). */
 let LKOK=false;

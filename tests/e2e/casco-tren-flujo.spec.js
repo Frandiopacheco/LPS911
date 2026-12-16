@@ -60,10 +60,9 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Reprogramar (sector esc
   await write(page, 0, D[0], 'T1 A1'); await write(page, 1, D[1], 'T1 A1');
   await page.locator('[data-ctpj="frA"]').tap();
   await page.locator('#crp_to').selectOption('n1');                          /* el mismo nivel del modelo: completa sus sectores */
-  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 2 filas');
+  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 2 partidas');
   await page.locator('#crp_to').selectOption('n2');
-  await expect(page.locator('#ctrm .ctsg td .ctsk.m')).toHaveCount(2);        /* vista previa dibujada: el tren tipo con borde… */
-  expect(await page.locator('#ctrm .ctsg td .ctsk.n').count()).toBe(30);      /* …y lo que se programa (2 filas × 15 sectores) */
+  await expect(page.locator('#ctrm .ctsg td .ctsk.n')).toHaveCount(30);      /* vista previa dibujada: lo que se programa (2 filas × 15 sectores) */
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/proyectar-grafico.png' });
   await page.locator('#ctrm [data-crv="b"]').tap();
   await expect(page.locator('#ctrm .ctsg td .ctsk')).toHaveCount(2);          /* «Ahora»: solo el tren tipo */
@@ -74,21 +73,26 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Reprogramar (sector esc
   await expect.poll(() => rowTxt(page, 0, 10)).toBe([...S0.map((a, i) => `${D[i].slice(5)}=T1·${a}`), `${D[8].slice(5)}=T2·A1`, `${D[9].slice(5)}=T2·A2`].join(' '));
   expect(await rowTxt(page, 1, 3)).toBe(at(['A1@1', 'A2@2', 'A3@3']));     /* la fila de abajo, un día detrás (su desfase del tren tipo) */
 
-  /* 2. A3 (estaba en D[2]) se hace en D[4], encima de A5: el código corto es el del T1 y escribir encima reemplaza (A5 sale de esa celda) */
+  /* 2. A3 (estaba en D[2]) se hace en D[4], encima de A5: el código corto es el del T1 y escribir encima reemplaza (A5 sale de esa celda y
+     queda en cola; A3 deja D[2], 16-12-2026) y avisa con «⟳ Reprogramar lo que sigue» */
   await write(page, 0, D[4], 'A3');
   await expect.poll(() => page.evaluate(d => wsCell(ctWS(), 'frA', ctRows('frA')[0].k, d).map(y => ctTag(S.amb.get(y.ambId))).join(), D[4])).toBe('T1·A3');
+  await expect(page.locator('#toast')).toContainText('Reprogramar');
+  expect(await rowTxt(page, 0, 4)).toBe(at(['A1@0', 'A2@1', 'A4@3', 'A3@4']));
   await longPress(page, cell(page, 0, D[4]));
   await expect(page.locator('.cspop')).toHaveCount(0);                        /* al soltar el dedo no se abre la Ficha ni otra opción */
   await page.locator('#pop [data-do="rp"]').first().tap();
   await expect(page.locator('#ctrm .ctsg td .ctsk.m')).toHaveCount(1);       /* vista previa dibujada, con el sector escrito */
-  await expect(page.locator('#crp_bad')).toContainText('antes que');          /* la fila de abajo (sin elegir) quedaría adelante: en rojo */
+  await expect(page.locator('#crp_bad')).toHaveCount(0);                     /* la fila de abajo se corre sola (cascada): nada en rojo */
   await page.locator('#ctrm [data-crb="ok"]').tap();
+  /* lo que seguía se rehace detrás de A3, con A5 (en cola) de vuelta en su orden; A4 (que estaba en D[3], antes que A3) también va detrás */
   await expect.poll(() => rowTxt(page, 0, 8)).toBe(at(['A1@0', 'A2@1', 'A3@4', 'A4@5', 'A5@6', 'A6@7', 'A7@8', 'A8@9']));
-  expect(await rowTxt(page, 1, 3)).toBe(at(['A1@1', 'A2@2', 'A3@3']));     /* la otra fila no se toca */
+  expect(await rowTxt(page, 1, 4)).toBe(at(['A1@1', 'A2@2', 'A3@5', 'A4@6']));     /* la de abajo, solo lo necesario: un día detrás de la de arriba */
 
-  /* 3. en la fila 1, A5 (D[5]) ahora dura dos días: se escribe también en D[6]; en «✎ Tren tipo» esa fila pasa a 2 días (con el dedo: +);
-     y «Reprogramar» desde D[5] */
-  await write(page, 1, D[6], 'A5');
+  /* 3. en la fila 1, A5 (D[7]) ahora dura dos días: se escribe también en D[8] (encima de A6, que queda en cola); en «✎ Tren tipo» esa fila
+     pasa a 2 días (con el dedo: +); y «Reprogramar» desde D[7] */
+  await write(page, 1, D[8], 'A5');
+  expect(await rowTxt(page, 1, 6)).toBe(at(['A1@1', 'A2@2', 'A3@5', 'A4@6', 'A5@7', 'A5@8']));
   await page.locator('[data-cttipo="frA"]').tap();
   await expect(page.locator('#ctt [data-ttb]')).toHaveCount(2);
   await page.locator('#ctt [data-ttb]').nth(1).locator('[data-ttd="+"]').tap();
@@ -96,17 +100,18 @@ test('casco: Tren en tablet: tren tipo → Proyectar → Reprogramar (sector esc
   await page.locator('#ctt [data-tta="save"]').tap();
   await page.locator('#ctt [data-tta="x"]').tap();
   await expect(page.locator('#ctw td.ctc').first()).toBeVisible();
-  await longPress(page, cell(page, 1, D[5]));
+  await longPress(page, cell(page, 1, D[7]));
   await page.locator('#pop [data-do="rp"]').first().tap();
   await expect(page.locator('#crp_to')).toHaveValue('n2');
   await page.locator('#ctrm [data-crb="ok"]').tap();
-  /* y detrás de la fila de arriba (que va dos días atrasada desde A3): A6 no empieza antes de que la de arriba haga A6 (desfase de siempre: 1) */
-  await expect.poll(() => rowTxt(page, 1, 9)).toBe(at(['A1@1', 'A2@2', 'A3@3', 'A4@4', 'A5@5', 'A5@6', 'A6@8', 'A6@9', 'A7@10']));
+  /* A6 (de la cola) y los siguientes, 2 días cada uno y detrás de la fila de arriba: empieza un día después y termina dos después que ella */
+  await expect.poll(() => rowTxt(page, 1, 9)).toBe(at(['A1@1', 'A2@2', 'A3@5', 'A4@6', 'A5@7', 'A5@8', 'A6@9', 'A6@10', 'A7@11']));
   expect(errors).toEqual([]);
 });
 
 /* auditoría con el dueño (10-12-2026): el tren tipo quedó en el pasado y el tren se desordenó (un sector suelto más adelante, otros faltan).
-   Proyectar a medio camino: el tren tipo no se toca, lo que falta empieza mañana, un sector tras otro, y lo suelto se quita; nada se pierde ni se junta */
+   16-12-2026: ⇡ Proyectar solo alarga (sigue desde el último sector programado); para ordenar lo de en medio, «Aplicar el tren tipo» con
+   «Juntar»: lo que falta empieza mañana, un sector tras otro; nada se pierde ni se junta */
 test('casco: Tren › Proyectar a medio camino con el tren tipo en el pasado y un sector suelto', async ({ page }) => {
   test.setTimeout(90000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -118,15 +123,19 @@ test('casco: Tren › Proyectar a medio camino con el tren tipo en el pasado y u
   await expect.poll(() => page.evaluate(k => ctLive().filter(x => ctKey(x) === k).length, o.k)).toBe(2);
   await page.locator('[data-ctpj="frA"]').tap();
   await page.locator('#crp_to').selectOption('n1');
-  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 1 fila');
+  await expect(page.locator('#crp_ok')).toHaveText('Proyectar 1 partida');
   await page.locator('#ctrm [data-crb="ok"]').tap();
   const tm = await page.evaluate(() => csTomorrow());
+  /* solo alarga: A6…A8 detrás de A5 (D[6]); lo de en medio no se toca */
+  await expect.poll(() => rowTxt(page, 0, 5)).toBe([`${o.y2.slice(5)}=T1·A1`, ...['A5', 'A6', 'A7', 'A8'].map((a, i) => `${D[6 + i].slice(5)}=T1·${a}`)].join(' '));
+  /* Aplicar el tren tipo desde A2 con «Juntar»: un sector tras otro desde mañana */
+  await page.evaluate(o => { const P = ctSched('frA', 't', { from: o.a[1], to: 'n1', gap: 0, junta: true }); apply(P.ops, 'aplicar'); }, o);
   const exp = await page.evaluate(([y2, tm]) => [`${y2.slice(5)}=T1·A1`, ...['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].map((a, i) => `${wshift(tm, i).slice(5)}=T1·${a}`)].join(' '), [o.y2, tm]);
   await expect.poll(() => rowTxt(page, 0, 8)).toBe(exp);
   /* otra vez: ya está así, no cambia nada */
   expect(await page.evaluate(() => ctProjPlan('frA', { model: 'n1', to: 'n1', gap: 0 }).ops.length)).toBe(0);
-  /* el administrador reprograma desde un día pasado (A1, hace dos días) y le pone 3 días: no se agregan días en hoy ni en el pasado (Codex) */
-  expect(await page.evaluate(o => { const r = ctRpItemsR('frA', { a0: S.amb.get(o.a[0]), T: o.y2, ri0: 0, ris: [0] }, new Map([[o.k, { n: 3 }]])); const P = ctRpPlan('frA', r.items, { to: 'n1', gap: 0 }); const t = todayIso();
+  /* el administrador reprograma desde un día pasado (A1, hace dos días): no se agregan días en hoy ni en el pasado (Codex) */
+  expect(await page.evaluate(o => { const P = ctSched('frA', 'r', { k: o.k, a0: S.amb.get(o.a[0]), T: o.y2, to: 'n1', gap: 0 }); const t = todayIso();
     return P.ops.every(z => { const b = ((z.before || {}).days || []).filter(d => d <= t).sort().join(), a = ((z.after || {}).days || []).filter(d => d <= t).sort().join(); return a === b; }); }, o)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -151,15 +160,15 @@ test('casco: Tren › días viejos sin cumplir no tuercen la receta de Reprogram
   await expect.poll(() => page.evaluate(o => ctLive().find(x => ctKey(x) === o.k[0] && x.ambId === o.A[0]).days.length, o)).toBe(3);
   const r = await page.evaluate(o => {
     const days = (P, ri, i) => { const y = ctLive().find(x => ctKey(x) === o.k[ri] && x.ambId === o.A[i]); const q = P.ops.find(z => z.id === y.id); return ((q ? q.after.days : y.days) || []).filter(d => d > o.t).join(); };
-    const ctx = { a0: S.amb.get(o.A[1]), T: o.D[1], ri0: 0, ris: [0, 1, 2] }; const it = ctRpItemsR('frA', ctx, null); const P = ctRpPlan('frA', it.items, { to: 'n1', gap: 0 });
+    const P = ctSched('frA', 'r', { k: o.k[0], a0: S.amb.get(o.A[1]), T: o.D[1], to: 'n1', gap: 0 });
     const Q = ctProjPlan('frA', { model: 'n1', to: 'n1', gap: 0, rows: new Set(o.k) });
-    return { rp: P.rows.map(x => [x.n, x.m, x.off]), a3: days(P, 0, 2), b2: days(P, 1, 1), c2: days(P, 2, 1), pj: Q.rows.map(x => [x.n, x.m, x.off]), pa3: days(Q, 0, 2), pb2: days(Q, 1, 1), pc2: days(Q, 2, 1) };
+    const nx = (P, ri) => { const q = P.ops.find(z => z.after && ctKey(z.after) === o.k[ri] && z.after.ambId === o.A[5]); return q ? q.after.days.join() : ''; };
+    return { a3: days(P, 0, 2), b2: days(P, 1, 1), c2: days(P, 2, 1), pa3: days(Q, 0, 2), pb2: days(Q, 1, 1), pc2: days(Q, 2, 1), p6: [0, 1, 2].map(ri => nx(Q, ri)) };
   }, o);
-  /* un día por sector y la fila de abajo con el desfase del tren tipo (0 y 1), como estaba */
-  expect(r.rp).toEqual([[1, 1, null], [1, 1, 0], [1, 1, 1]]);
+  /* un día por sector y la fila de abajo con el desfase del tren tipo (0 y 1), como estaba: nada se mueve */
   expect([r.a3, r.b2, r.c2]).toEqual([o.D[2], o.D[1], o.D[2]]);
-  expect(r.pj.map(x => x[1])).toEqual([1, 1, 1]); expect(r.pj.slice(1).map(x => x[2])).toEqual([0, 1]);
   expect([r.pa3, r.pb2, r.pc2]).toEqual([o.D[2], o.D[1], o.D[2]]);
+  expect(r.p6).toEqual([o.D[5], o.D[5], o.D[6]]);   /* Proyectar sigue con A6, un día, con el mismo desfase */
   expect(errors).toEqual([]);
 });
 
