@@ -13,8 +13,8 @@ async function base(page, o = {}) {
   await tipo(page, 'frA', d0, tt);
   await dialog(page, 'frA', 'p', null, { gap: o.gap });
   const D = await page.evaluate(d0 => Array.from({ length: 60 }, (_, i) => wshift(d0, i)), d0);
-  const c = await chk(page, 'frA', { gap: o.gap });
-  expect(c.v, 'el tren proyectado de partida está bien').toEqual([]);
+  /* espera a que lleguen todas las escrituras de Proyectar (con la máquina cargada, una revisión inmediata veía el tren a medias) */
+  await expect.poll(async () => (await chk(page, 'frA', { gap: o.gap })).v, { message: 'el tren proyectado de partida está bien', timeout: 10000 }).toEqual([]);
   return { D, tt };
 }
 const all = (page, from) => Promise.all(R.map(k => txt(page, 'frA', k, from, 9)));
@@ -249,5 +249,41 @@ test('casco: Tren motor › R12 reemplazado con un día de hoy: queda en cola y 
   expect(a3.days[0]).toBe(D[2]);                          /* hoy se queda (constancia) */
   expect(a3.days.some(d => d > D[3])).toBe(true);         /* y vuelve detrás de A4 */
   expect(a3.cola).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+/* el dueño (16-12-2026, captura): escribió TP1·A1 (hecho en noviembre) en el día de TP1·A7 y en su fila faltaban sectores; Reprogramar dejaba el hueco */
+test('casco: Tren motor › R13 escribir un sector ya hecho propone el del nivel siguiente; Reprogramar rellena los que faltan en medio', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { D } = await base(page);
+  /* fila 0: TS·A1…A6 en D0…D5, T1·A1… en D6…: hoy = TS·A6 (D5); se archivan (sin cola) T1·A2 y T1·A4, como quedaron con el motor de antes */
+  await page.evaluate(() => { const L = ctLive().filter(x => ctKey(x) === 'c:k-AV' && /^T1·A[24]$/.test(ctTag(S.amb.get(x.ambId)))); apply(L.map(x => arc('acts', x.id)), 'huecos'); });
+  await setClock(page, D[5]);
+  const msgs = []; let ans = true; page.on('dialog', d => { msgs.push(d.message()); ans ? d.accept() : d.dismiss(); });
+  /* 0. alargar el sector de hoy (TS·A6) a mañana no pregunta */
+  await write(page, 'frA', R[0], D[6], 'TS A6');
+  await expect.poll(() => txt(page, 'frA', R[0], D[6], 1)).toBe(`${D[6].slice(5)}=TS·A6`);
+  expect(msgs).toEqual([]);
+  await page.evaluate(() => undo());
+  await expect.poll(() => txt(page, 'frA', R[0], D[6], 1)).toBe(`${D[6].slice(5)}=T1·A1`);
+  /* 1. escribir TS·A1 (ya hecho) en D[8] (donde está T1·A3): pregunta; «Dejar» lo escribe tal cual */
+  ans = false;
+  await write(page, 'frA', R[0], D[8], 'TS A1');
+  await expect.poll(() => msgs.join(' ')).toContain('pasado');
+  await expect.poll(() => txt(page, 'frA', R[0], D[8], 1)).toBe(`${D[8].slice(5)}=TS·A1`);
+  await page.evaluate(() => undo());
+  await expect.poll(() => txt(page, 'frA', R[0], D[8], 1)).not.toBe(`${D[8].slice(5)}=TS·A1`);
+  /* aceptar: queda T1·A1, que estaba en D[6] y pasa a D[8] (T1·A3 queda en cola) */
+  ans = true; msgs.length = 0;
+  await write(page, 'frA', R[0], D[8], 'TS A1');
+  await expect.poll(() => msgs.join(' ')).toContain('pasa a este día');
+  await expect.poll(() => txt(page, 'frA', R[0], D[6], 3)).toBe(`${D[8].slice(5)}=T1·A1 ${D[10].slice(5)}=T1·A5 ${D[11].slice(5)}=T1·A6`);
+  expect((await txt(page, 'frA', R[0], null, 1))).toBe(`${D[0].slice(5)}=TS·A1`);   /* el TS·A1 de antes no se tocó */
+  /* 2. Reprogramar desde T1·A1: T1·A2 y T1·A4 (que faltaban) y T1·A3 (en cola) vuelven en su orden, un sector tras otro */
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[8]), {});
+  await expect.poll(() => txt(page, 'frA', R[0], D[6], 6)).toBe(['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((a, i) => `${D[8 + i].slice(5)}=T1·${a}`).join(' '));
+  const c = await chk(page, 'frA', {});
+  expect(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|SALTO/.test(x))).toEqual([]);
   expect(errors).toEqual([]);
 });
