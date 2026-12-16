@@ -265,6 +265,7 @@ El dueño dio por cerrada la Sectorización y pidió rehacer **de cero** cómo s
       - El menú de la celda usa **la celda tocada** (`ctCellMenu(td, cc)`), no `CT.cur`.
       - El sector escrito es el tramo seguido que contiene el día escrito, **desde su primer día**.
       - En esa fila van a la cola los sectores en cola y los pendientes que siguen en la secuencia (o que empiezan después del escrito). Se ponen uno tras otro detrás del escrito, con la duración del tren tipo; lo en curso se respeta.
+      - **Los que faltan en medio también** (16-12-2026, captura del dueño: en su fila faltaban TP1·A8 y TP2·A2, perdidos con el motor de antes, y Reprogramar dejaba el hueco): un sector sin nada después del escrito entra a la cola si detrás hay algo programado en su mismo nivel o el siguiente (una actividad suelta lejos no arrastra niveles enteros). Lo pasado sin cumplir (`old`) no. La ventana lo dice («y los que le faltan en medio»). Ojo: «Aplicar» no rellena huecos (salvo con «Juntar»).
       - **Las filas de abajo del mismo grupo y del tren tipo se corren en cascada, solo lo necesario** (`push`): cada sector pendiente se queda donde está o más tarde (el máximo entre su inicio, el fin del anterior + días entre niveles y la precedencia), con su misma duración.
       - **Cambia la decisión del 09-12 «la selección manda»**, solo para Reprogramar (para mover con +1/−1 sigue mandando la selección). Antes había que elegir las filas, y las no elegidas quedaban en rojo «antes que». Ahora ya no queda nada en rojo por eso.
     - **⇡ Proyectar** (`mode 'p'`, cfg `{model, rows, until}`):
@@ -282,6 +283,7 @@ El dueño dio por cerrada la Sectorización y pidió rehacer **de cero** cómo s
       - Si al desplazado le queda un día de hoy o pasado (constancia, no se archiva), queda en cola igual con el campo `cola:1` en la actividad viva; sale de la cola al recibir un día futuro.
       - Reponer una actividad de la cola no cuenta como tocar el día que tenía al archivarse (`lockHits` en `base.js`, solo en Casco): antes un editor no podía reprogramar si ese día ya había pasado.
       - Si el sector escrito ya tenía días en otro lado, se mueve (se quitan sus otros días futuros). La excepción es cuando el día hábil anterior ya lo tiene: entonces se alarga.
+      - **Escribir un sector que la fila ya hizo** (días pasados y nada pendiente, `ctPastOnly`) en un día que viene pregunta «Ese sector ya tiene sus días en el pasado» y propone el mismo código del nivel siguiente que la fila no hizo (`ctSameNext`, sin distinguir mayúsculas; si ese ya estaba programado otro día, avisa que pasa a este). «Dejar» (o Esc) lo escribe igual. No pregunta al alargar (el día hábil anterior ya lo tiene) ni si el sector tiene el día de hoy; con la pregunta abierta, las teclas no llegan al Tren (16-12-2026, el dueño escribió TP1·A1, hecho en noviembre).
       - Tras escribir, si algo se desplazó o se movió, el aviso trae **«⟳ Reprogramar lo que sigue»** (sugerencia de Codex).
     - **Cantidades** (`ctQty`):
       - Lo pasado conserva lo programado.
@@ -296,7 +298,7 @@ El dueño dio por cerrada la Sectorización y pidió rehacer **de cero** cómo s
       - El personal del pie respeta Buscar y Sector y se despliega **por ejecutor** («▸», `CT.pex`, `tr.cssum.ctpxr`).
       - La huella de la vista previa vuelve a comparar los días «antes»: si otra persona cambió el tren con la ventana abierta, avisa aunque el resultado coincida.
     - **Pruebas:**
-      - `casco-tren-motor-reprogramar/proyectar/aplicar.spec.js`: los escenarios de la auditoría (R1–R10, P1–P6, T1–T6) y los de la revisión del asesor (R11 cola con el día pasado, R12 reemplazado con un día de hoy, T7 guardar y aplicar después). El verificador de invariantes de `casco-tren-motor-lib.js` revisa que no haya nada junto ni duplicado, el orden, la precedencia y la duración, y que no se pierda nada. `AUD=1` muestra el detalle y `SHOT=<carpeta>` guarda capturas.
+      - `casco-tren-motor-reprogramar/proyectar/aplicar.spec.js`: los escenarios de la auditoría (R1–R10, P1–P6, T1–T6) y los de la revisión del asesor (R11 cola con el día pasado, R12 reemplazado con un día de hoy, T7 guardar y aplicar después; R13 sector ya hecho y huecos, el caso del dueño). El verificador de invariantes de `casco-tren-motor-lib.js` revisa que no haya nada junto ni duplicado, el orden, la precedencia y la duración, y que no se pierda nada. `AUD=1` muestra el detalle y `SHOT=<carpeta>` guarda capturas.
       - `casco-tren-flujo.spec.js`: el ciclo en tablet, con la cascada y la cola.
       - `casco.spec.js`: «cantidades con lo ejecutado en Campo…».
   - **Verificación del ciclo en tablet: Proyectar, Actualizar y Sincerar (10-12-2026, el dueño: «las he probado y no funcionan»).** Se recorrió con el dedo, sobre una obra como la suya (Frente A, A1…A8 por techo), y se corrigió:

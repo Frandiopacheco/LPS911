@@ -272,22 +272,36 @@ function ctEdCommit(mv){const E=CT.ed;if(!E)return;const row=ctRowAt(E.fid,E.ri)
   let p=ctParse(v,E.fid,row,E.ri,E.di);if(p.bad&&L[E.k])p=ctParse(L[E.k].t,E.fid,row,E.ri,E.di);else if(!p.bad&&v&&L[E.k]&&!/\d$/.test(v))p=ctParse(L[E.k].t,E.fid,row,E.ri,E.di);
   if(p.bad){if(mv){const ej=ctEj(E.fid,row);toast(ej.codes.length?`No reconozco «${p.bad}». Los sectores de esta fila son: ${ctEjList(ej)}.`:`«${row.name}» no tiene sectores en este frente: revisa la Sectorización.`);return}ctEdEnd();ctPaint();return}
   const fid=E.fid;ctEdEnd();
-  if(v!==E.orig){const ws=ctWS();const want=new Set(p.out.map(a=>a.id));
+  if(v!==E.orig){const ri=E.ri;const go=out=>{const ws=ctWS();const want=new Set(out.map(a=>a.id));
     /* escribir encima reemplaza, como en Excel (10-12-2026); el sector reemplazado no se pierde: si se queda sin días, queda EN COLA (archivado con
        arch.cola) y «⟳ Reprogramar» lo pone detrás del escrito con su misma actividad (16-12-2026, decidido con el dueño) */
     const t=todayIso(),disp=[],movd=[];
     for(const y of wsCell(ws,fid,row.k,d))if(!want.has(y.ambId)){wsMut(ws,fid,row.k,y)._cola=1;wsDel(ws,fid,row.k,y,d);disp.push(S.amb.get(y.ambId))}
     /* el sector escrito ya estaba programado en otra fecha de la fila: se MUEVE aquí (un sector va una sola vez en la partida), salvo que esté
        justo el día hábil anterior: entonces se está alargando (16-12-2026) */
-    for(const a of p.out){const Y=wsRow(ws,fid,row.k).filter(y=>y.ambId===a.id),has=x=>Y.some(y=>(y.days||[]).includes(x));
+    for(const a of out){const Y=wsRow(ws,fid,row.k).filter(y=>y.ambId===a.id),has=x=>Y.some(y=>(y.days||[]).includes(x));
       if(!has(d)&&!has(wshift(d,-1)))for(const y of Y)for(const x of(y.days||[]).slice())if(x>t&&x!==d){wsDel(ws,fid,row.k,y,x);if(!movd.includes(a))movd.push(a)}
       wsAdd(ws,fid,row,a.id,d)}
-    const ops=wsOps(ws),a1=p.out[p.out.length-1],ri=E.ri;
+    const ops=wsOps(ws),a1=out[out.length-1];
     if(ops.length)apply(ops,`Tren: ${row.name} ${fmtD(d)}`,()=>{if(!(disp.length||movd.length)||!a1)return;/* ofrece rehacer lo que sigue en seguida (Codex, 16-12-2026) */
       toast(`${row.name}: ${[movd.length?`${movd.map(ctTag).join(', ')} pasó al ${fmtD(d)}`:'',disp.length?`${disp.filter(Boolean).map(ctTag).join(', ')} queda pendiente`:''].filter(Boolean).join(' · ')}.`,'⟳ Reprogramar lo que sigue',()=>ctRpOpen(fid,'r',{a0:S.amb.get(a1.id),T:d,ri0:ri}))});
-    ctOutNote(p.out)}
+    ctOutNote(out)};
+    /* un sector que en esta fila ya se hizo (días pasados y nada pendiente) escrito en un día que viene: casi siempre se quería el del nivel
+       siguiente (el dueño, 16-12-2026: escribió TP1·A1 y quedó repitiendo un sector de noviembre). Se avisa y se propone; se puede dejar */
+    /* no pregunta si se está alargando (tiene el día hábil anterior) ni si tiene el día de hoy (sigue en curso) */
+    const t0=todayIso(),dy=(a,x)=>ctLive().some(y=>ctKey(y)===row.k&&ctFrOfAct(y)===fid&&y.ambId===a.id&&(y.days||[]).includes(x));
+    const old=d>t0?p.out.filter(a=>ctPastOnly(fid,row,a,t0)&&!dy(a,wshift(d,-1))&&!dy(a,t0)):[];const sub=old.map(a=>[a,ctSameNext(fid,row,a,t0)]).filter(z=>z[1]);
+    if(sub.length){const tg=L=>L.map(ctTag).join(', '),A=sub.map(z=>z[0]),B=sub.map(z=>z[1]);
+      const mvB=B.map(b=>{const f=ctLive().filter(y=>ctKey(y)===row.k&&ctFrOfAct(y)===fid&&y.ambId===b.id).flatMap(y=>y.days||[]).filter(x=>x>t0).sort()[0];return f&&f!==d&&!ctLive().some(y=>ctKey(y)===row.k&&ctFrOfAct(y)===fid&&y.ambId===b.id&&(y.days||[]).includes(wshift(d,-1)))?`${ctTag(b)} está el ${fmtD(f)}: pasa a este día`:''}).filter(Boolean);
+      uiAsk({title:'Ese sector ya tiene sus días en el pasado',text:`En «${row.name}», ${tg(A)} ya se programó antes y no tiene nada pendiente. ¿Querías ${tg(B)}, el del nivel siguiente?${mvB.length?` (${mvB.join('; ')}.)`:''}`,ok:`Poner ${tg(B)}`,cancel:`Dejar ${tg(A)}`,tone:'warn'})
+        .then(r=>go(r?p.out.map(a=>{const z=sub.find(q=>q[0]===a);return z?z[1]:a}):p.out)).catch(e=>toast('No se pudo guardar: '+(e&&e.message||e)))}
+    else go(p.out)}
   if(mv){let di=E.di;do{di+=mv}while(di>=0&&di<CT.days.length&&!isWork(CT.days[di]));if(di>=0&&di<CT.days.length){CT.cur={fid,ri:E.ri,di};CT.a=null}}
   ctPaint();ctScroll()}
+/** en esta fila, el sector `a` ya pasó: tiene días hasta hoy y ninguno adelante (y no está en cola) */
+function ctPastOnly(fid,row,a,t){const Y=ctLive().filter(y=>ctKey(y)===row.k&&ctFrOfAct(y)===fid&&y.ambId===a.id);if(!Y.length||Y.some(y=>y.cola))return false;const D=Y.flatMap(y=>y.days||[]);return D.some(d=>d<=t)&&!D.some(d=>d>t)}
+/** el mismo sector (mismo código) en el primer nivel siguiente donde esta fila todavía no lo hizo */
+function ctSameNext(fid,row,a,t){const g=(csSecOf(a)||{}).grp||'';const LV=ctLevels(fid);for(let i=ctLvIdx(fid,a)+1;i<LV.length;i++){const b=ctSecs(LV[i].id,g,fid).find(x=>String(x.code||'').toUpperCase()===String(a.code||'').toUpperCase());if(b&&!ctPastOnly(fid,row,b,t))return b}return null}
 /** avisa cuando lo guardado quedó en un piso que el filtro de arriba no muestra */
 function ctOutNote(ambs){if(!U.piso)return;const o=ambs.filter(a=>a&&(csSecOf(a)||{}).pisoId!==U.piso);if(o.length)toast(`Guardado en ${o.map(ctTag).join(', ')}: no se ve porque arriba está elegido solo ${(S.pis.get(U.piso)||{}).name||'un piso'}.`)}
 function ctEdEnd(){const E=CT.ed;if(!E)return;CT.ed=null;E.inp.remove();E.sg.remove();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)}
@@ -641,7 +655,11 @@ function ctSched(fid,mode,cfg){cfg=cfg||{};const ws=ctWS(),t=todayIso(),tm=csTom
       /* el sector escrito: el tramo seguido que contiene el día escrito, desde su primer día (no se le quita el primero si se tocó el segundo) */
       const all=[...new Set(sa.Y.flatMap(y=>y.days||[]))].sort();let s=cfg.T;while(all.includes(wshift(s,-1))&&wshift(s,-1)>t)s=wshift(s,-1);const n=Math.max(1,ctRun(all,s));
       const A=[];for(let i=0;i<n;i++)A.push(i?wshift(s,i):s);plan.set(a0.id,A.filter(d=>d>t||all.includes(d)));lastEnd=A[A.length-1];lastLv=ctLvIdx(fid,a0);first=a0.id;
-      for(const st of M.values()){if(st.a.id===a0.id)continue;if(st.st==='cola'||(st.st==='pend'&&(st.i>sa.i||st.fut[0]>=s)))q.push(st);else if(st.st==='run'||st.st==='pend')st.fut.forEach(d=>busy.add(d))}
+      /* los sectores que faltan en medio (sin nada, entre el escrito y el último que la fila tiene programado) también se ponen: el tren queda
+         continuo (el dueño, 16-12-2026: en su fila faltaban TP1·A8 y TP2·A2 y Reprogramar dejaba el hueco) */
+      /* (asesor: solo un hueco de verdad, con algo programado detrás en su mismo nivel o el siguiente; una actividad suelta lejos no arrastra niveles enteros) */
+      const SL=[...M.values()].sort((x,y)=>x.i-y.i),hole=st=>{if(st.st!=='none'||st.i<=sa.i)return false;const nx=SL.find(z=>z.i>st.i&&z.st!=='none');return!!nx&&ctLvIdx(fid,nx.a)-ctLvIdx(fid,st.a)<=1};
+      for(const st of M.values()){if(st.a.id===a0.id)continue;if(st.st==='cola'||(st.st==='pend'&&(st.i>sa.i||st.fut[0]>=s))||hole(st))q.push(st);else if(st.st==='run'||st.st==='pend')st.fut.forEach(d=>busy.add(d))}
       for(const st of q.sort((x,y)=>x.i-y.i))place(st,dur(st),'')}
     else if(role==='push'){/* solo lo necesario: cada sector pendiente se queda donde está o más tarde, con su misma duración */
       for(const st of [...M.values()].sort((x,y)=>x.i-y.i)){if(st.st==='run'){st.fut.forEach(d=>busy.add(d));mark(st);continue}
@@ -694,7 +712,7 @@ function ctRpOpen(fid,mode,ctx){const PJ=mode==='p',TT=mode==='t',RP=mode==='r';
   const lvOpts=(sel,min)=>LV.map(p=>LA.indexOf(p)<min?'':`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(csTcOf(p))} · ${esc(p.name)}${withActs.has(p.id)?' ●':''}</option>`).join('');
   const tag=RP?ctTag(ctx.a0):'',ttl=PJ?`⇡ Proyectar ${rows?(rows.size>1?rows.size+' filas':'una fila'):'el tren'}`:TT?'✎ Aplicar el tren tipo':`⟳ Reprogramar desde ${tag}`;
   const m=document.createElement('div');m.className='lqm';m.id='ctrm';m.innerHTML=`<div class="lqc csgen ctsw" role="dialog" aria-modal="true" aria-labelledby="crp_t"><h3 id="crp_t">${esc(ttl)} · ${esc(ctFrName(fid))}</h3>
-    <p class="note">${PJ?'Agrega a cada partida del <b>tren tipo</b> los sectores que le faltan, detrás del último que ya tiene programado. <b>No mueve lo ya programado</b>: para rehacerlo usa ⟳ Reprogramar o «Aplicar a lo que viene».':TT?'Desde el sector que elijas, lo que viene se corre <b>lo que cambió el tren tipo</b> (duraciones y desfases), un sector tras otro y detrás de la de arriba; un atraso ya reprogramado se conserva. Con «Juntar», todo lo que viene se trae lo más pronto posible (sirve para ordenar un tren desordenado). Lo cumplido y lo que está en curso se quedan.':`Escribiste <b>${esc(tag)}</b> el <b>${fmtD(ctx.T)}</b>. Desde ahí <b>esta partida</b> sigue con lo que tenía pendiente, un sector tras otro; <b>las partidas de abajo</b> se corren solo lo necesario para no montarse. Las de arriba no se tocan.`} Hoy y lo pasado no se tocan. Se deshace con un solo Deshacer.</p>
+    <p class="note">${PJ?'Agrega a cada partida del <b>tren tipo</b> los sectores que le faltan, detrás del último que ya tiene programado. <b>No mueve lo ya programado</b>: para rehacerlo usa ⟳ Reprogramar o «Aplicar a lo que viene».':TT?'Desde el sector que elijas, lo que viene se corre <b>lo que cambió el tren tipo</b> (duraciones y desfases), un sector tras otro y detrás de la de arriba; un atraso ya reprogramado se conserva. Con «Juntar», todo lo que viene se trae lo más pronto posible (sirve para ordenar un tren desordenado). Lo cumplido y lo que está en curso se quedan.':`Escribiste <b>${esc(tag)}</b> el <b>${fmtD(ctx.T)}</b>. Desde ahí <b>esta partida</b> sigue con lo que tenía pendiente, un sector tras otro (y los que le faltan en medio); <b>las partidas de abajo</b> se corren solo lo necesario para no montarse. Las de arriba no se tocan.`} Hoy y lo pasado no se tocan. Se deshace con un solo Deshacer.</p>
     <div class="csgf">${PJ?`<label>Nivel modelo<select id="crp_m">${lvOpts(model,0)}</select></label><label title="Hasta dónde proyectar">Horizonte<select id="crp_h">${[['3','3 semanas'],['4','4 semanas'],['6','6 semanas'],['','Hasta el nivel']].map(([v,l])=>`<option value="${v}"${v===cfg.hz?' selected':''}>${l}</option>`).join('')}</select></label>`:''}${TT?`<label>Desde<select id="crp_f">${FR.list.map(a=>`<option value="${esc(a.id)}"${a.id===cfg.from?' selected':''}>${esc(ctTag(a))}</option>`).join('')}</select></label><label class="ctjn" title="Adelanta lo que quedó atrasado: deja todo lo que viene lo más pronto posible según el tren tipo"><input type="checkbox" id="crp_j"> Juntar</label>`:''}${LV.length?`<label>Hasta el nivel<select id="crp_to">${lvOpts(cfg.to,l0)}</select></label>`:''}<label title="Espera entre el último sector de un nivel y el primero del siguiente; se lee del tren">Días hábiles entre niveles<input type="number" id="crp_g" min="0" max="60"></label></div>
     <p class="note ctttn">Cuánto dura cada actividad y cuántos días después de la de arriba empieza: lo dice el <b>tren tipo</b>. <button type="button" class="ib" data-crb="tt">✎ Cambiar el tren tipo</button></p>
     <div class="seg ctym" role="group" aria-label="Qué ver"><button type="button" data-crv="a" class="on">Cómo queda</button><button type="button" data-crv="b">Ahora</button></div>
@@ -786,7 +804,7 @@ document.addEventListener('pointerup',()=>{ctLpEnd();const D=CT.drag;if(!D)retur
   if(D.k==='fill'&&D.to!=null)ctFillDo(D.to);else if(D.k==='move'&&(D.d.r||D.d.c)){if(!ctMoveRect(0,D.d.r,D.d.c))ctPaint()}else if(D.k==='move')ctSelect({fid:D.a.fid,ri:D.a.ri,di:D.a.di});else ctPaint();setTimeout(()=>{if(typeof flushDeferred==='function')flushDeferred()},0)});
 document.addEventListener('pointerdown',e=>{if(CT.ed&&!e.target.closest('.ctedi,.ctsug,td.ctc'))ctEdCommit(0)},true);
 document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('.ctsug [data-ctsg]');if(b&&CT.ed){e.preventDefault();const L=CT.ed.sg._L||[];const o=L[+b.dataset.ctsg];if(o){CT.ed.inp.value=o.t;CT.ed.k=+b.dataset.ctsg;ctEdCommit(1)}}},true);
-document.addEventListener('keydown',e=>{if(!CS()||U.tab!=='look'||U.lkV!=='tren'||!ctEd()||CT.ed)return;const a=document.activeElement;if(a&&(/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector('.lqm'))return;
+document.addEventListener('keydown',e=>{if(!CS()||U.tab!=='look'||U.lkV!=='tren'||!ctEd()||CT.ed)return;if(document.querySelector('.uask'))return;/* una pregunta abierta se queda con las teclas */const a=document.activeElement;if(a&&(/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector('.lqm'))return;
   if(typeof pop!=='undefined'&&!pop.hidden)return;
   const mod=e.ctrlKey||e.metaKey;const stop=()=>{e.preventDefault();e.stopPropagation()};
   if(CT.rows.size){if(mod&&e.key.toLowerCase()==='c'){stop();ctRowCopy();return}
