@@ -4714,6 +4714,9 @@ tr.csgr small{display:block;font-weight:500;color:var(--muted);font-size:11px;wh
 .csleg .csr{position:static;display:inline-block;text-align:center}
 tr.cssum td{height:26px;font:600 11.5px var(--f-mono);color:var(--ink2);background:var(--panel2)}
 tr.cssum td.lab{font-family:var(--f-ui);font-size:12px}
+tr.cssum td.lab .ctpx{border:0;background:none;color:inherit;font:inherit;cursor:pointer;min-width:24px;min-height:24px;padding:0 2px}
+tr.cssum.ctpxr td{font-weight:500}
+tr.cssum.ctpxr td.lab{font-weight:400;padding-left:22px}
 .cstn{margin:0}
 .cstrempty{margin:24px auto;max-width:520px;text-align:center}
 .cspop{display:grid;gap:8px;min-width:250px;max-width:330px}
@@ -4745,6 +4748,7 @@ tr.cssarea td{background:var(--accent-soft)}
 .csmet input.csauto{background:var(--panel2);color:var(--ink2)}
 .csgf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
 .csgf label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.csgf label.ctjn{display:flex;align-items:center;gap:6px;align-self:end;min-height:var(--h-ctl);color:var(--ink2)}
 .csgf input,.csgf select{height:var(--h-ctl,34px);border:1px solid var(--line);border-radius:var(--r-ctl,8px);background:var(--panel2);padding:0 8px;min-width:0;color:var(--ink)}
 /* Casco › asistente de sectorización a pantalla completa (26-10-2026): plano grande + panel de datos plegable (abajo en pantallas angostas) */
 html.csfs-on{overflow:hidden}

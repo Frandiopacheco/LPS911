@@ -250,7 +250,7 @@ async function csEntPublish(){if(!csEd())return;
   {const d0=L.map(x=>x.days[x.days.length-1]).filter(d=>d<todayIso()).sort()[0];if(d0&&typeof ensureDaily==='function'){try{await ensureDaily(d0)}catch(e){}}}
   for(const x of L){const a=S.amb.get(x.ambId),s=csSecOf(a),p=S.pis.get(s&&s.pisoId);if(!p||!csLpOk(p)){skip++;continue}
     const d=x.days[x.days.length-1];const ref=fcolLp('hitos').doc('cs_'+x.id);let cur=null;try{const g=await ref.get();cur=g.exists?g.data():null}catch(e){}
-    keep.add('cs_'+x.id);const rc=recOf(d,x.id);const done=!!(rc&&rc.status==='ok');
+    keep.add('cs_'+x.id);const rc=recOf(d,x.id);const done=!!(rc&&rc.status==='ok'&&!rc._prop);/* una propuesta del capataz sin aceptar no cierra la entrega (Codex, 16-12-2026) */
     const doc={n:`Entrega de Casco · ${csPcOf(p)||p.name} ${a?a.code:''}`,tipo:'ini',d,d0:cur&&cur.d0||d,piso:csLpOk(p),st:done?'done':(cur&&cur.st)||'open',cs:true,csAct:x.id,by:me.email,bn:me.name||me.email,t};
     if(done)doc.real=d;const h=Array.isArray(cur&&cur.h)?cur.h.slice():[];if(cur&&cur.d&&cur.d!==d){h.push({from:cur.d,to:d,by:me.email,n:me.name||me.email,t});chg++}doc.h=h;
     /* la retiró una publicación anterior y volvió a programarse: se repone (si la archivó una persona en Last Planner, se respeta) */

@@ -4,7 +4,7 @@
    un solo sector modelo, cada fila es una barra sobre Día 1, Día 2… Mover la barra = cuántos días después empieza; estirar su borde (o − / +)
    = cuántos días dura; ☰ sube, baja, quita o vuelve a poner la fila; «＋ Agregar actividad». Se guarda en ktr/<frente>.tt
    {r:{<fila>:{s,d}}, x:[filas quitadas], t}; sin guardar, sale de lo escrito (el primer sector de cada fila en el nivel modelo).
-   Proyectar, Reprogramar y «Aplicar a lo que viene» lo usan (casco-tren.js: ctTtUse, ctTtItems). docs/ia/casco.md «Tren tipo editable». */
+   Proyectar, Reprogramar y «Aplicar a lo que viene» lo usan (el motor `ctSched` de casco-tren.js: duración `d` y precedencia con la fila de arriba). docs/ia/casco.md «Tren tipo editable». */
 
 /** el tren tipo del frente: {r: Map(fila → {s: día de inicio desde 0, d: días}), x: Set(filas quitadas), saved} */
 function ctTtGet(fid){const st=KTR.get(fid),keys=new Set(ctRows(fid).map(r=>r.k));
@@ -25,34 +25,14 @@ function ctTtDerive(fid){const t=todayIso(),acts=ctLive().filter(y=>ctFrOfAct(y)
 /** la fila de arriba en el tren tipo: la anterior que está en él (del mismo grupo de partidas) */
 function ctTtUp(fid,T,k){const R=ctRows(fid),i=R.findIndex(r=>r.k===k);if(i<0)return'';const g=ctGrpOf(R[i]);
   for(let j=i-1;j>=0;j--){const r=R[j];if(!T.r.has(r.k))continue;const h=ctGrpOf(r);if(!g||!h||g===h)return r.k}return''}
-/** a cada fila que está en el tren tipo: su duración (el sector escrito en Reprogramar conserva la suya) y su desfase con la de arriba */
-function ctTtUse(fid,items,T){T=T||ctTtGet(fid);for(const it of items){if(it.drop)continue;const v=T.r.get(it.row.k);if(!v)continue;it.m=v.d;if(!it.fix)it.n=v.d;
-  const up=ctTtUp(fid,T,it.row.k);if(up){it.upK=up;it.off=v.s-T.r.get(up).s}else{it.upK='';it.off=null}}}
 /** «Desde» de Aplicar: los sectores del frente en orden; por defecto el primero que nadie del tren tipo empezó (ni hoy ni antes) */
 function ctTtFrom(fid){const T=ctTtGet(fid),R=ctRows(fid),k0=(R.find(r=>T.r.has(r.k))||R[0]||{}).k,t=todayIso();const list=[];
   /* desde el nivel modelo (el primero donde el frente tiene algo): lo de abajo no es de este tren */
   const has=new Set(ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length).map(y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId));const LV0=ctSeq(fid),mi=Math.max(0,LV0.findIndex(p=>has.has(p.id))),LV=LV0.slice(mi);
   const g=ctGrpOf(R.find(r=>r.k===k0))||'';const f0=LV.map(p=>ctSecs(p.id,g,fid)[0]).find(Boolean);for(let a=f0,i=0;a&&i<800;a=ctNextAmb(a,fid),i++)list.push(a);
-  const ks=new Set([...T.r.keys()]);const began=new Set();for(const y of ctLive())if(ctFrOfAct(y)===fid&&ks.has(ctKey(y))&&(y.days||[]).some(d=>d<=t))began.add(y.ambId);
+  /* empezado: tiene un día pasado cumplido en Campo o sin registro; uno que Campo marcó como no cumplido no cuenta como empezado (Codex, 16-12-2026) */
+  const ks=new Set([...T.r.keys()]);const began=new Set();for(const y of ctLive())if(ctFrOfAct(y)===fid&&ks.has(ctKey(y))&&(y.days||[]).some(d=>{if(d>t)return false;const r=ctRecOf(d,y);return!r||r.status==='ok'}))began.add(y.ambId);
   const def=(list.find(a=>!began.has(a.id))||list[list.length-1]||{}).id||'';return{list,def}}
-/** Aplicar el tren tipo desde cfg.from hasta cfg.to: por fila, lo cumplido y lo que está en curso se quedan; lo que sigue con su receta */
-function ctTtItems(fid,cfg){const T=ctTtGet(fid),a0=S.amb.get(cfg.from),out={items:[],skip:[],warn:''};if(!a0){out.warn='Elige desde qué sector.';return out}
-  const g0=(csSecOf(a0)||{}).grp||'',ws=ctWS(),t=todayIso(),LA=ctLevels(fid),o0=ctOrd(fid,a0);let to=LA.findIndex(p=>p.id===cfg.to);if(to<0)to=LA.length-1;
-  let gap=cfg.gap==null?null:Math.max(0,Math.round(+cfg.gap||0));
-  for(const row of ctRows(fid)){const inT=T.r.has(row.k),drop=T.x.has(row.k);if(!inT&&!drop)continue;const gr=ctGrpOf(row);if(gr&&g0&&gr!==g0){out.skip.push(row.name);continue}
-    if(drop){out.items.push({row,a0,drop:true,fix:false,st:'',n:1,m:1,off:null,upK:''});continue}
-    const L=wsRow(ws,fid,row.k).filter(y=>(y.days||[]).length);let cursor='',lc=null;
-    for(const y of L){const a=S.amb.get(y.ambId);if(!a||((csSecOf(a)||{}).grp||'')!==g0||ctOrd(fid,a)>=o0)continue;for(const d of y.days)if(d>cursor){cursor=d;lc=a}}
-    let cur=a0;for(let i=0;i<800&&cur;i++){const Yn=L.filter(y=>y.ambId===cur.id),D=Yn.flatMap(y=>y.days).sort();
-      if(ctRunAt(Yn,t)){cursor=D[D.length-1];lc=cur}else if(ctDoneAt(Yn,t)){cursor=D.filter(d=>d<=t).pop();lc=cur}else break;
-      const nx=ctNextAmb(cur,fid);cur=nx&&ctLvIdx(fid,nx)<=to?nx:null}
-    if(!cur){out.skip.push(row.name);continue}
-    if(gap==null)gap=cfg.gap=ctGapOf(fid,row.k,cur);let min=cursor?wshift(cursor,1):'';if(min&&gap&&lc&&ctLvIdx(fid,cur)!==ctLvIdx(fid,lc))min=wshift(min,gap);
-    out.items.push({row,a0:cur,fix:false,st:'',min,n:1,m:1,off:null,stat:'',tipo:[],fut:L.filter(y=>y.ambId===cur.id).flatMap(y=>y.days).filter(d=>d>t).sort()[0]||''})}
-  ctTtUse(fid,out.items,T);
-  /* la primera fila (sin otra arriba) no se adelanta: empieza donde ya estaba ese sector, si estaba más adelante */
-  for(const it of out.items)if(!it.drop&&!it.upK&&it.fut&&it.fut>(it.min||''))it.min=it.fut;if(!out.items.length)out.warn=T.r.size?'Ninguna actividad del tren tipo lleva ese sector.':'El tren tipo está vacío: ponle actividades con ✎ Tren tipo.';return out}
-
 /* ---------- el modo «Tren tipo» ---------- */
 const CTT={fid:null,r:null,x:null,o:null,ord:null,drag:null};
 /** entra al modo (ocupa el lugar del Tren) */
@@ -65,7 +45,9 @@ async function cttClose(ask){if(ask&&cttDirty()&&!(await uiAsk({title:'¿Salir s
 /** filas en el orden del borrador (las que llegaron nuevas, al final) */
 function cttRows(){const R=ctRows(CTT.fid),by=new Map(R.map(r=>[r.k,r]));CTT.ord=CTT.ord.filter(k=>by.has(k));for(const r of R)if(!CTT.ord.includes(r.k))CTT.ord.push(r.k);return CTT.ord.map(k=>by.get(k))}
 /** guarda filas (orden) y tren tipo; devuelve la marca de tiempo */
-function cttSave(){const fid=CTT.fid,t=NOW(),r={};for(const[k,v]of CTT.r)r[k]={s:v.s,d:v.d};const tt={r,x:[...CTT.x].filter(k=>!CTT.r.has(k)),t};
+/** el tren tipo con el que está armado el tren: el último aplicado (`tt.ap`); si nunca se aplicó, el guardado antes; si no, el de al abrir */
+function cttAp(){const st=KTR.get(CTT.fid),pt=st&&st.tt;if(pt&&pt.ap)return pt.ap;if(pt&&pt.r)return pt.r;const o={};for(const[k,v]of CTT.o)o[k]={s:v.s,d:v.d};return o}
+function cttSave(){const fid=CTT.fid,t=NOW(),r={};for(const[k,v]of CTT.r)r[k]={s:v.s,d:v.d};const tt={r,x:[...CTT.x].filter(k=>!CTT.r.has(k)),t,ap:cttAp()};
   ctRowsSave(fid,cttRows(),tt);CTT.o=new Map([...CTT.r].map(([k,v])=>[k,{...v}]));return t}
 /** redibuja el modo al instante (no espera a requestRender: un toque en medio del redibujo se perdía) */
 const cttRedraw=()=>{const el=document.getElementById('trw');if(el&&CTT.fid)cttRender(el);else ctRedraw()};
@@ -93,9 +75,9 @@ function cttAdd(b){ctPartidaPop(b,'Agregar actividad al tren tipo',r=>{const fid
   if(r.cat&&used.has('c:'+r.cat)){const k='c:'+r.cat;if(!CTT.r.has(k))cttPut(k,null);toast(`«${r.name}» ya era una fila del Tren: quedó en el tren tipo`);cttRedraw();return}
   const k=r.cat?'c:'+r.cat:uid('r');R.push({k,...r});const T=KTR.get(fid);ctRowsSave(fid,R,T&&T.tt?T.tt:undefined);CTT.ord.push(k);
   let s=0;for(const v of CTT.r.values())s=Math.max(s,v.s);CTT.r.set(k,{s,d:1});toast(`«${r.name}» agregada al tren tipo: muévela al día que va`);cttRedraw()})}
-async function cttGo(){const fid=CTT.fid;let t=0;if(cttDirty())t=cttSave();CTT.fid=null;ctRedraw();
+async function cttGo(){const fid=CTT.fid;let t=0;const ap=cttAp(),old={r:new Map(Object.entries(ap).map(([k,v])=>[k,{s:+v.s||0,d:Math.max(1,+v.d||1)}])),x:new Set()};/* el tren tipo de antes: Aplicar corre el tren lo que cambia */if(cttDirty())t=cttSave();CTT.fid=null;ctRedraw();
   /* espera a que la base devuelva lo guardado (normalmente al instante) antes de calcular */
-  for(let i=0;i<30&&t&&!(KTR.get(fid)&&KTR.get(fid).tt&&KTR.get(fid).tt.t===t);i++)await new Promise(z=>setTimeout(z,50));ctRpOpen(fid,'t',{})}
+  for(let i=0;i<30&&t&&!(KTR.get(fid)&&KTR.get(fid).tt&&KTR.get(fid).tt.t===t);i++)await new Promise(z=>setTimeout(z,50));ctRpOpen(fid,'t',{ttOld:old})}
 function cttWire(el){
   el.addEventListener('click',e=>{if(!CTT.fid||!e.target.closest('#ctt'))return;e.stopPropagation();/* el Tren (ctWire) no se entera */const t=e.target;if(CTT.moved&&t.closest('[data-ttb]')){CTT.moved=false;return}/* el clic que sigue a un arrastre, sobre la barra: no es − / + */CTT.moved=false;
     const a=t.closest('[data-tta]');if(a){const k=a.dataset.tta;if(k==='x')cttClose(true);else if(k==='save'){cttSave();toast('Tren tipo guardado. Para llevarlo al tren: «Aplicar a lo que viene…».');cttRedraw()}else if(k==='go')cttGo();else if(k==='add')cttAdd(a);return}
