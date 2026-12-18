@@ -97,11 +97,14 @@ test('casco: Tren motor › R4 adelanto / sector saltado: A4 escrito encima de A
   const r = await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[2], { r0: 0, r1: 5 }), { shot: 'R4' });
   const c = await chk(page, 'frA', {});
   const rows = await all(page);
-  const a3 = await page.evaluate(() => [...S.act.values()].filter(x => ctKey(x) === 'c:k-AV' && ctTag(S.amb.get(x.ambId)) === 'TS·A3').map(x => ({ arch: !!x.arch, days: x.days })));
+  const a3 = await page.evaluate(() => [...S.act.values(), ...ARCH.act.values()].filter(x => ctKey(x) === 'c:k-AV' && ctTag(S.amb.get(x.ambId)) === 'TS·A3').map(x => ({ arch: !!x.arch, days: x.days })));
   log('R4', { w, btn: r.btn, bad: r.bad.slice(0, 200), rows: rows.slice(0, 3), a3, v: c.v.slice(0, 10), nv: c.v.length });
-  /* A4 va primero (se hizo antes) y A3, que salió de esa celda a la cola, vuelve justo detrás: no desaparece (16-12-2026) */
-  expect.soft(c.v.filter(x => !/^DESFASE/.test(x) && !/^ORDEN .*TS·A4 .*TS·A3/.test(x)), 'A3 no debe desaparecer del tren (SALTO)').toEqual([]);
-  expect.soft(a3.filter(x => !x.arch).map(x => x.days.join()), 'A3 vuelve de la cola, el día siguiente').toEqual([D[3]]);
+  /* 18-12-2026 (el dueño: «sin importar lo que pase antes»): A4 va primero y al día siguiente A5; A3, que salió de esa celda, queda en cola
+     (archivada con cola, la misma actividad: vuelve si se escribe y se reprograma desde ella). Antes (16-12) volvía justo detrás. */
+  expect.soft(rows[0].split(' ').slice(2, 5).join(' ')).toBe(`${D[2].slice(5)}=TS·A4 ${D[3].slice(5)}=TS·A5 ${D[4].slice(5)}=TS·A6`);
+  expect.soft(a3.filter(x => !x.arch).length, 'A3 sale del tren').toBe(0);
+  expect.soft(a3.length, 'A3 no se borra: queda archivada en cola').toBe(1);
+  expect.soft(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|PRECEDENCIA/.test(x))).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -247,8 +250,10 @@ test('casco: Tren motor › R12 reemplazado con un día de hoy: queda en cola y 
   await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[3]), {});
   const a3 = await page.evaluate(id => ({ days: S.act.get(id).days, cola: !!S.act.get(id).cola }), id);
   expect(a3.days[0]).toBe(D[2]);                          /* hoy se queda (constancia) */
-  expect(a3.days.some(d => d > D[3])).toBe(true);         /* y vuelve detrás de A4 */
-  expect(a3.cola).toBe(false);
+  /* 18-12-2026: desde A4 la fila sigue con A5 (lo de antes no se repone solo); A3 sigue en cola con su día de hoy */
+  expect(a3.days.some(d => d > D[3])).toBe(false);
+  expect(a3.cola).toBe(true);
+  await expect.poll(() => txt(page, 'frA', R[0], D[3], 2)).toBe(`${D[3].slice(5)}=TS·A4 ${D[4].slice(5)}=TS·A5`);
   expect(errors).toEqual([]);
 });
 
@@ -285,5 +290,50 @@ test('casco: Tren motor › R13 escribir un sector ya hecho propone el del nivel
   await expect.poll(() => txt(page, 'frA', R[0], D[6], 6)).toBe(['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((a, i) => `${D[8 + i].slice(5)}=T1·${a}`).join(' '));
   const c = await chk(page, 'frA', {});
   expect(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|SALTO/.test(x))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+/* el dueño (18-12-2026, video): «si en el lunes pongo T1·A1 en una fila y Reprogramar desde aquí, el martes debe estar T1·A2 y en la fila
+   siguiente según el tren tipo, sin importar el tren que haya atrás» */
+test('casco: Tren motor › R14 sin importar lo de atrás: T1·A1 escrito adelantado → al día siguiente T1·A2; la de abajo por el tren tipo; la de arriba atrasada no frena', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { D } = await base(page);
+  /* la fila de arriba (VV) va atrasada 2 días */
+  await write(page, 'frA', R[2], D[4], 'TS A1');
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 2, D[4]), {});
+  /* en EF1 (TS·A3 en D[5], le faltan TS·A4…A6) se escribe T1·A1 en D[5] */
+  await write(page, 'frA', R[3], D[5], 'T1 A1');
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 3, D[5]), {});
+  const rows = await all(page, D[5]);
+  log('R14', rows);
+  expect.soft(rows[3].split(' ').slice(0, 4).join(' ')).toBe(['A1', 'A2', 'A3', 'A4'].map((a, i) => `${D[5 + i].slice(5)}=T1·${a}`).join(' '));
+  expect.soft(rows[4].split(' ').slice(0, 3).join(' '), 'la de abajo: un día después (tren tipo)').toBe(['A1', 'A2', 'A3'].map((a, i) => `${D[6 + i].slice(5)}=T1·${a}`).join(' '));
+  expect.soft(rows[5].split(' ').slice(0, 2).join(' ')).toBe(['A1', 'A2'].map((a, i) => `${D[7 + i].slice(5)}=T1·${a}`).join(' '));
+  const c = await chk(page, 'frA', { rows: R.slice(3) });
+  expect.soft(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|PRECEDENCIA/.test(x))).toEqual([]);
+  /* lo que EF1 dejó (TS·A1…A6, corridos por el atraso de la de arriba) no se borra: queda archivado en cola */
+  const cola = await page.evaluate(() => [...ARCH.act.values()].filter(x => ctKey(x) === 'c:k-EF1' && x.arch && x.arch.cola).map(x => ctTag(S.amb.get(x.ambId))).sort());
+  expect.soft(cola).toEqual(['TS·A1', 'TS·A2', 'TS·A3', 'TS·A4', 'TS·A5', 'TS·A6']);
+  expect(errors).toEqual([]);
+});
+
+test('casco: Tren motor › R15 el caso del video: T1 ya pasó (hecho y sin hacer) y se escribe T1·A1 más adelante → T1·A2, A3… uno tras otro', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { D } = await base(page);
+  /* hoy = D[9]: la fila 0 ya pasó T1·A1…A3 (D6…D8); A1 cumplido en Campo, A2 y A3 sin registro */
+  await setClock(page, D[9]);
+  const id = await page.evaluate(() => ctLive().find(x => ctKey(x) === 'c:k-AV' && ctTag(S.amb.get(x.ambId)) === 'T1·A1').id);
+  await page.evaluate(([id, d]) => __A.ok(id, d), [id, D[6]]);
+  await page.waitForTimeout(300);
+  await write(page, 'frA', R[0], D[11], 'T1 A1');
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[11]), {});
+  const rows = await all(page, D[10]);
+  log('R15', rows);
+  expect.soft(rows[0].split(' ').slice(0, 4).join(' ')).toBe(['A1', 'A2', 'A3', 'A4'].map((a, i) => `${D[11 + i].slice(5)}=T1·${a}`).join(' '));
+  expect.soft(rows[1].split(' ').slice(0, 2).join(' '), 'la de abajo: un día después').toBe(['A1', 'A2'].map((a, i) => `${D[12 + i].slice(5)}=T1·${a}`).join(' '));
+  /* lo pasado no se toca */
+  expect.soft(await txt(page, 'frA', R[0], D[6], 3)).toContain(`${D[6].slice(5)}=T1·A1 ${D[7].slice(5)}=T1·A2 ${D[8].slice(5)}=T1·A3`);
   expect(errors).toEqual([]);
 });

@@ -117,14 +117,14 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
     const af = id => (P.ops.find(z => z.id === id) || {}).after; const R = ctRows('_'), k4 = R[4].k;
     const prec = (up, lo) => { const F = P.fin.find(z => z.r.k === lo); if (!F) return true; return [...new Set(F.X.filter(z => z.e.length).map(z => z.x.ambId))].every(a => { const l = F.X.filter(z => z.x.ambId === a).flatMap(z => z.e).filter(d => d > todayIso()).sort()[0]; return a === o.amb0 || !l || !fst(up, a) || l >= fst(up, a); }); };
     const A2 = af(o.a2), a2 = A2 ? A2.days.filter(d => d > todayIso()) : (S.act.get(o.a2).days || []);
-    return { a0: af(o.a0) ? af(o.a0).days.join() : null, a1: !!af(o.a1), a2: !a2.length || a2[0] > o.T, ok: chk(o.k) && chk(o.k6), prec: prec(k4, o.k) && prec(o.k, o.k6), rows: P.rows.map(r => r.k),
+    return { a0: af(o.a0) ? af(o.a0).days.join() : null, a1: !!af(o.a1), a2: !a2.length || a2[0] > o.T, ok: chk(o.k) && chk(o.k6), prec: prec(o.k, o.k6), rows: P.rows.map(r => r.k),
       past: P.ops.every(z => !z.after || !S.act.get(z.id) || z.after.days.filter(d => d <= todayIso()).join() === (S.act.get(z.id).days || []).filter(d => d <= todayIso()).sort().join()) }; }, sy);
   expect(rp.a0).toBe(null);                      /* el sector escrito ya está donde va: ayer (constancia) y mañana */
-  expect(rp.a1).toBe(false);                     /* el de hoy (sin parte todavía) se queda en hoy: no se duplica ni se pierde */
+  expect(rp.a1).toBe(true);                      /* 18-12-2026: el de hoy (sin parte) va detrás del escrito: hoy se queda como constancia y se programa de nuevo */
   expect(rp.a2).toBe(true);                      /* el siguiente va detrás del escrito */
   expect(rp.rows).toContain(sy.k);
   expect(rp.ok).toBe(true);                      /* nunca dos sectores el mismo día en una fila */
-  expect(rp.prec).toBe(true);                    /* ni antes que la fila de arriba (salvo el sector escrito: va donde lo pusiste) */
+  expect(rp.prec).toBe(true);                    /* la de abajo no empieza antes que la escrita (18-12-2026: la escrita ya no espera a la de arriba) */
   expect(rp.past).toBe(true);                    /* hoy y lo pasado no se tocan */
   /* desde el menú de la celda: ventana con la receta por fila y el tren dibujado; aplicar y deshacer. Ya no existen «Actualizar» ni «Sincerar» */
   await page.evaluate(o => { U.week = weekOf(o.T); render(); }, sy);
@@ -145,7 +145,8 @@ test('casco: Tren › mover solo las filas seleccionadas (adelante y atrás, sin
   await page.locator('#ctrm [data-crv="a"]').click();
   await page.locator('#ctrm [data-crb="ok"]').click();
   await expect(page.locator('#ctrm')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(o => { const f = S.act.get(o.a2).days.slice().sort().filter(d => d > todayIso()); return S.act.get(o.a1).days.join() === o.t && f.length === 2 && f[0] > o.T && wshift(f[0], 1) === f[1]; }, sy)).toBe(true);
+  await expect.poll(() => page.evaluate(o => { const f = S.act.get(o.a2).days.slice().sort().filter(d => d > todayIso()); const g = S.act.get(o.a1).days.slice().sort(); const h = g.filter(d => d > todayIso()); /* 18-12-2026: el de hoy queda como constancia y va otra vez detrás del escrito, 2 días; luego el siguiente */
+    return g[0] === o.t && h.length === 2 && h[0] > o.T && wshift(h[0], 1) === h[1] && f.length === 2 && f[0] > h[1] && wshift(f[0], 1) === f[1]; }, sy)).toBe(true);
   /* el tren sigue el orden de los códigos (A1, A2… A10), no el de creación */
   expect(await page.evaluate(() => [csCodeCmp('A6', 'A7') < 0, csCodeCmp('A10', 'A9') > 0, csCodeCmp('ESC', 'S1') === 0, [{ code: 'A7', order: 6, id: 'x' }, { code: 'A6', order: 7, id: 'y' }, { code: 'A10', order: 1, id: 'z' }].sort(csAmbCmp).map(a => a.code).join()])).toEqual([true, true, true, 'A6,A7,A10']);
   await page.evaluate(() => undo());
@@ -975,7 +976,7 @@ test('casco: Tren › «⟳ Reprogramar desde aquí» cuando un sector dura más
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
   await page.locator('.pop [data-do="rp"]').first().click();
   await expect(page.locator('#ctrm')).toBeVisible();
-  await expect(page.locator('#crp_bad')).toHaveCount(0);
+  /* 18-12-2026: la fila escrita ya no espera a la de arriba («sin importar el tren que haya atrás»): el aviso en rojo «antes que» puede salir */
   /* en el tren tipo, la fila 5 pasa a durar 2 días: «✎ Cambiar el tren tipo» desde la ventana, + en su barra, Guardar y otra vez Reprogramar */
   await page.locator('#ctrm [data-crb="tt"]').click();
   await expect(page.locator('#ctt')).toBeVisible();
@@ -987,7 +988,6 @@ test('casco: Tren › «⟳ Reprogramar desde aquí» cuando un sector dura más
   await expect(page.locator('#ctt')).toHaveCount(0);
   await page.locator(`#trw tr[data-ctr][data-ri="5"] td.ctc[data-d="${o.d}"]`).click({ button: 'right' });
   await page.locator('.pop [data-do="rp"]').first().click();
-  await expect(page.locator('#crp_bad')).toHaveCount(0);   /* antes salía en rojo «antes que»: ahora la fila de abajo se corre sola */
   await expect(page.locator('#crp_ok')).toContainText('partida');
   if (SHOT) await page.screenshot({ path: SHOT + '/reprogramar.png' });
   /* otra persona cambia el tren con la ventana abierta: al aplicar se recalcula, se avisa y no se pisa (Codex, 10-12-2026) */
