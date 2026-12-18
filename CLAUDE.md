@@ -202,6 +202,10 @@ El dueño trabaja con un modelo principal fijo del nivel más alto (Fable 5.2), 
 
 @.claude/modelos.md
 
+## Algoritmo primero (decidido con el dueño, 18-12-2026)
+
+Antes de programar una lógica nueva o un cambio de lógica, **sobre todo lo que tiene sentido físico en la obra** (trenes, secuencias, fechas, metrados, precedencias), presenta el algoritmo como **diagrama de flujo** (pasos numerados y decisiones sí/no, legible en la tablet) y revísalo con el dueño; implementa cuando lo apruebe. Se omite solo si el dueño dice que no quiere revisarlo o si explicas que la tarea es muy básica (texto, estilo, un error puntual) y él no se opone. Detalle y origen en `docs/ia/00-contexto.md` «Forma de trabajo con la IA».
+
 ## Modo rápido (por defecto, decidido con el dueño, oct 2026)
 
 El dueño prioriza ver los cambios pronto en la copia de prueba. Salvo que pida lo contrario o el cambio sea delicado:
