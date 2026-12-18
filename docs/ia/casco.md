@@ -52,6 +52,17 @@ Verticales: acero (desfase 0) → encofrado (1) → concreto (2) → desencofrad
 - Grilla y Flujo muestran las mismas actividades (un solo dato). El generador antiguo (`csGenPlan`) solo lo usa la obra de ejemplo; su ventana se retiró.
 - La sub-pestaña **Tren de Sectorización** (tren tipo y línea de balance) se retiró: la Sectorización termina en frentes, sectores y lámina.
 
+### Tren libre (`casco-tl.js`, 18-12-2026; algoritmo aprobado por el dueño en diagrama de flujo)
+Un tren de trabajo **sin sectorización en planos** (sardineles, pavimentos, muros… el dueño pidió que sea general, no pensado en un caso). Se crea y se edita **desde la vista Tren**, sin entrar a Configuración.
+- **Datos:** es una zona general con marca `tl:true` (`cs_pisos {zg:true, tl:true}`, sector `F` «Tramos» grupo S, un ambiente por sector con `code` corto). No se inventó otra estructura: lo que vale para las zonas generales vale aquí.
+- **Crear** («＋ Tren libre», debajo de la tabla): nombre, cuántos sectores (2…10 u otro número) y nombres sugeridos: S1…, T1…, Sector 1…, Tramo 1… o escritos uno por línea (`TL_PAT`, `tlCode`: «Sector 3» → S3, «Muro norte» → MN). El dueño descartó sugerir por longitud o por lados (era un solo ejemplo).
+- **Editar** (⋯ del encabezado): cambiar el nombre; sectores (renombrar, ordenar, ＋ que sigue la numeración, quitar → se archiva con lo programado); «Archivar este tren libre» (sectores y actividades a la Papelera). Nada se borra.
+- **Actividades:** nace **sin filas** (`ctRows` de una zona general empieza vacío, no con el catálogo entero). «+ Actividad» ofrece primero las del catálogo que nacieron en trenes libres; un nombre nuevo pregunta «¿Agregar al catálogo?» (`tlCatAsk`, como en arquitectura) → `mcat {grp:'S', tl:true}`: la próxima vez sale como sugerencia, pero **no aparece sola en los frentes con plano** (`ctRows` por defecto filtra `tl`). La misma pregunta aparece al escribir un nombre nuevo en un frente (ahí con grupo E).
+- **Programar con el mismo motor:** en un tren libre `ctSeq` es la zona misma (antes vacío), `ctSecs` ignora el grupo y `ctGrpOf(row, fid)` da '' (todas sus filas son un solo tren, aunque vengan de grupos distintos del catálogo). Así funcionan ✎ Tren tipo, ⟳ Reprogramar y ⇡ Proyectar; la ventana oculta Nivel modelo, Hasta el nivel y Días entre niveles. **No depende de ningún frente con plano ni lo empuja** (decidido con el dueño).
+- **Se ve distinto:** encabezado morado con raya punteada y la etiqueta «Tren libre · sin plano»; las celdas muestran solo el sector (T1), sin el código de nivel (`ctTag`).
+- El bloque «Sin frente» se llama ahora **«Actividades sueltas»**. Menú de una fila (o de varias elegidas por su nombre): «Mover a tren libre…» (la fila pasa vacía; lo programado de origen se archiva con la misma confirmación que Eliminar).
+- Prueba: `tests/e2e/casco-tren-libre.spec.js`.
+
 ## Generador del tren (`csGenPlan`; solo la obra de ejemplo desde el 27-10-2026)
 - Rango de niveles, inicio (desde mañana), ritmo (1 sector por día o cada 2), días tras vaciar la losa del S1 para empezar el techo siguiente (`gap`) y desde qué techo empieza la albañilería del piso N (`N+albK`, por defecto N+2).
 - Estructura: el techo k empieza `offVL + gap` días hábiles después del anterior (`offVL` = desfase de la partida de vaciado más tardía). Sector s de una partida: inicio del techo + `off` + s × ritmo; dura `dur` días hábiles.
