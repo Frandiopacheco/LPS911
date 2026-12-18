@@ -676,10 +676,12 @@ function ctSched(fid,mode,cfg){cfg=cfg||{};const ws=ctWS(),t=todayIso(),tm=csTom
       for(const st of q)place(st,dur(st),'');cut(s)}
     else if(role==='push'){/* las de abajo: desde el mismo sector, donde les toca por el tren tipo respecto de la de arriba (adelante o atrás), un sector tras otro */
       if(sa){let li=-1;for(const st of SL)if(st.st!=='none'&&st.i>li)li=st.i;
+        /* (18-12-2026, captura del dueño: la de arriba hizo su A2 en días pasados y saltó a A4; la de abajo conservaba su A2 y el A4 se iba un día
+           más tarde: «todavía los tiene» es de hoy en adelante) */
         /* sus sectores anteriores pendientes: si la de arriba todavía los tiene, se quedan y el sector va después de ellos; si la de arriba ya no
            los tiene (los dejó al reprogramar), esta también los deja desde donde le toca (sigue a la de arriba) */
         const drop=new Set();for(const st of SL){if(st.i>=sa.i||!st.fut.length||st.st==='run'||st.st==='done')continue;const u=UP&&UP.get(st.a.id);
-          if(!UP||(u&&u.length)){st.fut.forEach(d=>busy.add(d));mark(st)}else drop.add(st.a.id)}
+          if(!UP||(u&&u.some(d=>d>=t))){st.fut.forEach(d=>busy.add(d));mark(st)}else drop.add(st.a.id)}
         /* llega por lo menos hasta donde llega la de arriba (que ya se reprogramó) */
         if(UP&&SEEN.has(up))for(const st of SL)if(st.i>li&&UP.has(st.a.id)&&UP.get(st.a.id).some(d=>d>t))li=st.i;
         for(const st of SL){if(st.i<sa.i||st.st==='run')continue;if(st.i>li)break;if(st.i!==sa.i&&!next(st)&&st.st!=='none')continue;if(!place(st,dur(st),''))break}

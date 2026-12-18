@@ -337,3 +337,20 @@ test('casco: Tren motor › R15 el caso del video: T1 ya pasó (hecho y sin hace
   expect.soft(await txt(page, 'frA', R[0], D[6], 3)).toContain(`${D[6].slice(5)}=T1·A1 ${D[7].slice(5)}=T1·A2 ${D[8].slice(5)}=T1·A3`);
   expect(errors).toEqual([]);
 });
+
+/* el dueño (18-12-2026, captura): la fila de arriba hizo su A2 en días pasados, hoy hace A1 y mañana A4 (escrito); la de abajo conservaba su A2
+   pendiente y su A4 se iba un día más tarde. Un sector anterior de la de abajo se queda solo si la de arriba todavía lo tiene de hoy en adelante */
+test('casco: Tren motor › R16 la de abajo sigue a la de arriba aunque esta tenga el sector anterior en el pasado', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { d0 } = await armar(page, { nsec: 6, rows: R });
+  await tipo(page, 'frA', d0, R.map((k, i) => [k, i, 1]));
+  const D = await page.evaluate(d0 => Array.from({ length: 20 }, (_, i) => wshift(d0, i)), d0);
+  await page.evaluate(() => { apply(ctLive().map(x => arc('acts', x.id)), 'limpiar'); });
+  await page.evaluate(async ([R, D]) => { await __A.put('frA', [[R[0], 'TS·A2', D[0]], [R[0], 'TS·A1', D[2]], [R[0], 'TS·A4', D[3]], [R[1], 'TS·A1', D[3]], [R[1], 'TS·A2', D[4]], [R[1], 'TS·A4', D[5]]]); }, [R, D]);
+  await expect.poll(() => txt(page, 'frA', R[1], null, 9)).toBe(`${D[3].slice(5)}=TS·A1 ${D[4].slice(5)}=TS·A2 ${D[5].slice(5)}=TS·A4`);
+  await setClock(page, D[2]);
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[3]), {});
+  await expect.poll(() => txt(page, 'frA', R[1], D[3], 2)).toBe(`${D[3].slice(5)}=TS·A1 ${D[4].slice(5)}=TS·A4`);
+  expect(errors).toEqual([]);
+});
