@@ -305,6 +305,7 @@ test('casco: Tren motor › R14 sin importar lo de atrás: T1·A1 escrito adelan
   /* en EF1 (TS·A3 en D[5], le faltan TS·A4…A6) se escribe T1·A1 en D[5] */
   await write(page, 'frA', R[3], D[5], 'T1 A1');
   await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 3, D[5]), {});
+  await expect.poll(() => txt(page, 'frA', R[5], D[5], 1)).toBe(`${D[7].slice(5)}=T1·A1`);
   const rows = await all(page, D[5]);
   log('R14', rows);
   expect.soft(rows[3].split(' ').slice(0, 4).join(' ')).toBe(['A1', 'A2', 'A3', 'A4'].map((a, i) => `${D[5 + i].slice(5)}=T1·${a}`).join(' '));
@@ -313,8 +314,7 @@ test('casco: Tren motor › R14 sin importar lo de atrás: T1·A1 escrito adelan
   const c = await chk(page, 'frA', { rows: R.slice(3) });
   expect.soft(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|PRECEDENCIA/.test(x))).toEqual([]);
   /* lo que EF1 dejó (TS·A1…A6, corridos por el atraso de la de arriba) no se borra: queda archivado en cola */
-  const cola = await page.evaluate(() => [...ARCH.act.values()].filter(x => ctKey(x) === 'c:k-EF1' && x.arch && x.arch.cola).map(x => ctTag(S.amb.get(x.ambId))).sort());
-  expect.soft(cola).toEqual(['TS·A1', 'TS·A2', 'TS·A3', 'TS·A4', 'TS·A5', 'TS·A6']);
+  await expect.poll(() => page.evaluate(() => [...ARCH.act.values()].filter(x => ctKey(x) === 'c:k-EF1' && x.arch && x.arch.cola).map(x => ctTag(S.amb.get(x.ambId))).sort())).toEqual(['TS·A1', 'TS·A2', 'TS·A3', 'TS·A4', 'TS·A5', 'TS·A6']);
   expect(errors).toEqual([]);
 });
 
