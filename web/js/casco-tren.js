@@ -711,6 +711,9 @@ function ctSched(fid,mode,cfg){cfg=cfg||{};const ws=ctWS(),t=todayIso(),tm=csTom
   if(PJ&&!withTT)out.warn=cfg.rows?'Esas filas no están en el tren tipo: ponlas con ✎ Tren tipo.':'El tren tipo está vacío: escribe el primer sector de cada partida o usa «Cargar secuencia típica».';
   out.ops=wsOps(ws);const fin=ctFinal(fid,out.ops);out.fin=fin;for(const{r,X}of fin)if(X.some(z=>z.e.join()!==z.b.join()))out.keys.add(r.k);
   const c=ctClash(fin);out.bad=c.bad;out.msg=c.msg;c.rows.forEach(k=>out.keys.add(k));
+  /* la fila escrita siempre en la vista previa, aunque no cambie: si no, la primera fila que se veía era la de abajo y parecía que el sector escrito
+     se había corrido un día (el dueño, 18-12-2026) */
+  if(RP&&cfg.k)out.keys.add(cfg.k);
   /* aviso (no bloquea): el nivel siguiente empieza en un sector antes de terminar el último vaciado de ese sector en el nivel de abajo; uno por
      sector (Codex, 16-12-2026: antes contaba también el vaciado de verticales y un mismo sector dos veces) */
   const f1=new Map(),ve=new Map();for(const{r,X}of fin){const cc=r.cat?MX.cat.get(r.cat):null;for(const z of X){if(!z.e.length)continue;const a=S.amb.get(z.x.ambId),s=csSecOf(a);if(!s)continue;const key=ctLvIdx(fid,a)+'|'+(s.grp||'')+'|'+csAmbIdx(a);

@@ -350,6 +350,12 @@ test('casco: Tren motor › R16 la de abajo sigue a la de arriba aunque esta ten
   await page.evaluate(async ([R, D]) => { await __A.put('frA', [[R[0], 'TS·A2', D[0]], [R[0], 'TS·A1', D[2]], [R[0], 'TS·A4', D[3]], [R[1], 'TS·A1', D[3]], [R[1], 'TS·A2', D[4]], [R[1], 'TS·A4', D[5]]]); }, [R, D]);
   await expect.poll(() => txt(page, 'frA', R[1], null, 9)).toBe(`${D[3].slice(5)}=TS·A1 ${D[4].slice(5)}=TS·A2 ${D[5].slice(5)}=TS·A4`);
   await setClock(page, D[2]);
+  /* la vista previa muestra arriba la fila escrita (aunque no cambie), con el sector escrito marcado en su día */
+  await rpMenu(page, 'frA', 0, D[3]);
+  const nm0 = await page.evaluate(k => ctRows('frA').find(r => r.k === k).name, R[0]);
+  await expect(page.locator('#ctrm .ctsg tbody th').first()).toHaveText(nm0);
+  await expect(page.locator('#ctrm .ctsg td.ctyT .ctsk.m')).toHaveText('A4');
+  await page.locator('#ctrm [data-crb="x"]').click();
   await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[3]), {});
   await expect.poll(() => txt(page, 'frA', R[1], D[3], 2)).toBe(`${D[3].slice(5)}=TS·A1 ${D[4].slice(5)}=TS·A4`);
   expect(errors).toEqual([]);
