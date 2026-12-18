@@ -79,15 +79,17 @@ function wsAdd(ws,fid,row,ambId,d,q){const L=wsRow(ws,fid,row.k);let x=L.find(y=
   const c=row.cat?MX.cat.get(row.cat):null;const a=S.amb.get(ambId);const mt=c&&a&&a.met&&a.met[c.id]>0?+a.met[c.id]:null;
   const o={_new:1,ambId,sc:row.sc||'',name:row.name,und:(c&&c.und)||'',days:[d],order:(c?(+c.tr||0):99)*10};if(!row.k.startsWith('c:')&&!row.k.startsWith('n:'))o.trw=row.k;if(mt){o.metrado=mt;o.mp=mt;o.qa=true}/* mp: el metrado del plano, para «Volver al metrado del plano» en la ficha */
   if(!ws.byRow.has(fid+'|'+row.k))ws.byRow.set(fid+'|'+row.k,L);L.push(o);ws.add.push(o);return o}
-function wsOps(ws){const ops=[],t=todayIso();const cl=o=>{delete o.id;delete o._qx;delete o._res;delete o._cola;return o};
-  for(const[id,m]of ws.mod){const x=S.act.get(id)||(m._res?ARCH.act.get(id):null);if(!x)continue;m.days.sort();
+function wsOps(ws){const ops=[],t=todayIso();const cl=o=>{delete o.id;delete o._qx;delete o._res;delete o._cola;delete o._rq;return o};
+  for(const[id,m]of ws.mod){let x=S.act.get(id)||(m._res?ARCH.act.get(id):null);if(!x)continue;m.days.sort();
     /* reemplazado pero con un día de hoy o pasado (no se archiva: es constancia): queda en cola igual, marcado `cola` (asesor, 16-12-2026) */
     if(m._cola&&m.days.length&&!m.days.some(d=>d>t))m.cola=1;
     if(!m.days.length){if(m._res)continue;const a=arc('acts',id);/* reemplazado al escribir otro sector encima: queda en cola, no se pierde (16-12-2026) */
       if(a&&a.after&&m._cola)a.after.arch={...a.after.arch,cola:1};if(a)ops.push(a);continue}
     /* cambió la duración: el metrado que falta se reparte de nuevo en los días que vienen (Codex, 16-12-2026: antes quedaba todo en un día) */
     /* (asesor: una cantidad puesta a mano en la Grilla solo se reparte si cambia el número de días; una actividad que vuelve de la cola, siempre) */
-    if(!m._qx&&+m.metrado>0&&(m._res||(m.days.join()!==(x.days||[]).slice().sort().join()&&(x.qa===true||(x.qty&&Object.keys(x.qty).length&&m.days.length!==(x.days||[]).length)))))m.qty=ctQty(x,m.days,+m.metrado,t);
+    /* Reprogramar volvió a programar un sector que ya había pasado sin cumplirse: esos días pasados no se hicieron (`rq`), y su metrado va a los días nuevos */
+    if(m._rq&&m._rq.length){m.rq=[...new Set([...(Array.isArray(x.rq)?x.rq:[]),...m._rq])].sort();x={...x,rq:m.rq}}
+    if(!m._qx&&+m.metrado>0&&(m._res||m._rq||(m.days.join()!==(x.days||[]).slice().sort().join()&&(x.qa===true||(x.qty&&Object.keys(x.qty).length&&m.days.length!==(x.days||[]).length)))))m.qty=ctQty(x,m.days,+m.metrado,t);
     if(!m._res&&m.days.join()===(x.days||[]).slice().sort().join()&&JSON.stringify(m.qty||null)===JSON.stringify(x.qty||null))continue;ops.push(op('acts',id,cl({...m})))}
   for(const o of ws.add){if(!o.days.length)continue;const n={...o};delete n._new;n.days.sort();if(n.metrado&&n.qa)n.qty=ctQty(null,n.days,+n.metrado,t);ops.push(op('acts',uid('a'),cl(n)))}
   return ops}
@@ -117,7 +119,7 @@ function csTrenRender(el,days){if(!el)return;if(!MX.ld.cat&&typeof ensureMcat===
     return`<span class="csk ${cls}${c&&c.vac?' vac':''}${st==='ok'?' ok':st==='no'?' no':st==='partial'?' pa':''}${nl?' nlv':''}" style="--c:${esc(col)};--ci:${lum(col)>.6?'#111':'#fff'}" data-csa="${esc(x.id)}" data-d="${d}" title=""${esc((x.name||'')+' · '+ctTag(a)+(x.sc?' · '+conOf(x.sc).name:'')+(lst&&typeof LST!=='undefined'&&LST[lst]?' · Liberación: '+LST[lst].t:'')+(st?' · '+(st==='ok'?'Cumplido':st==='no'?'No cumplido':'Parcial'):''))}"><small>${c&&c.ent?'◆':''}${esc(lt)}</small><b>${esc(a?a.code:'?')}</b>${lm?`<i class="csl">${lm}</i>`:''}${resN[x.id]?'<i class="csr" aria-label="Restricción abierta">R</i>':''}</span>`};
   /* Und, Metrado, Saldo, Días, Inicio, Fin de la fila = suma de sus sectores (como las columnas de la Grilla) */
   const rowNums=(r,L)=>{const c=r.cat?MX.cat.get(r.cat):null;const U=new Set(L.map(y=>y.und||'').filter(Boolean));const und=U.size===1?[...U][0]:U.size?'':((c&&c.und)||'');let m=0,pr=0,hm=false;const D=new Set();
-    for(const y of L){(y.days||[]).forEach(d=>D.add(d));if(+y.metrado>0&&U.size<=1){hm=true;m+=+y.metrado;for(const d in(y.qty||{}))pr+=+y.qty[d]||0}}
+    for(const y of L){(y.days||[]).forEach(d=>D.add(d));if(+y.metrado>0&&U.size<=1){hm=true;m+=+y.metrado;const tt=todayIso();for(const d in(y.qty||{}))pr+=d<=tt?ctExecQ(y,d,+y.qty[d]||0):+y.qty[d]||0}}/* lo pasado cuenta lo que se hizo (un día no cumplido que se volvió a programar no se cuenta dos veces) */
     const ds=[...D].sort(),sal=r2(m-pr);
     return`<span class="tcu">${esc(und)}</span><span class="tcm">${hm?fq(m):''}</span><span class="tcs${sal<0?' neg':''}" title="${hm?'Metrado que falta repartir en días':''}">${hm?(sal<0?'−'+fq(-sal):fq(sal)):''}</span><span class="tcd">${ds.length||''}</span><span class="tcf">${ds.length?fmtD(ds[0]):''}</span><span class="tcf">${ds.length?fmtD(ds[ds.length-1]):''}</span>`};
   let b='';const B=ctBlocks();
@@ -502,9 +504,11 @@ function ctFrMenu(btn,fid){const z=!!ctZG(fid),oth=!z&&ctSeedSrcs(fid).length;
 /** cantidades por día de una actividad con metrado `m`: lo pasado conserva su cantidad programada (es historia); lo que falta por EJECUTAR (según
     Campo: lo ejecutado si se anotó, nada si no se cumplió, lo programado si se cumplió o no hay registro) se reparte en los días que vienen, con el
     redondeo en el último (Codex, 16-12-2026: antes descontaba lo programado y un día incumplido dejaba el siguiente en 0) */
+/** lo que se hizo de verdad en un día pasado: lo ejecutado si se anotó, lo programado si se cumplió, nada si no; sin parte, lo programado, salvo
+    que Reprogramar ya lo haya vuelto a programar (`rq`: días pasados de un sector que se programó de nuevo = no se hicieron; 18-12-2026) */
+const ctExecQ=(x,d,pq)=>{const r=ctRecOf(d,x);if(r&&r.exec!=null&&r.exec!=='')return +r.exec||0;if(r)return r.status==='ok'?(pq||0):0;return x&&Array.isArray(x.rq)&&x.rq.includes(d)?0:(pq||0)};
 const ctQty=(x,days,m,today)=>{const q={};let done=0;if(!x)today='';/* actividad nueva: todo su metrado en sus días, también hoy (asesor) */
-  for(const d of days.filter(d=>d<=today)){const pq=x&&x.qty&&x.qty[d]!=null?+x.qty[d]||0:null;if(pq!=null)q[d]=pq;const r=ctRecOf(d,x);
-    done+=r&&r.exec!=null&&r.exec!==''?+r.exec||0:r&&r.status!=='ok'?0:(pq||0)}
+  for(const d of days.filter(d=>d<=today)){const pq=x&&x.qty&&x.qty[d]!=null?+x.qty[d]||0:null;if(pq!=null)q[d]=pq;done+=ctExecQ(x,d,pq)}
   const fut=days.filter(d=>d>today);const rem=Math.max(0,(+m||0)-done);let acc=0;fut.forEach((d,i)=>{const v=i===fut.length-1?Math.round((rem-acc)*100)/100:Math.round(rem/fut.length*100)/100;q[d]=v;acc+=v});return q};
 function ctTipica(){return csCats('E').filter(c=>c.off!=null||c.dur!=null).map(c=>{const o=Math.max(0,+c.off||0),n=Math.max(1,+c.dur||1);return{row:{k:'c:'+c.id,name:c.name,sc:c.sc||'',cat:c.id},grp:'E',offs:Array.from({length:n},(_,i)=>o+i)}})}
 /** nivel modelo de un frente: el primero con algo programado */
@@ -694,7 +698,9 @@ function ctSched(fid,mode,cfg){cfg=cfg||{};const ws=ctWS(),t=todayIso(),tm=csTom
       for(const st of L){if(st.i<=li){if(st.st==='run'||st.st==='pend')st.fut.forEach(d=>busy.add(d));if(st.val.length&&st.st!=='old')mark(st);continue}if(!place(st,dur(st),''))break}}
     /* a la base: por sector, los días de mañana en adelante que ya no van se quitan y los nuevos se agregan (la misma actividad; si estaba en cola, vuelve) */
     let ch=false;
-    for(const[amb,D]of plan){const st=M.get(amb);for(const y of st.Y)for(const d of(y.days||[]).slice()){if(d<=t||D.includes(d))continue;wsDel(ws,fid,row.k,y,d);out.rem++;ch=true}
+    for(const[amb,D]of plan){const st=M.get(amb);
+      /* un sector que ya había pasado sin cumplirse y se programa de nuevo: sus días pasados sin parte quedan como «no se hicieron» (`rq`) */
+      if(st.st==='old'&&D.some(d=>d>t))for(const y of st.Y){const P=(y.days||[]).filter(d=>d<=t&&!ctRecOf(d,y));if(P.length)wsMut(ws,fid,row.k,y)._rq=P}for(const y of st.Y)for(const d of(y.days||[]).slice()){if(d<=t||D.includes(d))continue;wsDel(ws,fid,row.k,y,d);out.rem++;ch=true}
       for(const d of D){if(st.Y.some(y=>(wsRow(ws,fid,row.k).find(z=>z.id===y.id)||y).days.includes(d)))continue;wsAdd(ws,fid,row,amb,d);out.add++;ch=true}
       const s=D[0];if(s&&s>t&&(!out.from||s<out.from)&&ch)out.from=s}
     const F=new Map();for(const[amb,st]of M){const D=plan.has(amb)?plan.get(amb):st.val;if(D&&D.length)F.set(amb,D)}FIN.set(row.k,F);

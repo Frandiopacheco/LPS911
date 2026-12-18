@@ -1077,3 +1077,28 @@ test('casco: Tren › cantidades con lo ejecutado en Campo, renombrar sin perder
   await expect(page.locator('#trw tr.ctpxr')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/* el dueño (18-12-2026, video): tras reprogramar, la columna Saldo salía negativa. Un sector que ya pasó sin cumplirse y se programa de nuevo
+   lleva su metrado completo en los días nuevos, y su día pasado no cuenta dos veces (`rq`, `ctExecQ`); un día «No cumplido» tampoco */
+test('casco: Tren › Reprogramar un sector que ya pasó: lleva su metrado en los días nuevos y el Saldo no queda negativo', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  const sal = () => page.evaluate(() => ctRows('_').slice(0, 10).map(r => { let m = 0, p = 0; for (const y of ctLive()) if (ctKey(y) === r.k && +y.metrado > 0) { m += +y.metrado; for (const d in (y.qty || {})) p += d <= todayIso() ? ctExecQ(y, d, +y.qty[d] || 0) : +y.qty[d] || 0; } return Math.round(m - p); }));
+  const s0 = await sal();
+  const k = 'c:k-AV';
+  const d0 = await page.evaluate(k => ctLive().find(y => ctKey(y) === k && ctTag(S.amb.get(y.ambId)) === 'T3·S1').days[0], k);
+  const hoy = await page.evaluate(d => wshift(d, 4), d0);
+  await page.clock.setFixedTime(new Date(hoy + 'T09:30:00-05:00')); await page.evaluate(() => requestRender());
+  await expect.poll(() => page.evaluate(() => todayIso())).toBe(hoy);
+  /* T3·S2 se marcó «No cumplido»; los demás sin parte */
+  await page.evaluate(async k => { const y = ctLive().find(y => ctKey(y) === k && ctTag(S.amb.get(y.ambId)) === 'T3·S2'); const pid = pisoOfAct(y.id); await fcol('daily').doc(dayId(y.days[0], pid)).set({ date: y.days[0], pisoId: pid, recs: { [y.id]: { status: 'no', by: 'x', ts: NOW() } } }, { merge: true }); }, k);
+  await page.waitForTimeout(300);
+  /* T3·S1 (ya pasó) se escribe mañana y se reprograma desde ahí: S2, S3… van detrás, otra vez */
+  const T = await page.evaluate(() => wshift(todayIso(), 1));
+  await page.evaluate(([k, T]) => { const y = ctLive().find(y => ctKey(y) === k && ctTag(S.amb.get(y.ambId)) === 'T3·S1'); const P = ctSched('_', 'r', { k, a0: S.amb.get(y.ambId), T, to: (ctLevels('_').slice(-1)[0] || {}).id }); apply(P.ops, 'x'); }, [k, T]);
+  await expect.poll(() => page.evaluate(([k, T]) => (ctLive().find(y => ctKey(y) === k && ctTag(S.amb.get(y.ambId)) === 'T3·S1').days || []).includes(T), [k, T])).toBe(true);
+  const q = await page.evaluate(k => ['T3·S1', 'T3·S2', 'T3·S3'].map(tg => { const y = ctLive().find(y => ctKey(y) === k && ctTag(S.amb.get(y.ambId)) === tg); const f = Object.entries(y.qty || {}).filter(([d]) => d > todayIso()).reduce((a, [, v]) => a + v, 0); return Math.round(f) === Math.round(+y.metrado); }), k);
+  expect(q).toEqual([true, true, true]);        /* cada sector, su metrado entero en los días nuevos */
+  expect(await sal()).toEqual(s0);              /* el Saldo no cambia (no queda negativo) */
+  expect(errors).toEqual([]);
+});
