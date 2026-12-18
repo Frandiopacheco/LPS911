@@ -5693,3 +5693,7 @@ tr.csgr.ctfrh.cttlh td{background:#f1ecfb;border-bottom:2px dashed #7c5cc4}
 .tlel{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:50vh;overflow:auto}.tler{display:flex;align-items:center;gap:6px}.tler .tin{flex:1}.tler .tci{width:22px;text-align:right;color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) tr.csgr.ctfrh.cttlh td{background:#2a2340;border-bottom-color:#9d84e0}:root:not([data-theme="light"]) .cttlb{color:#c8b8f5;border-color:#9d84e0}}
 :root[data-theme="dark"] tr.csgr.ctfrh.cttlh td{background:#2a2340;border-bottom-color:#9d84e0}:root[data-theme="dark"] .cttlb{color:#c8b8f5;border-color:#9d84e0}
+/* Casco › Tren: «+ Actividad» al final del bloque y el nombre escrito en la fila (como en arquitectura, 18-12-2026) */
+.cstr .ctl .ctnmi{box-sizing:border-box;width:210px;height:27px;min-height:0;padding:0 6px;font-size:13px;font-weight:600}
+@media (max-width:760px){.cstr .ctl .ctnmi{width:130px}}
+.cstr tr.ctaddr td{border-bottom:0}.cstr tr.ctaddr td.lab{padding:4px 10px}.cstr tr.ctaddr .ib{height:26px;font-size:12px}

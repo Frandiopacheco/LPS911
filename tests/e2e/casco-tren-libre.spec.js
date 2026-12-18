@@ -22,23 +22,31 @@ test('tren libre: se crea desde el Tren con nombres sugeridos, sus actividades v
   expect(z.rows).toBe(0);/* nace vacío, sin el catálogo entero */
   const fid = 'z:' + z.id;
   await expect(page.locator(`tr.cttlh[data-ctf="${fid}"] .cttlb`)).toHaveText('Tren libre · sin plano');
-  /* actividad nueva → al catálogo (sale como sugerencia la próxima vez) */
-  const ans = ['Encofrado sardinel', true, 'Vaciado sardinel', false];
-  page.on('dialog', d => { const a = ans.shift(); if (a === false) d.dismiss(); else d.accept(a === true ? undefined : a); });
-  await page.locator(`[data-ctadd="${fid}"]`).click();
-  await page.locator('#pop [data-do="other"]').click();
-  await expect.poll(() => page.evaluate(f => ctRows(f).length, fid)).toBe(1);
+  /* «+ Actividad» al final del bloque, como en arquitectura: la fila aparece y se escribe ahí mismo; nombre nuevo → «¿Agregar al catálogo?» */
+  const ans = [true, false];
+  page.on('dialog', d => { const a = ans.shift(); if (a === false) d.dismiss(); else d.accept(); });
+  const addAct = async (name, key = 'Enter') => {
+    await page.locator(`[data-ctadd="${fid}"]`).click();
+    await expect(page.locator('.ctnmi')).toBeFocused();
+    if (name) await page.keyboard.type(name);
+    if (process.env.SHOT && name) await page.screenshot({ path: process.env.SHOT + '/tl-add.png' });
+    await page.keyboard.press(key);
+    await expect(page.locator('.ctnmi')).toHaveCount(0);
+  };
+  await addAct('Encofrado sardinel');
+  await expect.poll(() => page.evaluate(f => ctRows(f).map(r => r.name).join(), fid)).toBe('Encofrado sardinel');
   const cat = await page.evaluate(f => { const r = ctRows(f)[0]; const c = MX.cat.get(r.cat); return { k: r.k, tl: c && c.tl, grp: c && c.grp, frA: ctRows('frA').some(x => x.cat === r.cat) }; }, fid);
   expect(cat.tl).toBe(true);
   expect(cat.grp).toBe('S');
   expect(cat.frA).toBe(false);/* no aparece sola en los frentes con plano */
   /* segunda actividad: «Solo en esta fila» (sin catálogo) */
-  await page.locator(`[data-ctfm="${fid}"]`).click();
-  await page.locator('#pop [data-do="add"]').click();
-  await page.locator('#pop [data-do="other"]').click();
-  await expect.poll(() => page.evaluate(f => ctRows(f).length, fid)).toBe(2);
+  await addAct('Vaciado sardinel');
+  await expect.poll(() => page.evaluate(f => ctRows(f).map(r => r.name).join(), fid)).toBe('Encofrado sardinel,Vaciado sardinel');
   const k2 = await page.evaluate(f => { const r = ctRows(f)[1]; return r.cat ? 'CAT' : r.k; }, fid);
   expect(k2).not.toBe('CAT');
+  /* Esc (o dejarla vacía) no deja una fila vacía */
+  await addAct('', 'Escape');
+  await expect.poll(() => page.evaluate(f => ctRows(f).length, fid)).toBe(2);
   /* la sugerencia sale en otro tren libre */
   const sug = await page.evaluate(() => csCats().filter(c => c.tl).map(c => c.name));
   expect(sug).toEqual(['Encofrado sardinel']);
