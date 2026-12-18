@@ -407,9 +407,12 @@ function ctRowPick(fid,k){CT.cur=CT.a=null;if(CT.rfr!==fid){CT.rows.clear();CT.r
 
 /* ---------- menús (clic derecho y ⋯ del frente) ---------- */
 function ctRowMenu(anchor,fid,k){const R=ctRows(fid);const r=R.find(x=>x.k===k);if(!r)return;
-  openPop(anchor,`<div class="ph">${esc(r.name)}</div><button data-do="up">Insertar fila arriba</button><button data-do="dn">Insertar fila abajo</button><button data-do="dupd">Duplicar con sus días</button><button data-do="dupv">Duplicar vacía</button>${CT.rclip?'<button data-do="paste">Pegar filas debajo</button>':''}<hr><button data-do="ren">Nombre y ejecutor…</button><button data-do="mu">Subir</button><button data-do="md">Bajar</button><hr><button data-do="del">Eliminar fila…</button>`,
+  /* clic derecho en el nombre de una fila que es parte de varias filas elegidas (clic, Mayús+clic): Eliminar, Subir y Bajar van con todas las elegidas
+     (el dueño, 18-12-2026: elegía varias filas sueltas para borrarlas y solo se eliminaba la tocada) */
+  const multi=CT.rfr===fid&&CT.rows.size>1&&CT.rows.has(fid+'|'+k),nSel=multi?R.filter(x=>CT.rows.has(fid+'|'+x.k)).length:1,pick=()=>{if(!multi)ctRowPick(fid,k)};
+  openPop(anchor,`<div class="ph">${esc(r.name)}</div><button data-do="up">Insertar fila arriba</button><button data-do="dn">Insertar fila abajo</button><button data-do="dupd">Duplicar con sus días</button><button data-do="dupv">Duplicar vacía</button>${CT.rclip?'<button data-do="paste">Pegar filas debajo</button>':''}<hr><button data-do="ren">Nombre y ejecutor…</button><button data-do="mu">Subir${multi?` ${nSel} filas`:''}</button><button data-do="md">Bajar${multi?` ${nSel} filas`:''}</button><hr><button data-do="del">${multi?`Eliminar ${nSel} filas…`:'Eliminar fila…'}</button>`,
     {up:()=>ctRowInsert(anchor,fid,k,true),dn:()=>ctRowInsert(anchor,fid,k,false),dupd:()=>ctRowDup(fid,k,true),dupv:()=>ctRowDup(fid,k,false),paste:()=>ctRowPaste(fid,k),
-     ren:()=>{ctRowPick(fid,k);ctRowRen(anchor)},mu:()=>{ctRowPick(fid,k);ctRowMove(-1)},md:()=>{ctRowPick(fid,k);ctRowMove(1)},del:()=>{ctRowPick(fid,k);ctRowDel()}})}
+     ren:()=>{ctRowPick(fid,k);ctRowRen(anchor)},mu:()=>{pick();ctRowMove(-1)},md:()=>{pick();ctRowMove(1)},del:()=>{pick();ctRowDel()}})}
 /* Mover las filas elegidas (07-12-2026 «Correr el tren»; 09-12-2026 «la selección manda», decidido con el dueño): en cada fila de L, todo lo
    programado desde su día en adelante pasa n días hábiles después (n>0) o antes (n<0, adelantar). Solo esas filas: ya no se arrastra «la partida
    y las de abajo» ni «todo el tren». No se mueven los días anteriores ni los que ya tienen registro de campo. Hacia atrás no se monta sobre lo

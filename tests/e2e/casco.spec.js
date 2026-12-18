@@ -1102,3 +1102,27 @@ test('casco: Tren › Reprogramar un sector que ya pasó: lleva su metrado en lo
   expect(await sal()).toEqual(s0);              /* el Saldo no cambia (no queda negativo) */
   expect(errors).toEqual([]);
 });
+
+/* el dueño (18-12-2026): elegir varias filas por su nombre (clic y Mayús+clic) y clic derecho › Eliminar quitaba solo la tocada */
+test('casco: Tren › varias filas elegidas por su nombre: clic derecho › Eliminar las quita todas', async ({ page }) => {
+  const errors = await casco(page);
+  await cargarEjemplo(page);
+  await page.evaluate(() => { U.tab = 'look'; U.lkV = 'tren'; lkEdit(true); render(); });
+  const R0 = await page.evaluate(() => ctRows('_').map(r => r.k));
+  const ks = R0.slice(-3);
+  const n0 = await page.evaluate(ks => ctLive().filter(y => ks.includes(ctKey(y))).length, ks);
+  page.on('dialog', d => d.accept());
+  await page.locator(`#trw tr[data-ctr="${ks[0]}"] td.ctlab`).first().click();
+  await page.locator(`#trw tr[data-ctr="${ks[2]}"] td.ctlab`).first().click({ modifiers: ['Shift'] });
+  await page.locator(`#trw tr[data-ctr="${ks[1]}"] td.ctlab`).first().click({ button: 'right' });
+  await expect(page.locator('#pop [data-do="del"]')).toHaveText('Eliminar 3 filas…');
+  await page.locator('#pop [data-do="del"]').click();
+  await expect.poll(() => page.evaluate(() => ctRows('_').map(r => r.k))).toEqual(R0.slice(0, -3));
+  expect(await page.evaluate(ks => ctLive().filter(y => ks.includes(ctKey(y))).length, ks)).toBe(0);
+  expect(n0).toBeGreaterThan(0);
+  /* una sola fila (sin selección de varias): sigue siendo «Eliminar fila…» */
+  const k1 = R0[R0.length - 4];
+  await page.locator(`#trw tr[data-ctr="${k1}"] td.ctlab`).first().click({ button: 'right' });
+  await expect(page.locator('#pop [data-do="del"]')).toHaveText('Eliminar fila…');
+  expect(errors).toEqual([]);
+});
