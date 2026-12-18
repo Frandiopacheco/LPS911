@@ -143,7 +143,9 @@ test('casco: Tren motor › R6 tren con 1 día entre niveles: Reprogramar en el 
   const c = await chk(page, 'frA', { gap: 1, dur: Object.fromEntries(tt.map(z => [z[0], z[2]])) });
   log('R6', { t0, btn: r.btn, gapUI: r.cfgGap, bad: r.bad.slice(0, 200), v: c.v.slice(0, 12), nv: c.v.length, holes: c.info.holes, rows: await all(page, dNew) });
   expect.soft(r.cfgGap).toBe('1');
-  expect.soft(c.v.filter(x => !/^DESFASE/.test(x))).toEqual([]);
+  /* 18-12-2026 (algoritmo del dueño): las filas de abajo se reemplazan por el tren tipo; lo que tenían en esos días sale del tren (queda en cola),
+     así que puede quedar un salto (SALTO / SIN-ESPERA-NIVEL) respecto de lo que ya hicieron. Nada junto, duplicado, fuera de orden ni antes que la de arriba. */
+  expect.soft(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|PRECEDENCIA|DURACION/.test(x))).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -358,5 +360,29 @@ test('casco: Tren motor › R16 la de abajo sigue a la de arriba aunque esta ten
   await page.locator('#ctrm [data-crb="x"]').click();
   await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[3]), {});
   await expect.poll(() => txt(page, 'frA', R[1], D[3], 2)).toBe(`${D[3].slice(5)}=TS·A1 ${D[4].slice(5)}=TS·A4`);
+  expect(errors).toEqual([]);
+});
+
+/* el algoritmo del dueño (18-12-2026, hoja escrita): desde el sector escrito, la fila sigue uno tras otro y las de abajo se reemplazan según el tren
+   tipo, proyectando todo hasta el nivel elegido en la ventana, aunque las filas no tuvieran nada programado más adelante */
+test('casco: Tren motor › R17 Reprogramar proyecta todas las filas hasta el nivel elegido según el tren tipo', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const { d0 } = await armar(page, { nsec: 6, rows: R });
+  await tipo(page, 'frA', d0, R.map((k, i) => [k, i, 1]));
+  const D = await page.evaluate(d0 => Array.from({ length: 40 }, (_, i) => wshift(d0, i)), d0);
+  /* solo el nivel TS programado (fila r, sector i en D[r+i]) */
+  await page.evaluate(async ([R, D]) => { const c = []; for (let r = 0; r < R.length; r++) for (let i = 1; i < 6; i++) c.push([R[r], 'TS·A' + (i + 1), D[r + i]]); await __A.put('frA', c); }, [R, D]);
+  await expect.poll(() => txt(page, 'frA', R[5], null, 9)).toBe([1, 2, 3, 4, 5, 6].map(i => `${D[4 + i].slice(5)}=TS·A${i}`).join(' '));
+  /* en la fila 0 se escribe T1·A1 el día siguiente a TS·A6 y se reprograma hasta T2 */
+  await write(page, 'frA', R[0], D[6], 'T1 A1');
+  const to = await page.evaluate(() => ctLevels('frA')[2].id);
+  await dialog(page, 'frA', 'r', () => rpMenu(page, 'frA', 0, D[6]), { to });
+  for (let r = 0; r < R.length; r++) {
+    const exp = []; for (let i = 0; i < 12; i++) exp.push(`${D[6 + r + i].slice(5)}=T${i < 6 ? 1 : 2}·A${(i % 6) + 1}`);
+    await expect.poll(() => txt(page, 'frA', R[r], D[6 + r], 12), { message: 'fila ' + r }).toBe(exp.join(' '));
+  }
+  const c = await chk(page, 'frA', {});
+  expect(c.v.filter(x => /JUNTOS|DUPLICADO|ORDEN|PRECEDENCIA|SALTO/.test(x))).toEqual([]);
   expect(errors).toEqual([]);
 });
