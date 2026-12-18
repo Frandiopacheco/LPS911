@@ -926,7 +926,7 @@ test('zonas generales: en Last Planner van aparte en el selector; en Casco no en
   expect(t.next).toBeNull();
   expect(t.zNext).toBeNull();
   expect(t.map).toBeNull();
-  expect(t.seq).toBe(0);
+  expect(t.seq).toBe(1);/* tren libre (18-12-2026): su único «nivel» es la zona misma */
   expect(t.lv).toEqual([z.id]);
   /* Planos: las zonas en su propio grupo */
   const opts = await page.evaluate(() => plLvOpts(''));

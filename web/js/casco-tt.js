@@ -15,7 +15,7 @@ function ctTtGet(fid){const st=KTR.get(fid),keys=new Set(ctRows(fid).map(r=>r.k)
     algo; por fila, su primer sector ahí y su tramo que vale (`ctRep`: un día viejo sin cumplir no cuenta). Calculado, una fila nunca empieza
     antes que la de arriba (si se reescribió adelantada, queda junto con ella; a mano, en ✎ Tren tipo, sí se puede) */
 function ctTtDerive(fid){const t=todayIso(),acts=ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length),pis=y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId,r=new Map();
-  const LV=ctSeq(fid),byG=new Map();for(const row of ctRows(fid)){const g=ctGrpOf(row);if(!byG.has(g))byG.set(g,[]);byG.get(g).push(row)}
+  const LV=ctSeq(fid),byG=new Map();for(const row of ctRows(fid)){const g=ctGrpOf(row,fid);if(!byG.has(g))byG.set(g,[]);byG.get(g).push(row)}
   for(const rows of byG.values()){const ks=new Set(rows.map(x=>x.k)),A=acts.filter(y=>ks.has(ctKey(y))),has=new Set(A.map(pis)),M=LV.find(p=>has.has(p.id));if(!M)continue;const st=new Map();
     for(const row of rows){const L=A.filter(y=>ctKey(y)===row.k&&pis(y)===M.id);if(!L.length)continue;
       const a1=L.map(y=>S.amb.get(y.ambId)).sort((p,q)=>csAmbIdx(p)-csAmbIdx(q))[0];const rp=ctRep(L.filter(y=>y.ambId===a1.id),t);if(rp)st.set(row.k,rp)}
@@ -23,13 +23,13 @@ function ctTtDerive(fid){const t=todayIso(),acts=ctLive().filter(y=>ctFrOfAct(y)
     for(const row of rows){const v=st.get(row.k);if(!v)continue;const s=Math.max(up,wdist(s0,v.st));r.set(row.k,{s,d:Math.max(1,v.n)});up=s}}
   return r}
 /** la fila de arriba en el tren tipo: la anterior que está en él (del mismo grupo de partidas) */
-function ctTtUp(fid,T,k){const R=ctRows(fid),i=R.findIndex(r=>r.k===k);if(i<0)return'';const g=ctGrpOf(R[i]);
-  for(let j=i-1;j>=0;j--){const r=R[j];if(!T.r.has(r.k))continue;const h=ctGrpOf(r);if(!g||!h||g===h)return r.k}return''}
+function ctTtUp(fid,T,k){const R=ctRows(fid),i=R.findIndex(r=>r.k===k);if(i<0)return'';const g=ctGrpOf(R[i],fid);
+  for(let j=i-1;j>=0;j--){const r=R[j];if(!T.r.has(r.k))continue;const h=ctGrpOf(r,fid);if(!g||!h||g===h)return r.k}return''}
 /** «Desde» de Aplicar: los sectores del frente en orden; por defecto el primero que nadie del tren tipo empezó (ni hoy ni antes) */
 function ctTtFrom(fid){const T=ctTtGet(fid),R=ctRows(fid),k0=(R.find(r=>T.r.has(r.k))||R[0]||{}).k,t=todayIso();const list=[];
   /* desde el nivel modelo (el primero donde el frente tiene algo): lo de abajo no es de este tren */
   const has=new Set(ctLive().filter(y=>ctFrOfAct(y)===fid&&(y.days||[]).length).map(y=>(csSecOf(S.amb.get(y.ambId))||{}).pisoId));const LV0=ctSeq(fid),mi=Math.max(0,LV0.findIndex(p=>has.has(p.id))),LV=LV0.slice(mi);
-  const g=ctGrpOf(R.find(r=>r.k===k0))||'';const f0=LV.map(p=>ctSecs(p.id,g,fid)[0]).find(Boolean);for(let a=f0,i=0;a&&i<800;a=ctNextAmb(a,fid),i++)list.push(a);
+  const g=ctGrpOf(R.find(r=>r.k===k0),fid)||'';const f0=LV.map(p=>ctSecs(p.id,g,fid)[0]).find(Boolean);for(let a=f0,i=0;a&&i<800;a=ctNextAmb(a,fid),i++)list.push(a);
   /* empezado: tiene un día pasado cumplido en Campo o sin registro; uno que Campo marcó como no cumplido no cuenta como empezado (Codex, 16-12-2026) */
   const ks=new Set([...T.r.keys()]);const began=new Set();for(const y of ctLive())if(ctFrOfAct(y)===fid&&ks.has(ctKey(y))&&(y.days||[]).some(d=>{if(d>t)return false;const r=ctRecOf(d,y);return!r||r.status==='ok'}))began.add(y.ambId);
   const def=(list.find(a=>!began.has(a.id))||list[list.length-1]||{}).id||'';return{list,def}}
@@ -74,7 +74,7 @@ function cttPut(k,i){if(i==null){const R=cttRows(),j=R.findIndex(r=>r.k===k);let
 function cttAdd(b){ctPartidaPop(b,'Agregar actividad al tren tipo',r=>{const fid=CTT.fid,R=ctRows(fid),used=new Set(R.map(x=>x.k));
   if(r.cat&&used.has('c:'+r.cat)){const k='c:'+r.cat;if(!CTT.r.has(k))cttPut(k,null);toast(`«${r.name}» ya era una fila del Tren: quedó en el tren tipo`);cttRedraw();return}
   const k=r.cat?'c:'+r.cat:uid('r');R.push({k,...r});const T=KTR.get(fid);ctRowsSave(fid,R,T&&T.tt?T.tt:undefined);CTT.ord.push(k);
-  let s=0;for(const v of CTT.r.values())s=Math.max(s,v.s);CTT.r.set(k,{s,d:1});toast(`«${r.name}» agregada al tren tipo: muévela al día que va`);cttRedraw()})}
+  let s=0;for(const v of CTT.r.values())s=Math.max(s,v.s);CTT.r.set(k,{s,d:1});toast(`«${r.name}» agregada al tren tipo: muévela al día que va`);cttRedraw()},CTT.fid)}
 async function cttGo(){const fid=CTT.fid;let t=0;const ap=cttAp(),old={r:new Map(Object.entries(ap).map(([k,v])=>[k,{s:+v.s||0,d:Math.max(1,+v.d||1)}])),x:new Set()};/* el tren tipo de antes: Aplicar corre el tren lo que cambia */if(cttDirty())t=cttSave();CTT.fid=null;ctRedraw();
   /* espera a que la base devuelva lo guardado (normalmente al instante) antes de calcular */
   for(let i=0;i<30&&t&&!(KTR.get(fid)&&KTR.get(fid).tt&&KTR.get(fid).tt.t===t);i++)await new Promise(z=>setTimeout(z,50));ctRpOpen(fid,'t',{ttOld:old})}
