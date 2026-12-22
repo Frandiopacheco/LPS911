@@ -28,7 +28,7 @@ const AY_FLOWS={
   look:{t:'Actualizar el lookahead',s:'Cambios directos en la programación (administrador y editores).',n:[
     {o:'Abrir el Lookahead'},
     {p:'Tocar «✎ Editar»',d:'El lookahead abre en modo consulta para evitar cambios por accidente.',tab:'look'},
-    {p:'Crear, mover o cambiar actividades',d:'Arrastra las barras, usa ⋮ › Mover en bloque o Ctrl+clic para varias. Ctrl+Z deshace.'},
+    {p:'Crear, mover o cambiar actividades',d:'Arrastra las barras, para varias filas usa Ctrl+clic (o Mayús+clic, un tramo) y clic derecho para moverlas. Ctrl+Z deshace.'},
     {q:'¿El cambio toca un día con el plan ya cerrado?',y:[{p:'No se aplica',d:'Hoy y los días publicados no se reprograman. Solo el administrador puede reabrir el día.'},{r:'Se corrige en el plan diario o se pide reabrir'}],n:[{p:'Se guarda al momento',d:'Queda en «🕑 Historial» con quién y cuándo.'}]},
     {p:'Tocar «✓ Terminar edición»'},
     {o:'El equipo ve el cambio en vivo'}]},

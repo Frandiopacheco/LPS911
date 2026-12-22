@@ -1027,7 +1027,7 @@ test('casco: Tren › Buscar y Sector filtran las filas, Supr no toca lo oculto 
   await expect(page.locator('#trw tr[data-ctr]')).toHaveCount(o.n);
   /* Sector: solo los chips de ese sector; Supr sobre la celda con OTRO sector elegido no borra nada */
   const otro = await page.evaluate(sec => [...S.sec.values()].find(s => s.id !== sec && !s.arch).id, o.sec);
-  await page.locator('#fsec').selectOption(o.sec);
+  await page.click('#fsec'); await page.click(`#pop [data-k="s:${o.sec}"]`);
   await expect.poll(() => page.evaluate(sec => [...document.querySelectorAll('#trw .csk')].every(c => csSecOf(S.amb.get(S.act.get(c.dataset.csa).ambId)).id === sec), o.sec)).toBe(true);
   await page.evaluate(([s, d, k]) => { U.sector = s; render(); const R = ctRows('_'); CT.cur = { fid: '_', ri: R.findIndex(r => r.k === k), di: CT.days.indexOf(d) }; CT.a = null; ctClear(); }, [otro, o.d, o.k]);
   expect(await page.evaluate(d => [...S.act.values()].filter(y => !y.arch && y.days.includes(d)).length, o.d)).toBe(o.all);
