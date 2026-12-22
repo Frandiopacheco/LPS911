@@ -25,8 +25,8 @@ test('C-16 · tren invertido: la sucesora que empieza antes se marca; el mismo d
   await expect(page.locator('#grid tr[data-a="t0"] td.d[data-d="2026-10-05"]')).not.toHaveClass(/\btinv\b/);
   await expect(page.locator('#grid tr[data-a="t1"] td.tinv')).toHaveCount(0);
   await expect(page.locator('#grid tr[data-a="i0"] td.tinv')).toHaveCount(0);
-  await expect(page.locator('#grid td.s2.amb').filter({ has: page.locator('[data-amb="a1"]') }).locator('.tinvc')).toContainText('⚠ 1 fuera de secuencia');
-  await expect(page.locator('#grid td.s2.amb').filter({ has: page.locator('[data-amb="a2"]') }).locator('.tinvc')).toHaveCount(0);
+  await expect(page.locator('#grid tr.ambh').filter({ has: page.locator('[data-amb="a1"]') }).locator('.tinvc')).toContainText('⚠ 1 fuera de secuencia');
+  await expect(page.locator('#grid tr.ambh').filter({ has: page.locator('[data-amb="a2"]') }).locator('.tinvc')).toHaveCount(0);
   // predecesora terminada: ya no avisa
   await page.evaluate(() => { DONE.set('i0', '2026-09-30'); DONEV++; gridRows = null; render(); });
   await expect(page.locator('#grid tr[data-a="t0"] td.tinv')).toHaveCount(0);

@@ -91,6 +91,7 @@ test('Metrado repartido solo: automático hasta editar un día; lo de hoy no se 
     A('x5', { name: 'Sellado', metrado: 50, days: [HOY, MANANA, D2], qty: { [HOY]: 10 }, qa: true }),
     A('x6', { name: 'Zócalo', metrado: 40, days: [MANANA, D2], qty: { [MANANA]: 40 } }),
   ] });
+  await page.click('#fmode [data-m="metrado"]'); // las columnas de metrado solo salen en «Metrado»
   // poner el metrado total reparte en los días programados
   const m = page.locator('#grid tr[data-a="x4"] td.cM input[data-f="metrado"]');
   await m.fill('90'); await m.press('Enter');

@@ -443,7 +443,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:13px}
 .g thead tr:nth-child(2) th{top:30px}
 .g thead tr:first-child th{height:30px}
 .g thead th.fx{z-index:5;text-align:left;padding:0 6px;vertical-align:bottom;padding-bottom:6px}
-.g .wkh{border-left:2px solid var(--line);text-align:left;padding:0 6px;font-size:12px;overflow:hidden}
+.g .wkh{border-left:2px solid var(--line);text-align:left;padding:0 6px;font-size:12px;overflow:hidden;text-overflow:ellipsis;max-width:0/* el título no ensancha los días de su semana */}
 .g .wkh b{font-size:13px;color:var(--ink)}.g th.wkh{cursor:pointer}.g th.wkh:hover{background:var(--accent-soft)}.g th.wkh.wsel{background:var(--accent)}.g th.wkh.wsel b,.g th.wkh.wsel span{color:var(--accent-ink)}
 .g .wkh span{color:var(--muted);font-weight:400;margin-left:4px}
 .g .dh{width:var(--dw);min-width:var(--dw);max-width:var(--dw);text-align:center;font:500 10px/1.05 var(--f-mono);color:var(--muted)}
@@ -619,27 +619,31 @@ html.in-frame .vabar,html.in-frame #bva,html.in-frame #bph{display:none!importan
 .g .dh b{display:block;font:600 11px var(--f-ui);color:var(--ink2)}
 .g .dh.tdy{background:var(--today);color:#1b1400}.g .dh.tdy b{color:#1b1400}
 .g .dh.wk0,.g td.wk0{border-left:2px solid var(--line)}
-.s0,.s1,.s2,.s3,.s4{position:sticky;z-index:2}
+.s0,.s3,.s4{position:sticky;z-index:2}
 .s0{left:0;width:46px;min-width:46px}
-.s1{left:46px;width:62px;min-width:62px}
-.s2{left:108px;width:160px;min-width:160px;max-width:160px}
-.s3{left:268px;width:112px;min-width:112px;max-width:112px}
-.s4{left:380px;width:210px;min-width:210px;max-width:210px;border-right:1px solid var(--line)}
-.g thead .s0,.g thead .s1,.g thead .s2,.g thead .s3,.g thead .s4{z-index:6}
+/* --lw3, --lwa y --dw los pone lkFit (lookahead.js) según el ancho y las semanas a la vista */
+.s3{left:46px;width:var(--lw3,108px);min-width:var(--lw3,108px);max-width:var(--lw3,108px)}
+.s4{left:calc(46px + var(--lw3,108px));width:var(--lwa,210px);min-width:var(--lwa,210px);max-width:var(--lwa,210px);border-right:1px solid var(--line)}
+.g thead .s0,.g thead .s3,.g thead .s4{z-index:6}
 .cU{width:48px;min-width:48px}.cM{width:62px;min-width:62px}.cN{width:40px;min-width:40px}.cI{width:54px;min-width:54px}.cF{width:54px;min-width:54px;border-right:1px solid var(--line)}
 .ro{font:12px var(--f-mono);color:var(--ink2);text-align:center;font-variant-numeric:tabular-nums}
 .ci{border:0;background:transparent;width:100%;height:calc(var(--rh) - 1px);padding:0 6px;outline:0;border-radius:0;min-width:0}
 .ci:focus{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
 .ci::placeholder{color:var(--muted);opacity:.7}
 .ci.num{text-align:right}
-td.amb{vertical-align:top;border-right:1px solid var(--line2);background:var(--panel)}
-td.amb .ci{height:auto;min-height:calc(var(--rh) - 1px);padding:6px}
-td.s1 .ci{font:600 12px var(--f-mono)}
-textarea.ci.an{resize:none;display:block;field-sizing:content;font-weight:600;line-height:1.25;overflow:hidden;text-transform:none}
-.ambbox{position:relative}
-.ambbox .ab{position:absolute;right:2px;bottom:2px}
-.ambbox .ab.adda{bottom:auto;top:2px;font-weight:700}
-tr.ar.first>td{border-top:1px solid var(--line)}
+td.cU .ci,td.cM .ci{box-sizing:border-box}/* sin esto el campo se salía 12 px y el botón «⇢ saldo» tapaba el número */
+/* ambiente: fila de título; su contenido queda a la vista al desplazarse de costado */
+#grid tr.ambh>td{background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ambin{position:sticky;left:0;box-sizing:border-box;width:var(--lkw,100%);max-width:100%;min-height:calc(var(--rh) + 1px);display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;overflow:hidden}
+.ambin>*{flex:none;margin-top:0;margin-bottom:0}
+.ambin .ci{height:26px;border-radius:4px;padding:0 6px}
+.ambin .amc{width:auto;font:600 12px var(--f-mono);color:var(--ink2)}
+textarea.ci.an{resize:none;display:block;field-sizing:content;width:auto;min-width:80px;max-width:min(60vw,560px);flex:0 1 auto;font-weight:700;line-height:26px;overflow:hidden;white-space:nowrap}
+@supports not (field-sizing:content){textarea.ci.an{width:320px}}
+.ambin .adda{font-weight:700}
+.ambin .meta{font-size:12px;color:var(--muted);white-space:nowrap}
+.ambin .ghchip,.ambin .hbadge{margin:0}
+.ambin .ib{height:22px;min-height:0;font-size:12px;padding:0 8px}
 td.sc{border-left:4px solid var(--c)}
 td.sc select.ci{padding:0 2px 0 5px;font-size:12px;font-weight:500;appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis}
 td.act .ci{padding-right:22px;box-sizing:border-box;text-overflow:ellipsis}
@@ -649,9 +653,9 @@ td.act .ci{padding-right:22px;box-sizing:border-box;text-overflow:ellipsis}
 .obadge{position:absolute;right:4px;top:50%;transform:translateY(-50%);font:700 10px var(--f-mono);background:#fff4d6;color:#8a5a00;border:1px solid #d99a00;border-radius:4px;padding:0 4px;cursor:pointer;line-height:14px}
 .obadge.sh{right:26px}
 td.act.hb .ci{padding-right:24px!important}td.act.hb2 .ci{padding-right:46px!important}
-/* nombre de la actividad completo: el texto se ve en varias líneas (.anv, alto de la fila) y el campo queda encima;
-   al editar se ve el campo y el texto se oculta (mismo alto) */
-td.act .anv{display:block;box-sizing:border-box;min-height:calc(var(--rh) - 1px);padding:6px 22px 6px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;pointer-events:none}
+/* nombre de la actividad en una línea (completo en el título al pasar el mouse); el campo queda encima:
+   al editar se ve el campo y el texto se oculta */
+td.act .anv{display:block;box-sizing:border-box;min-height:calc(var(--rh) - 1px);padding:6px 22px 6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;pointer-events:none}
 td.act.hb .anv{padding-right:24px}td.act.hb2 .anv{padding-right:46px}
 td.act .ci[data-f="name"]{position:absolute;inset:0;height:100%;color:transparent;caret-color:var(--ink)}
 td.act .ci[data-f="name"]:focus{color:var(--ink)}
@@ -688,8 +692,7 @@ td.d.add::before{content:"";position:absolute;z-index:1;top:2px;left:50%;margin-
 .ro-mode td.d{cursor:default}
 /* sector rows */
 tr.sec td{background:var(--sec);height:32px;border-bottom:1px solid var(--line)}
-tr.sec td.secc{position:sticky;left:0;z-index:2}
-.secin{display:flex;align-items:center;gap:8px;padding:0 6px;width:560px}
+.secin{display:flex;align-items:center;gap:8px;padding:0 6px;position:sticky;left:0;box-sizing:border-box;width:var(--lkw,560px);max-width:100%;overflow:hidden}
 .secin .tg{border:0;background:none;width:22px;height:22px;border-radius:4px;color:var(--ink2);transition:transform .15s}
 .secin .tg.cl{transform:rotate(-90deg)}
 .secin .sc-code{font:600 12px var(--f-mono);background:var(--ink);color:var(--panel);border-radius:4px;padding:2px 6px}
@@ -784,7 +787,6 @@ input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-rad
 .loading{display:flex;align-items:center;justify-content:center;flex:1;color:var(--muted);flex-direction:column;gap:6px;padding:16px;text-align:center}
 
 tr.piso td{background:var(--accent-soft);height:38px;border-bottom:2px solid var(--accent)}
-tr.piso td.secc{position:sticky;left:0;z-index:2}
 .p-code{font:600 12px var(--f-mono);background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:2px 7px;white-space:nowrap}
 tr.piso .secin input{font-size:15px;text-transform:uppercase;letter-spacing:.02em}
 tr.sec .secin{padding-left:24px}
@@ -914,11 +916,10 @@ td.d .dm.ok{color:var(--ok)}td.d .dm.pa{color:var(--warn)}td.d .dm.no{color:var(
 .hbadge{display:inline-flex;align-items:center;gap:3px;margin:0 6px 6px;font:600 10.5px var(--f-mono);color:var(--bad);background:var(--bad-soft);border-radius:4px;padding:1px 5px;cursor:help;white-space:nowrap}
 .pop .qrow input[type=date]{width:150px;text-align:left}
 @media (max-width:820px){
-  .s1,.s2,.s3{position:static}
+  .s3{position:static}
   .s0{position:static}
   .s4{left:0}
   .bar input[type=search]{width:140px}
-  .secin{width:auto}
   .legend{flex-wrap:nowrap;overflow-x:auto}
   .frm{grid-template-columns:1fr}
 }
@@ -2945,8 +2946,6 @@ div.tp-dif{padding-left:0}
 }
 /* tablet vertical: sin el nombre de la obra en la barra (ya se ve en la pestaña), así piso, semana y botones entran en una sola fila */
 @media (min-width:761px) and (max-width:899px){.top .brand{display:none}.wk{margin-right:auto}}
-/* lookahead en tablet vertical: columnas de ambiente y subcontratista más angostas para ver más días */
-@media (min-width:761px) and (max-width:899px){.s2{width:120px;min-width:120px;max-width:120px}.s3{width:96px;min-width:96px;max-width:96px}}
 /* ---------- Tablet horizontal (fotos de la obra, oct 2026) ---------- */
 @media (min-width:761px) and (max-width:1366px){
   /* conectados: solo los dos primeros (el resto ocupa una fila entera) */
@@ -3899,7 +3898,7 @@ table.mx .mxplus:hover{background:var(--accent);border-color:var(--accent);color
 
 /* plano del piso acoplado a la derecha del Lookahead (▦ Plano): pantalla dividida; ⛶ lo agranda (vuelve a ser .plv normal) */
 body.lkdock #main{margin-right:var(--lkdw,50vw)}
-body.lkdock #grid .s0,body.lkdock #grid .s1,body.lkdock #grid .s2,body.lkdock #grid .s3{left:auto}
+body.lkdock #grid .s0,body.lkdock #grid .s3{left:auto}
 body.lkdock #grid .s4{left:0}
 body.lkdock #grid thead th.s4{z-index:7}
 .plv.dock{inset:auto 0 0 auto;top:var(--lkdt,0px);width:var(--lkdw,50vw);z-index:58;border-left:1px solid var(--line);box-shadow:var(--sh-2);animation:none}
