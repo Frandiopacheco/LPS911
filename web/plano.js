@@ -149,7 +149,7 @@ function renderMapa(main){mdotsWire();ensureLam();/* C-11: el tren del catálogo
   if(note.dataset.h!==nh){note.innerHTML=nh;note.dataset.h=nh}
   const empty=$('#mempty');const eh=!lamReady?'Cargando láminas…':!L.length?`<div class="empty">${isAdmin||(typeof canWrite!=='undefined'&&canWrite)?'Este piso aún no tiene lámina base. Se sube en <b>Sectorización</b>, donde además se ubican sus sectores y ambientes. <button class="ib pri" data-gosz="1">Ir a Sectorización</button>':'Aún no hay láminas para este piso.'}</div>`:'';
   empty.innerHTML=eh;empty.hidden=!eh;
-  if(!M.view){M.view=Viewer($('#mstage'),{onTap:tapSelect});
+  if(!M.view){M.view=Viewer($('#mstage'),{onTap:(w,e)=>{if(!mmTap(e))tapSelect(w,e)}});mmWire(M.view);
     /* clic derecho sobre un cruce: decidir (sin interferencia / prioridad) */
     $('#mstage').addEventListener('contextmenu',e=>{if(!M.view||M.tool!=='pan')return;e.preventDefault();const w=M.view.toWorld(e.clientX,e.clientY);if(M.meet){const c=crossAt(w);if(c&&cxVis()){zcClose();crossPop(anchorAt(e.clientX,e.clientY),c);return}}tapSelect(w,e,true)});installDraw(M.view);M.view.inset=()=>{const l=$('#mleg');if(l&&l.closest('.mrs.dock'))return 0;return l&&!l.hidden&&!l.classList.contains('col')&&innerWidth>=900?l.offsetWidth+16:0}}
   const layers=[];const lay=(l,op,key)=>({key:key||l.id,l,w:l.w,h:l.h,T:l.T||I,op});
@@ -477,14 +477,15 @@ function szLayer(k){const T=typeof szTree==='function'?szTree(M.piso):[];const P
       h+=`<polygon class="szl" points="${P.map(p=>p.x+','+p.y).join(' ')}" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-width="1.6" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
       t+=`<text class="szt" x="${bb.x+4*k}" y="${bb.y+4*k}" font-size="${11*k}" fill="${c}" stroke="#fff" stroke-width="${3*k}" paint-order="stroke" text-anchor="start" dominant-baseline="hanging" font-weight="700" pointer-events="none">${esc(a.code)}</text>`}});
   return h+t}
-function drawOverlay(){const v=M.view;if(!v)return;computeCross();const NUMS=planNumbering(null);const HL=M.hl;const k=Math.max(1,1/v.z);const scR=myRole()==='sc';const all=shapesV(M.piso).filter(z=>z.kind!=='nova'&&!(scR&&z.actId&&dpPend(z.actId)));const sel=M.selId&&zget(M.selId);
+function drawOverlay(){const v=M.view;if(!v)return;computeCross();const NUMS=planNumbering(null);const k=Math.max(1,1/v.z);const scR=myRole()==='sc';const all=shapesV(M.piso).filter(z=>z.kind!=='nova'&&!(scR&&z.actId&&dpPend(z.actId)));const sel=M.selId&&zget(M.selId);
+  const mm=mmOn()?mmModel(all,NUMS):null;const HL=M.hl||(mm&&mm.pin?new Set(mm.pin.zs):null);const mmF=new Set();
   let svg=`<defs><pattern id="hxr" width="${10*k}" height="${10*k}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${4*k}" height="${10*k}" fill="#d32f2f"/></pattern><pattern id="hxs" width="${10*k}" height="${10*k}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${3*k}" height="${10*k}" fill="#546e7a"/></pattern></defs>`;const labels=[];const er=M.tool==='borrar';const inv=new Map();[...CROSS.ids,...CROSS.seqIds].forEach((id,n)=>inv.set(id,n));
   if(M.szShow)svg+=szLayer(k);
   const cu=M.colorBy==='cu';const RSK=typeof pendRestr==='function'?pendRestr():new Map();
-  for(const z of all){const c0=conOf(z.sc).color;const st=cu&&z.kind==='zona'?(z.actId?zSt(z):'np'):null;const c=st&&st!=='np'?STC[st]:c0;const P=unflat(z.pts);if(!P.length)continue;const fv=M.meet?M.meetSc:scVis();const dim=fv&&!scIn(fv,z.sc);const cx=CROSS.ids.has(z.id);const isSel=sel&&sel.id===z.id;const op=dim?0.14:1;const hi=!!(HL&&HL.has(z.id)),dH=!!(HL&&!hi&&z.kind==='zona');
+  for(const z of all){const c0=conOf(z.sc).color;const st=cu&&z.kind==='zona'?(z.actId?zSt(z):'np'):null;const mb=mm&&z.kind==='zona'?mm.byZ.get(z.id):null;const c=mb?mb.c:st&&st!=='np'?STC[st]:c0;const P=unflat(z.pts);if(!P.length)continue;const fv=M.meet?M.meetSc:scVis();const dim=fv&&!scIn(fv,z.sc);const cx=CROSS.ids.has(z.id);const isSel=sel&&sel.id===z.id;let op=dim?0.14:1;const hi=!!(HL&&HL.has(z.id)),dH=!!(HL&&!hi&&z.kind==='zona');if(mb&&dH)op=.35;
     const pts=P.map(p=>p.x+','+p.y).join(' ');const lw=LW[z.w||2];const eo=er&&erasable(z)?' class="erz"':'';
-    if(z.kind==='zona'){const sw=isSel||hi?4:2.5;svg+=`<polygon points="${pts}" fill="none" stroke="#fff" stroke-width="${sw+3}" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="${dim||dH?.35:.9}" pointer-events="none"/><polygon data-z="${z.id}"${eo} points="${pts}" fill="${c}" fill-opacity="${dim?.06:dH?.07:hi?.55:.34}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" ${z.fuera?'stroke-dasharray="7 5"':(inv.has(z.id)&&cxVis()?`stroke-dasharray="12 12" stroke-dashoffset="${inv.get(z.id)%2?12:0}"`:'')} opacity="${op}"/> ${z.actId&&RSK.get(z.actId)&&!dim?`<polygon points="${pts}" fill="none" stroke="#ef6c00" stroke-width="4" stroke-dasharray="10 5" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${cx&&!dim&&cxVis()?`<polygon points="${pts}" fill="none" stroke="#d32f2f" stroke-width="3" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${z.actId&&dpPend(z.actId)&&!dim?`<polygon points="${pts}" fill="url(#hxs)" fill-opacity=".45" stroke="#546e7a" stroke-width="2.5" stroke-dasharray="8 6" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${z.actId&&avOf(z.actId)&&!dim?`<polygon points="${pts}" fill="none" stroke="#ef6c00" stroke-width="3.5" stroke-dasharray="2 5" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}`;
-      if(!dim){const ce=centroid(P);const bb=bboxOf(P);const xa=z.actId&&S.act.get(z.actId),aa=xa&&S.amb.get(xa.ambId);const rs=z.actId&&RSK.get(z.actId);
+    if(z.kind==='zona'){const sw=isSel||hi?4:2.5;let fo=dim?.06:dH?.07:hi?.55:.34;if(mb){/* mapa mental: el ambiente se rellena una vez, no una por actividad (los colores se mezclaban) */const fk=mb.id+'|'+pts;fo=mmF.has(fk)?(hi&&!M.mmPin?.2:0):dH?.05:mb.multi?.16:.28;mmF.add(fk)}svg+=`<polygon points="${pts}" fill="none" stroke="#fff" stroke-width="${sw+3}" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="${dim||dH?.35:.9}" pointer-events="none"/><polygon data-z="${z.id}"${eo} points="${pts}" fill="${c}" fill-opacity="${fo}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" ${z.fuera?'stroke-dasharray="7 5"':(inv.has(z.id)&&cxVis()?`stroke-dasharray="12 12" stroke-dashoffset="${inv.get(z.id)%2?12:0}"`:'')} opacity="${op}"/> ${z.actId&&RSK.get(z.actId)&&!dim&&!mb?`<polygon points="${pts}" fill="none" stroke="#ef6c00" stroke-width="4" stroke-dasharray="10 5" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${cx&&!dim&&cxVis()?`<polygon points="${pts}" fill="none" stroke="#d32f2f" stroke-width="3" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${z.actId&&dpPend(z.actId)&&!dim?`<polygon points="${pts}" fill="url(#hxs)" fill-opacity=".45" stroke="#546e7a" stroke-width="2.5" stroke-dasharray="8 6" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}${z.actId&&avOf(z.actId)&&!dim?`<polygon points="${pts}" fill="none" stroke="#ef6c00" stroke-width="3.5" stroke-dasharray="2 5" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}`;
+      if(!dim&&!mb){const ce=centroid(P);const bb=bboxOf(P);const xa=z.actId&&S.act.get(z.actId),aa=xa&&S.amb.get(xa.ambId);const rs=z.actId&&RSK.get(z.actId);
         const tip=`${NUMS.zl.get(z.id)||''} · ${conOf(z.sc).name} · ${xa?xa.name+(aa?' — '+aa.code+' '+aa.name:''):'No programado: '+(z.desc||'')}${st&&st!=='np'?' · '+STT[st]:''}${rs?' · ⛔ restricción pendiente':''}${cx?' · ⚠ superposición con otro subcontratista':''}${z.actId&&dpPend(z.actId)?' · ⏸ en espera: '+dpText(dpPend(z.actId)):''}${z.actId&&avOf(z.actId)?' · ⚠ liberar a primera hora: '+(avOf(z.actId).desc||''):''}`;
         const CQ=z.actId?cqTag(z.sc,z.actId):null;
         if(M.lbl!=='name'&&NUMS.zl.has(z.id))labels.push({id:z.id,x:ce.x,y:ce.y,t:NUMS.zl.get(z.id),nb:1,cq:CQ&&CQ.t,cqc:CQ&&CQ.col,cqa:z.actId,np:!z.actId,ring:cx&&cxVis()?'rx':rs?'rr':'',area:bb.w*bb.h,tip,c,f:lum(c)>.55?'#1b1b1b':'#fff',cls:(isSel?'sel':'')+(hi?' hl':'')+(dH?' dm':'')});
@@ -505,14 +506,62 @@ function drawOverlay(){const v=M.view;if(!v)return;computeCross();const NUMS=pla
   if(typeof npMarks==='function'){if(typeof ensureNP==='function')ensureNP(M.date);
     for(const m of npMarks(M.date,M.piso)){if((m.v||M.vista)!==M.vista||(fvv&&!scIn(fvv,m.sc)))continue;svg+=`<circle cx="${m.x}" cy="${m.y}" r="5" fill="${m.c}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
       labels.push({id:'np:'+m.id,x:m.x,y:m.y,t:'+',nb:1,np:1,cls:'npo',area:1,c:m.c,f:m.c,tip:'Visto en obra sin estar programado · '+m.tip})}}
-  if(v._svgH!==svg){v.svg.innerHTML=svg;v._svgH=svg}v.labels=labels;
+  if(v._svgH!==svg){v.svg.innerHTML=svg;v._svgH=svg}v.labels=labels;mmDraw(mm,HL);
   const lg=$('#mcleg');if(lg){const on=cu;let h='';if(on){const o=cumplSum();h=`<b>Cumplimiento ${fmtD(M.date)}</b>${['ok','partial','no','none'].map(k=>`<span><i style="background:${STC[k]}"></i>${STT[k]} <b>${o[k]}</b></span>`).join('')}<span class="mu">${o.ok+o.partial+o.no?Math.round(o.ok/(o.ok+o.partial+o.no)*100)+' % de lo verificado':'Aún sin registros de Campo'}</span>`}if(lg.dataset.h!==h){lg.innerHTML=h;lg.dataset.h=h}lg.hidden=!on}
   v.handles=!M.meet&&own(sel)&&M.tool==='pan'&&(sel.kind==='zona'||sel.kind==='flecha')?unflat(sel.pts):[];v.apply()}
-function insets(){if(!M.meet)return{l:0,t:0,r:0,b:0};const c=$('#mcard');const cr=c&&!c.hidden?c.getBoundingClientRect():null;const hr=M.view.host.getBoundingClientRect();
+function insets(){if(!M.meet)return{l:0,t:0,r:0,b:0};if(mmOn()){const d=pdmDim(M.view.host.clientWidth);return{l:d.C+d.F,t:8,r:d.C+d.F,b:8+mmBot()}}const c=$('#mcard');const cr=c&&!c.hidden?c.getBoundingClientRect():null;const hr=M.view.host.getBoundingClientRect();
   if(cr&&innerWidth>900)return{l:0,t:0,r:hr.right-cr.left+10,b:0};if(cr)return{l:0,t:0,r:0,b:hr.bottom-cr.top+10};return{l:0,t:0,r:0,b:0}}
-function fitBox(b,maxZ){const v=M.view;if(!v)return;const r=v.host.getBoundingClientRect();const n=insets();const W=r.width-n.l-n.r,H=r.height-n.t-n.b;const z=Math.min(W/b.w,H/b.h,maxZ||8);v.z=z;v.x=n.l+W/2-(b.x+b.w/2)*z;v.y=n.t+H/2-(b.y+b.h/2)*z;v.apply()}
+function boxView(b,maxZ){const r=M.view.host.getBoundingClientRect();const n=insets();const W=r.width-n.l-n.r,H=r.height-n.t-n.b;const z=Math.min(W/b.w,H/b.h,maxZ||8);return{z,x:n.l+W/2-(b.x+b.w/2)*z,y:n.t+H/2-(b.y+b.h/2)*z}}
+function fitBox(b,maxZ){const v=M.view;if(!v)return;Object.assign(v,boxView(b,maxZ));v.apply()}
 function zoomTo(P){if(!M.view||!P.length)return;M.view.touched=1;const b=bboxOf(P);const pad=Math.max(b.w,b.h)*.6+200;fitBox({x:b.x-pad/2,y:b.y-pad/2,w:b.w+pad,h:b.h+pad},2.5)}
-function fitAll(){const v=M.view;if(!v||!v.bounds)return;if(!M.meet){v.fit();return}const b=v.bounds;fitBox({x:b.x-b.w*.02,y:b.y-b.h*.02,w:b.w*1.04,h:b.h*1.04})}
+function fitAll(){const v=M.view;if(!v||!v.bounds)return;if(!M.meet||mmOn()){v.fit();return}const b=v.bounds;fitBox({x:b.x-b.w*.02,y:b.y-b.h*.02,w:b.w*1.04,h:b.h*1.04})}
+/* ---------- mapa mental de la reunión (acomodo y dibujo en js/pd-mapa.js) ----------
+   Se ve en Reunión › Plan e interferencias, en PC y tablet, salvo mientras se dibuja o se arman cuadrillas (ahí se usan los números). */
+const MM_MIN=860,MM_NEU='#55616B';
+const mmCan=()=>!!M.view&&M.meet&&M.mmode==='plan'&&typeof pdmLayout==='function'&&M.view.host.clientWidth>=MM_MIN;
+const mmOn=()=>M.mm!==false&&!M.cqOn&&M.tool==='pan'&&mmCan();
+/** encuadre: el edificio (ambientes de Sectorización y zonas del día), sin el membrete ni los márgenes de la lámina */
+function mmBox(){const B=M.view.bounds;const P=[...S.amb.values()].filter(a=>(S.sec.get(a.sectorId)||{}).pisoId===M.piso).map(a=>geoOf(a,M.vista)).filter(Boolean).flatMap(unflat).concat(zoneBoxes(''));if(!P.length)return B;
+  const b=bboxOf(P);const p=Math.max(b.w,b.h)*.04;const w=Math.min(B.w,Math.max(b.w+2*p,B.w*.45)),h=Math.min(B.h,Math.max(b.h+2*p,B.h*.45));
+  return{x:Math.min(Math.max(b.x+b.w/2-w/2,B.x),B.x+B.w-w),y:Math.min(Math.max(b.y+b.h/2-h/2,B.y),B.y+B.h-h),w,h}}
+/** un bloque por ambiente con sus actividades del día (de la partida elegida, si hay una) */
+function mmModel(all,NUMS){const by=new Map(),byZ=new Map();const RSK=typeof pendRestr==='function'?pendRestr():new Map();const fv=M.meetSc;
+  for(const z of all){if(z.kind!=='zona'||(fv&&!scIn(fv,z.sc))||(z.pts||[]).length<6)continue;const x=z.actId&&S.act.get(z.actId);if(z.actId&&!x)continue;const a=S.amb.get(x?x.ambId:z.ambId);const k=a?a.id:'z:'+z.id;
+    let b=by.get(k);if(!b)by.set(k,b={id:k,name:a?`${a.code?a.code+' · ':''}${a.name||''}`:'Trabajo no programado',R:new Map(),zs:[],P:[]});
+    b.zs.push(z.id);byZ.set(z.id,b);const P=unflat(z.pts),bb=bboxOf(P);if(!b.P.some(q=>bbHit(q.bb,bb)))b.P.push({P,bb});if(CROSS.ids.has(z.id))b.cx=true;
+    const rk=x?x.id:z.id;if(b.R.has(rk))continue;const sc=conOf(z.sc),cq=x?cqTag(z.sc,x.id):null,st=[];if(x&&RSK.get(x.id))st.push('restricción pendiente');if(x&&dpPend(x.id))st.push('en espera');if(x&&avOf(x.id))st.push('liberar a primera hora');
+    const t=x?x.name||'(sin nombre)':z.desc||'Sin descripción';b.R.set(rk,{id:z.id,n:String(NUMS.zl.get(z.id)||'•'),t,sc:sc.name+(x?'':' · no programado'),c:sc.color,f:lum(sc.color)>.55?'#1b1b1b':'#fff',np:!x,scId:z.sc,cq:cq&&cq.t,st,tip:`${t} · ${sc.name}${st.length?' · '+st.join(' · '):''}`})}
+  const B=[...by.values()];for(const b of B){b.rows=[...b.R.values()].sort((p,q)=>nat(p.n,q.n));b.multi=new Set(b.rows.map(r=>r.scId)).size>1;b.c=b.multi?MM_NEU:b.rows[0].c}
+  if(M.mmPin&&!by.has(M.mmPin))M.mmPin=null;
+  const ng=noGoSet();const sin=dayActs(M.piso,M.date).filter(({x})=>scIn(fv,x.sc)&&!ng.has(x.id)&&!doneBefore(x.id,M.date)&&!B.some(b=>b.R.has(x.id))).length;
+  return{B,byZ,sin,pin:M.mmPin?by.get(M.mmPin):null}}
+/** alto de la barra plegada «Equipos del día», que va encima del plano abajo */
+function mmBot(){const q=$('#mcqb');return q&&!q.hidden?Math.min(q.offsetHeight,48):0}
+/** arma los textos (solo si algo cambió) y deja las líneas al día; el acomodo no depende de cuánto se acercó el plano, para que no salte */
+function mmDraw(mm,HL){const v=M.view;const host=v.host;let el=host.querySelector(':scope>.pdm');if(!mm||!mm.B.length||!v.bounds){v._mm=null;if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.className='pdm';el.innerHTML='<div class="pdmg"></div><svg xmlns="http://www.w3.org/2000/svg"></svg>';host.appendChild(el)}
+  const W=host.clientWidth,Q=mmBot(),H=host.clientHeight-Q,F=boxView(mmBox());const sig=JSON.stringify([W,H,F,M.mmPin||'',mm.sin,mm.B.map(b=>[b.id,b.name,b.cx,b.rows,b.P.map(q=>q.P)])]);
+  if(!v._mm||v._mm.sig!==sig){const ts=p=>({x:p.x*F.z+F.x,y:p.y*F.z+F.y});for(const b of mm.B)b.polys=b.P.map(q=>q.P.map(ts));
+    const L=pdmLayout(mm.B,{W,H,pin:M.mmPin});for(const b of L.B)b.aw=b.polys.map((P,i)=>i?pdmAnchor({polys:[P]},b.side==='L',[],W,[]):b.a).map(p=>({x:(p.x-F.x)/F.z,y:(p.y-F.y)/F.z}));
+    v._mm={sig,L,W,H,Q};const g=el.firstChild;g.innerHTML=pdmHtml(L,{sin:mm.sin});el.style.setProperty('--fs',L.fs+'px')}
+  v._mm.HL=HL;mmLines()}
+function mmLines(){const v=M.view,m=v&&v._mm;if(!m)return;const el=v.host.querySelector(':scope>.pdm');if(!el)return;const h=pdmSvg(m.L,p=>({x:p.x*v.z+v.x,y:p.y*v.z+v.y}));if(m.svg!==h){el.lastChild.innerHTML=h;m.svg=h}
+  const HL=m.HL;const on=new Set(HL?m.L.B.filter(b=>b.zs.some(z=>HL.has(z))).map(b=>b.id):[]);
+  el.querySelectorAll('[data-b]').forEach(n=>n.classList.toggle('dim',!!HL&&!on.has(n.dataset.b)));el.querySelectorAll('.pdmr').forEach(n=>n.classList.toggle('dm',!!HL&&!HL.has(n.dataset.z)))}
+function mmWire(v){const ap0=v.apply,fit0=v.fit;v.apply=()=>{ap0();if(v._mm){if(v._mm.W!==v.host.clientWidth||v._mm.H+v._mm.Q!==v.host.clientHeight)requestAnimationFrame(()=>{if(M.view===v)drawOverlay()});else mmLines()}};
+  v.fit=()=>{if(mmOn()&&v.bounds){v.touched=0;fitBox(mmBox())}else fit0()};
+  let was=null;new ResizeObserver(()=>{const c=mmCan();if(was!=null&&was!==c&&M.meet&&M.view===v)requestRender();was=c}).observe(v.host)}
+/** cruces de un ambiente, por parejas; tocar uno abre su decisión (con uno solo, directo) */
+function mmCross(at,zs){const L=CROSS.list.filter(c=>zs.includes(c.a.id)||zs.includes(c.b.id));if(!L.length)return;const eng=typeof canWrite!=='undefined'&&canWrite;if(L.length===1&&eng){crossPop(at,L[0]);return}
+  const N=NBZ();const s=z=>`N.º ${esc(N.get(z.id)||'')} ${esc(conOf(z.sc).name)}`;
+  openPop(at,`<div class="ph">Dos partidas en el mismo lugar</div>${L.map((c,i)=>`<button data-do="c${i}">${s(c.a)} ↔ ${s(c.b)}</button>`).join('')}`,Object.fromEntries(L.map((c,i)=>['c'+i,()=>{if(eng)crossPop(at,c);else zoomTo([...unflat(c.a.pts),...unflat(c.b.pts)])}])))}
+/** toques propios del mapa: la línea o el nombre del ambiente (y el ambiente, si tiene varias actividades) se resaltan; ⚠ abre su cruce.
+    El resto (tocar una actividad) sigue el camino de siempre: abre Va · No va · Culminado */
+function mmTap(e){const m=M.view&&M.view._mm;if(!m||!mmOn())return false;const E=document.elementsFromPoint(e.clientX,e.clientY).filter(q=>M.view.host.contains(q));const f=s=>E.map(q=>q.closest(s)).find(Boolean);let b;
+  if((b=f('[data-mcx]'))){zcClose();mmCross(anchorAt(e.clientX,e.clientY),b.dataset.mcx.split(','));return true}
+  if(f('.pdmr'))return false;
+  let id=(b=f('[data-mb]'))?b.dataset.mb:null;if(!id&&!f('.pdmc')&&!cxVis()&&(b=f('[data-z]'))){const k=m.L.B.find(q=>q.zs.includes(b.dataset.z));if(k&&(k.rows.length>1||k.fold))id=k.id}
+  if(!id&&!M.mmPin)return false;zcClose();M.mmPin=id&&id!==M.mmPin?id:null;M.hlk='';M.hl=null;drawOverlay();return true}
 /* =====================================================================
    ETAPA 3 · Modo reunión, cruces entre subcontratistas y exportar imagen
    ===================================================================== */
@@ -722,7 +771,7 @@ function computeCross(){const zs=shapesV(M.piso).filter(z=>z.kind==='zona'&&!(z.
     else if(a.actId&&b.actId&&a.actId!==b.actId){CROSS.seq.push({a,b,f,r});CROSS.seqIds.add(a.id);CROSS.seqIds.add(b.id)}}}
 function meetScs(){return scsOfDay()}
 function zoneBoxes(sc){return shapesV(M.piso).filter(z=>z.kind!=='nova'&&scIn(sc,z.sc)).flatMap(z=>unflat(z.pts))}
-function meetGo(sc){M.meetSc=sc;requestRender();requestAnimationFrame(()=>{const P=zoneBoxes(sc);if(sc&&P.length)zoomTo(P);else fitAll()})}
+function meetGo(sc){if(M.meetSc!==sc)M.mmPin=null;M.meetSc=sc;requestRender();requestAnimationFrame(()=>{const P=zoneBoxes(sc);if(sc&&P.length&&!mmOn())zoomTo(P);else fitAll()})}
 function actRows(sc){const acts=dayActs(M.piso,M.date).filter(o=>o.x.sc===sc);const sh=shapesOf(M.piso);
   return acts.map(({x,a})=>{const zs=sh.filter(z=>z.kind==='zona'&&z.actId===x.id);const nv=sh.find(z=>z.kind==='nova'&&z.actId===x.id);return{x,a,zs,nv}})}
 /** filas del cumplimiento en la reunión: con plan publicado (foto), lo comprometido es la foto, igual que el PPC diario de
@@ -753,7 +802,7 @@ function renderMeet(){const bar=$('#mmbar'),card=$('#mcard');if(!bar)return;docu
   const scs=meetScs();if(M.meetSc){const k=M.meetSc.split(',').filter(c=>scs.includes(c)).join(',');if(k!==M.meetSc)M.meetSc=k}const SEL=M.meetSc?M.meetSc.split(','):[];const i=scs.indexOf(SEL[0]);const pl=M.mmode==='plan';
   const bh=`<button class="ib" id="mmx" title="Salir del modo reunión (Esc)">✕ Salir</button><span class="mseg mmode" role="group" aria-label="Qué se revisa"><button data-mmode="cu" class="${pl?'':'on'}" title="Lo que se hizo: cumplimiento registrado en Campo (C)">✓ Cumplimiento</button><button data-mmode="plan" class="${pl?'on':''}" title="Lo que viene: va / no va, cruces entre partidas y equipos (P)">📋 Plan e interferencias</button></span>${basesOf(M.piso).length>1?`<select id="mmvis" aria-label="Plano base">${basesOf(M.piso).map(b=>`<option value="${b.id}"${b.id===M.vista?' selected':''}>${esc(lname(b))}</option>`).join('')}</select>`:''}<span class="mmd"><select id="mmpiso" aria-label="Piso">${pisos().map(p=>`<option value="${p.id}"${p.id===M.piso?' selected':''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select><span class="mmday"><button class="ib" data-mdd="-1" title="Día anterior" aria-label="Día anterior">&#8249;</button><b>${DOWN_[(pd(M.date).getUTCDay()+6)%7]} ${fmtD(M.date)}</b><button class="ib" data-mdd="1" title="Día siguiente" aria-label="Día siguiente">&#8250;</button>${M.date!==todayIso()?'<button class="ib" data-mdd="0">Hoy</button>':''}</span></span>
     <span class="mmnav"><button class="ib" data-mm="-1" title="Anterior (←)">‹</button><button class="mmall${M.meetSc?'':' on'}" data-msc="">Todos</button>${scs.map(c=>`<button class="mmsc${SEL.includes(c)?' on':''}" data-msc="${c}" title="Clic: solo esta partida · Ctrl+clic: sumar o quitar" style="--c:${conOf(c).color}"><i></i>${esc(conOf(c).name)}</button>`).join('')}<button class="ib" data-mm="1" title="Siguiente (→)">›</button></span>
-    ${pl&&M.date>todayIso()&&dzEng()?(pubOf()&&!draftsOf().length?`<span class="pubok">✓ Publicado</span>`:`<button class="ib pri" data-pub="1" title="Aplicar el plan a todos: lookahead, Campo y En obra">📣 Publicar plan${draftsOf().length?` · ${draftsOf().length}`:''}</button>`):''}${innerWidth>=900&&typeof plDockOpen==='function'&&canPla()?(()=>{const on=meetDock();return`<button class="ib mtog${on?' on':''}" data-msplit aria-pressed="${on}" title="Pantalla dividida: el plan del día a la izquierda y los planos del módulo Planos a la derecha">◫ Planos</button>`})():''}${typeof pdcBar==='function'?pdcBar(M.piso,baseOf(M.piso)):''}<button class="ib mtog${M.szShow?' on':''}" data-msz aria-pressed="${!!M.szShow}" title="Ver los sectores y ambientes de Sectorización sobre el plano">▦ Sectorización</button>${pl&&CROSS.list.length?`<button class="ib mtog${cxHid()?'':' on'}" data-cxv aria-pressed="${!cxHid()}" title="Mostrar u ocultar el achurado de los cruces entre partidas">▨ Achurado · ${CROSS.list.length} cruce${CROSS.list.length>1?'s':''}</button>`:''}<button class="ib mexp" title="Descargar como imagen lo que se está mostrando">Imagen</button><button class="ib" id="mmfs" title="Pantalla completa">⤢</button>${M.tool!=='pan'?`<span class="mmdraw">✏️ Dibuja la zona${M.pend&&M.pend.actId&&S.act.get(M.pend.actId)?' de «'+esc(short(S.act.get(M.pend.actId).name,28))+'»':''} <button class="ib" id="mcancel">Cancelar</button></span>`:''}`;
+    ${pl&&M.date>todayIso()&&dzEng()?(pubOf()&&!draftsOf().length?`<span class="pubok">✓ Publicado</span>`:`<button class="ib pri" data-pub="1" title="Aplicar el plan a todos: lookahead, Campo y En obra">📣 Publicar plan${draftsOf().length?` · ${draftsOf().length}`:''}</button>`):''}${innerWidth>=900&&typeof plDockOpen==='function'&&canPla()?(()=>{const on=meetDock();return`<button class="ib mtog${on?' on':''}" data-msplit aria-pressed="${on}" title="Pantalla dividida: el plan del día a la izquierda y los planos del módulo Planos a la derecha">◫ Planos</button>`})():''}${typeof pdcBar==='function'?pdcBar(M.piso,baseOf(M.piso)):''}${pl&&mmCan()?`<button class="ib mtog${M.mm!==false?' on':''}" data-mmm aria-pressed="${M.mm!==false}" title="Nombres de las actividades a los costados, unidos a su ambiente · apagado: números y leyenda">Mapa mental</button>`:''}<button class="ib mtog${M.szShow?' on':''}" data-msz aria-pressed="${!!M.szShow}" title="Ver los sectores y ambientes de Sectorización sobre el plano">▦ Sectorización</button>${pl&&CROSS.list.length?`<button class="ib mtog${cxHid()?'':' on'}" data-cxv aria-pressed="${!cxHid()}" title="Mostrar u ocultar el achurado de los cruces entre partidas">▨ Achurado · ${CROSS.list.length} cruce${CROSS.list.length>1?'s':''}</button>`:''}<button class="ib mexp" title="Descargar como imagen lo que se está mostrando">Imagen</button><button class="ib" id="mmfs" title="Pantalla completa">⤢</button>${M.tool!=='pan'?`<span class="mmdraw">✏️ Dibuja la zona${M.pend&&M.pend.actId&&S.act.get(M.pend.actId)?' de «'+esc(short(S.act.get(M.pend.actId).name,28))+'»':''} <button class="ib" id="mcancel">Cancelar</button></span>`:''}`;
   if(bar.dataset.h!==bh){bar.innerHTML=bh;bar.dataset.h=bh}bar.hidden=false;
   let ch='';const NBM=nbMap();
   /* «Cumplimiento»: lo que se hizo el día (registrado en Campo) · «Plan»: la ficha se oculta y a la derecha quedan Por decidir, Equipos, Cruces y Cambios */
@@ -778,6 +827,7 @@ function meetClick(e){const t=e.target;let b;
   if(!M.meet){if(t.closest('#mexp')){exportPNG('');return true}return false}
   if(t.closest('#mmx')){meetExit();return true}
   if((b=t.closest('[data-mmode]'))){if(b.dataset.mmode!==M.mmode)meetMode(b.dataset.mmode);return true}
+  if(t.closest('[data-mmm]')){M.mm=M.mm===false;savePV();meetGo(M.meetSc);return true}
   if(t.closest('[data-msz]')){M.szShow=!M.szShow;requestRender();return true}
   if(t.closest('[data-msplit]')){if(meetDock())plClose();else plDockOpen(M.piso,'mapa');return true}
   if(t.closest('#mmfs')){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('Tu navegador no permite pantalla completa aquí.'))}catch(err){toast('Tu navegador no permite pantalla completa aquí.')}return true}
@@ -942,9 +992,9 @@ async function exportPlanPDF(opt){
 /* =====================================================================
    ETAPA 25 · Plano diario más legible + exportable "Plan de trabajo de obra"
    ===================================================================== */
-(function(){let o={};try{o=JSON.parse(localStorage.getItem('lps.pv')||'{}')||{}}catch(e){}M.lbl=o.lbl==='name'?'name':'num';M.bop=typeof o.bop==='number'?o.bop:.5;M.leg=o.leg==null?innerWidth>=600:o.leg!==false})();
+(function(){let o={};try{o=JSON.parse(localStorage.getItem('lps.pv')||'{}')||{}}catch(e){}M.lbl=o.lbl==='name'?'name':'num';M.bop=typeof o.bop==='number'?o.bop:.5;M.leg=o.leg==null?innerWidth>=600:o.leg!==false;M.mm=o.mm!==false})();
 M.hl=null;M.hlk='';
-function savePV(){try{localStorage.setItem('lps.pv',JSON.stringify({lbl:M.lbl,bop:M.bop,leg:M.leg}))}catch(e){}}
+function savePV(){try{localStorage.setItem('lps.pv',JSON.stringify({lbl:M.lbl,bop:M.bop,leg:M.leg,mm:M.mm}))}catch(e){}}
 /* coloca números / etiquetas en pantalla sin que se tapen; si se mueven, se unen a su zona con una línea guía */
 function placeLabels(L){const boxes=[],out=[],fixed=[],mov=[];L.forEach(l=>(l.nb||l.area!=null?mov:fixed).push(l));
   const sm=innerWidth<600,sz=l=>l.bs?{w:l.bs+6,h:l.bs+6}:l.nb?(sm?{w:l.t.length>2?28:25,h:25}:{w:l.t.length>2?36:31,h:31}):{w:Math.min(228,l.t.length*6.4+18),h:23};
@@ -1012,7 +1062,7 @@ function dockRender(){const rs=$('#mrs'),wrap=rs&&rs.parentElement;if(!rs)return
   const mp=rs.closest('.mapa');if(mp){mp.classList.toggle('docked',has&&!shut&&!ph&&!(M.meet&&M.mmode!=='plan'));mp.classList.toggle('dockmin',has&&shut&&!ph)}}
 function renderLeg(){const el=$('#mleg');if(!el)return;const N=planNumbering(null);const fv=M.meet?M.meetSc:scVis();const cu=M.colorBy==='cu';
   const inV=z=>zVista(z)===M.vista;const items=N.items.filter(it=>it.zones.some(inV)&&scIn(fv,it.sc));const np=N.np.filter(o=>inV(o.z)&&(!fv||o.z.sc===fv));
-  const n=items.length+np.length;const show=M.lbl==='num'&&n>0&&!!M.view&&!(M.meet&&M.meetSc);
+  const n=items.length+np.length;const show=M.lbl==='num'&&n>0&&!!M.view&&!(M.meet&&M.meetSc)&&!mmOn();
   let h='';
   if(show){const RSK=typeof pendRestr==='function'?pendRestr():new Map();try{computeCross()}catch(e){}
     h=`<button class="mlh" id="mlegt" title="${M.leg?'Ocultar':'Mostrar'} la leyenda"><b>Leyenda</b><span>${n}</span><em>${M.leg?'▾':'▸'}</em></button>`;
@@ -1039,7 +1089,7 @@ function legClick(e){const t=e.target;let b;
       pop.onclick=e2=>{const q=e2.target.closest('[data-do]');if(!q)return;const ids=q.dataset.do.split('|');const c=CROSS.list.find(k=>k.a.id===ids[0]&&k.b.id===ids[1]);closePop();if(c&&typeof canWrite!=='undefined'&&canWrite)crossPop(b,c);else if(c)zoomTo([...unflat(c.a.pts),...unflat(c.b.pts)])}}return true}
   if((b=t.closest('[data-lz]'))){const ids=b.dataset.lz.split(',');const P=ids.flatMap(id=>{const z=PD.get(id);return z?unflat(z.pts):[]});if(P.length)zoomTo(P);M.hlk='';setHL(ids);clearTimeout(M.hlT);M.hlT=setTimeout(()=>setHL(null),1800);return true}
   return false}
-function legHover(e){if(M.tmp||PHONE())return;const b=e.target.closest&&e.target.closest('.pvl[data-z],[data-lz]');if(b&&b.classList.contains('txt'))return;
+function legHover(e){if(M.tmp||PHONE())return;const b=e.target.closest&&e.target.closest('.pvl[data-z],.pdmr[data-z],[data-lz]');if(b&&b.classList.contains('txt'))return;
   if(b)clearTimeout(M.hlT);setHL(b?(b.dataset.lz?b.dataset.lz.split(','):hlIds(b.dataset.z)):null)}
 
 /* ---------- exportable con el formato de obra (Plan de trabajo de obra) ---------- */
@@ -1999,7 +2049,7 @@ function revertRep(z,btn){if(z.draft){const o=remDoc(z.id);if(o)rec([o]);if(z.pr
    'fzl_<sc>' guarda lo último para copiarlo al día siguiente. Las cuadrillas se reparten arrastrándolas al plano (PC) o tocando (celular). */
 const FZ_CATS=['Capataz','Operario','Oficial','Peón'];
 /* achurado de «dos partidas en el mismo lugar»: no se dibuja mientras el SC arma su plan (lo ve el ingeniero) ni si el ingeniero lo oculta */
-const cxHid=()=>M.cxHide??(myRole()==='sc');
+const cxHid=()=>M.cxHide??(myRole()==='sc'||mmOn()/* el mapa mental avisa con ⚠ en el ambiente; el achurado se prende desde la barra */);
 const cxVis=()=>M.meet?!M.cqOn&&!cxHid()&&M.mmode==='plan':!M.cqOn&&(pmEng()?pmode()==='cx':!cxHid());
 const CQC=['#7B1FA2','#00897B','#EF6C00','#1565C0','#C2185B','#558B2F','#6D4C41','#00838F'];
 const fzId=(d,sc)=>'fz_'+d+'_'+sc;
