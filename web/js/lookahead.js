@@ -4,7 +4,7 @@
 /* ================= LOOKAHEAD ================= */
 /** ficha corta de las restricciones pendientes de una actividad (al pasar el mouse por la «R» del lookahead) */
 function restrTip(aid){const L=typeof restrPend==='function'?restrPend(aid):[];const t=todayIso();if(!L.length)return'Restricción pendiente';
-  return L.map((r,i)=>`${L.length>1?(i+1)+'. ':''}⛔ ${r.desc||r.type||'Restricción'}${r.cnc?' · causa '+(cncCode(r.cnc)||r.cnc):r.type?' · '+r.type:''}\n   La libera: ${r.resp||(grpOf(r)==='area'&&r.area?r.area:'—')}${r.need?` · requerida ${fmtD(r.need)}${r.need<t?' (VENCIDA)':''}`:''}${r.byName?' · registró '+r.byName:''}`).join('\n')+'\n\nToca para verlas en Restricciones'}
+  return L.map((r,i)=>`${L.length>1?(i+1)+'. ':''}⛔ ${r.desc||r.type||'Restricción'}${r.cnc?' · causa '+(cncCode(r.cnc)||r.cnc):r.type?' · '+r.type:''}\n   La libera: ${r.resp||(grpOf(r)==='area'&&r.area?r.area:'—')}${r.need?` · requerida ${fmtD(r.need)}${r.need<t?' (VENCIDA)':''}`:''}${r.comp?` · compromiso ${fmtD(r.comp)}${r.comp<t?' (VENCIDO)':''}`:' · sin compromiso'}${r.byName?' · registró '+r.byName:''}`).join('\n')+'\n\nToca para verlas en Restricciones'}
 function tree(){
   const secBy={},ambBy={},actBy={};
   for(const s of S.sec.values()){const p=pisoOfSecObj(s);(secBy[p]=secBy[p]||[]).push(s)}
@@ -48,7 +48,7 @@ function buildLookShell(main){
     <span class="lkz lkprog" id="lkprog" hidden aria-label="Herramientas para programar"></span>
     <span class="sp" style="flex:1"></span>
     <button class="ib" id="fdots" aria-expanded="false" aria-haspopup="true" title="Versiones, historial, cambios e hitos">Control <span class="fmn" id="fdn" hidden>●</span> ▾</button>
-    <button class="ib" id="fcat" hidden></button>
+    <button class="ib" id="fnod" hidden></button><button class="ib" id="fcat" hidden></button>
     <span id="fcom"></span>
     ${typeof canPla==='function'&&canPla()&&!isMob()?'<button class="ib lkic" id="fplano" title="Ver el plano del piso al lado del lookahead (se puede agrandar a pantalla completa)" aria-label="Plano">▦</button>':''}
     <button class="ib lkic" id="ffs" title="Pantalla completa: oculta la barra superior y las pestañas para ver más filas (otra vez para salir)" aria-label="Pantalla completa">⛶</button>
@@ -91,7 +91,7 @@ function buildLookShell(main){
   $('#fdots').onclick=()=>{U.lbDots=!U.lbDots;U.lbMore=false;moreSync()};
   $('#bdots').addEventListener('click',e=>{if(e.target.closest('button')){U.lbDots=false;moreSync()}});
   lkPopWire();
-  $('#fclr').onclick=()=>{clearTimeout(lkQTimer);lkQTimer=0;U.q='';U.sector='';U.sc='';U.grp='';LKOGX.clear();U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.changes=false;U.acts=[];const q=$('#fq');if(q)q.value='';gridRows=null;saveUI();requestRender();moreSync();toast('Filtros quitados')};
+  $('#fclr').onclick=()=>{clearTimeout(lkQTimer);lkQTimer=0;U.q='';U.sector='';U.sc='';U.grp='';LKOGX.clear();U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.onlyNod=false;U.changes=false;U.acts=[];const q=$('#fq');if(q)q.value='';gridRows=null;saveUI();requestRender();moreSync();toast('Filtros quitados')};
   $('#fleg').onchange=e=>{U.legOff=!e.target.checked;saveUI();moreSync()};moreSync();
   $('#fsec').onclick=e=>lkuOpen(e.currentTarget,'filtro');
   $('#fgrp').onclick=e=>{const b=e.target.closest('[data-grp]');if(b)lkGrpSet(b.dataset.grp)};
@@ -106,6 +106,7 @@ function buildLookShell(main){
   $('#fpast').onclick=e=>{if(e.target.closest('button')){U.showPast=!U.showPast;U.lbMore=false;saveUI();requestRender()}};
   $('#fdone').onclick=e=>{if(e.target.closest('button')){U.showDone=!U.showDone;U.lbMore=false;saveUI();requestRender()}};
   $('#frestr').onchange=e=>{U.onlyRestr=e.target.checked;saveUI();requestRender()};
+  $('#fnod').onclick=()=>{U.onlyNod=!U.onlyNod;LK_KEEP.clear();requestRender()};
   $('#fcat').onclick=()=>{U.onlyCat=!U.onlyCat;requestRender()};
   $('#fobs').onchange=e=>{U.onlyObs=e.target.checked;saveUI();requestRender()};
   $('#fchg').onchange=e=>{U.changes=e.target.checked;saveUI();requestRender();if(U.changes&&!baselines().size)toast('Aún no hay un plan congelado para comparar. Congela el plan en la pestaña Plan semanal.')};
@@ -192,6 +193,8 @@ function renderLookInner(main){
     if(fl){gridRows=null;LK_PAST=0;LK_DONE=0;LK_GHN=0;LK_MXT=0;flowRender($('#flw'),days)}else renderGrid($('#grid'),days,dset)}
   {const fm=$('#fmxp');if(fm){const n=LK_GHN;/* «Asistente de programación» (25-10-2026, antes «Faltan programar»): encendido muestra las filas fantasma de la Matriz y la revisión de flujos; apagado, nada */
     const hv=!(U.cliv&&U.tab==='look')?`<button class="ib lkasis${U.lkGh?' on':''}" role="switch" aria-checked="${!!U.lkGh}" title="Asistente de programación: ${U.lkGh?'encendido. Se ven las actividades que faltan programar (filas fantasma de la Matriz) y la revisión de flujos de cada ambiente. Clic para apagarlo.':'apagado. Clic para ver dentro de cada ambiente lo que falta programar según la Matriz y la revisión de flujos.'}${n?`\n${n} por programar.`:''}${LK_GHOK?'':'\nCon búsqueda o filtros de semana, día, actividades, restricciones u observaciones no se ven las filas fantasma.'}"><span class="lkasw" aria-hidden="true"></span>Asistente${n?`<b class="lkasn" title="${n} por programar">${n}</b>`:''}${U.lkGh&&LK_MXT?`<span class="lkast">${LK_MXT} ✓ en Matriz</span>`:''}</button>`:'';if(fm.innerHTML!==hv)fm.innerHTML=hv}}
+  {const fn=$('#fnod');if(fn){const show=(LK_NOD>0||!!U.onlyNod)&&!U.cliv&&U.lkV!=='flujo'&&U.lkV!=='tren';fn.hidden=!show;fn.classList.toggle('on',!!U.onlyNod);fn.setAttribute('aria-pressed',!!U.onlyNod);const tx=`Sin fecha ${LK_NOD}`;if(fn.textContent!==tx)fn.textContent=tx;
+    fn.title=U.onlyNod?'Clic: volver a ver todas las filas':`${LK_NOD} actividad${LK_NOD===1?'':'es'} sin terminar no tiene${LK_NOD===1?'':'n'} ningún día programado. Clic: ver solo esas filas para ponerles fecha`}}
   {const fc=$('#fcat');if(fc){const show=(LK_OFF>0||!!U.onlyCat)&&!U.cliv&&U.lkV!=='flujo'&&U.lkV!=='tren';fc.hidden=!show;fc.classList.toggle('on',!!U.onlyCat);fc.setAttribute('aria-pressed',!!U.onlyCat);const tx=`∉ ${LK_OFF}`;if(fc.textContent!==tx)fc.textContent=tx;
     fc.title=U.onlyCat?'Clic: volver a ver todas las filas':`${LK_OFF} actividad${LK_OFF===1?' no está':'es no están'} en el catálogo y no sale${LK_OFF===1?'':'n'} en la Matriz. Clic: ver solo esas filas para asignarlas (toca ∉ en la fila)`}}
   {const fp=$('#fpast');const hv=LK_PAST?`<button class="dpill pastp" title="Sus días ya pasaron y no tienen nada programado desde el ${fmtD(days[0].d)}. No se borran: vuelven a verse al programarles un día.">${LK_PAST} vencida${LK_PAST>1?'s':''} oculta${LK_PAST>1?'s':''} · Ver</button>`:U.showPast?'<button class="dpill pastp">Ocultar vencidas</button>':'';if(fp.innerHTML!==hv)fp.innerHTML=hv}
@@ -202,7 +205,7 @@ function renderLookInner(main){
 const LKBADW=new Set();function lkBadRow(x,err){const id=x&&x.id;if(LKBADW.has(id))return;LKBADW.add(id);console.warn('Lookahead: fila con dato inválido',id,err)}
 /* (auditoría de código 08/10, L12) caché del texto de búsqueda por fila (se vacía cuando cambia DV) */
 const LKQT={v:-1,m:new WeakMap()};
-let LK_OFF=0,LK_PAST=0,LK_DONE=0,LK_GHN=0,LK_GHOK=true,LK_MXT=0,MXT_ON=false;let RVVIS=null; /* en revisión: propuestas que la grilla muestra con los filtros (aunque estén fuera de pantalla) */
+let LK_NOD=0,LK_OFF=0,LK_PAST=0,LK_DONE=0,LK_GHN=0,LK_GHOK=true,LK_MXT=0,MXT_ON=false;let RVVIS=null; /* en revisión: propuestas que la grilla muestra con los filtros (aunque estén fuera de pantalla) */
 /* ---------- P10 · Personal necesario y metrado repartido solo (oct 2026, decidido con el dueño) ----------
    Rendimiento por persona-día: el de la fila (acts.rend) o, si no tiene, el del catálogo (mcat.rend). Filas sin metrado: cuadrilla
    fija opcional (acts.cuad). Personas del día = metrado del día ÷ rendimiento, redondeado hacia arriba (o la cuadrilla fija). */
@@ -243,10 +246,20 @@ function lkFit(nd,mc){if(nd!=null){LKFIT.nd=nd;LKFIT.mc=!!mc}const gw=$('#gw');i
 /* fila cuyo nombre no es de ninguna actividad del catálogo (contador «∉ N» de la barra); se guarda mientras no cambien los datos ni el catálogo */
 const LKOC={k:'',m:new WeakMap()};
 function lkOffCat(x){const k=DV+'|'+MX.v+'|'+MX.cat.size+'|'+!!MX.ld.cat;if(LKOC.k!==k){LKOC.k=k;LKOC.m=new WeakMap()}let v=LKOC.m.get(x);if(v===undefined){v=mxRowCat(x)==='off';LKOC.m.set(x,v)}return v}
-function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=0;const hideDone=!U.showDone&&!(U.ver&&U.verMode==='ver')&&typeof mxDoneSt==='function';const w0=days.length?days[0].d:'';const hidePast=!U.showPast&&!!w0&&!(U.ver&&U.verMode==='ver');
+/* ---------- días en riesgo y conteo por semana (etapa 2, dic 2026, regla aprobada por el dueño: docs/ia/lookahead.md) ----------
+   Hasta qué día (incluido) no se puede asegurar una actividad con restricciones pendientes: '' = libre; '9999-99-99' = alguna sin
+   fecha de compromiso o con el compromiso vencido; si no, el último compromiso (lo que se levanta ese día recién libera el siguiente). */
+function lkRiskTo(aid){let m='';const t=todayIso();for(const r of restrPend(aid)){if(r.arch)continue;if(!r.comp||r.comp<t)return'9999-99-99';if(r.comp>m)m=r.comp}return m}
+/** ¿el día d (programado) está en riesgo? Lo pasado, lo ya registrado hoy y lo terminado no se marcan */
+const lkRiskDay=(x,d,to,t)=>!!to&&d>=t&&d<=to&&!(d===t&&recOf(d,x.id))&&!libDay(x,d);
+/** los conteos van aparte del HTML del encabezado: si fueran parte de él, cada cambio rehacería toda la tabla */
+let LKWK=null;
+function lkWkSync(tbl){if(!tbl||!tbl.tHead)return;tbl.tHead.querySelectorAll('th.wkh small').forEach(e=>{const c=LKWK&&LKWK.get(+e.parentElement.dataset.wkh);const k=c?c.n+'|'+c.r:'';if(e.dataset.k===k)return;e.dataset.k=k;
+  e.innerHTML=c?`${c.n} act.${c.r?` · <b>${c.r} en riesgo</b>`:''}`:'';e.title=c?`${c.n} actividad${c.n===1?'':'es'} con días en la semana (de lo que se ve con los filtros)${c.r?`; ${c.r} con algún día en riesgo: su restricción no tiene compromiso, está vencida o se levanta ese día o después`:''}`:''})}
+function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_NOD=0;LK_DONE=0;LK_GHN=0;LK_MXT=0;const hideDone=!U.showDone&&!(U.ver&&U.verMode==='ver')&&typeof mxDoneSt==='function';const w0=days.length?days[0].d:'';const hidePast=!U.showPast&&!!w0&&!(U.ver&&U.verMode==='ver');
   const CV=!!(U.cliv&&U.tab==='look');const CI=CV?CLI_INT:null;const LATE=null;
   const today=todayIso();const pr=pendRestr();const bases=CV?null:pmBases()||(U.ver&&U.verMode==='cmp'&&VERD.get(U.ver)?.ready?verBases(VERD.get(U.ver)):U.changes?baselines():null);const RV=!CV&&revOn();RVVIS=RV?new Set():null;const RVF=RV&&!U.revCtx;const PPV=RV||CV?null:propOverlay();const pmM=PM()?new Set(myScsI()):null;
-  const q=U.q.trim().toLowerCase();if(U.day&&!dset.has(U.day))U.day='';if(U.wkF&&(U.wkF<U.week||U.wkF>=U.week+U.win))U.wkF=0;const wkSet=U.wkF?new Set(weekDays(U.wkF)):null;const aset=U.acts.length?new Set(U.acts):null;const qs=q?q.split(/[,;]/).map(t=>t.trim()).filter(Boolean):[];const filt=!!((revOn()&&!U.revCtx)||q||aset||U.sc||grpOn()||U.onlyWin||U.onlyRestr||U.onlyObs||U.onlyCat||U.day||U.wkF);
+  const q=U.q.trim().toLowerCase();if(U.day&&!dset.has(U.day))U.day='';if(U.wkF&&(U.wkF<U.week||U.wkF>=U.week+U.win))U.wkF=0;const wkSet=U.wkF?new Set(weekDays(U.wkF)):null;const aset=U.acts.length?new Set(U.acts):null;const qs=q?q.split(/[,;]/).map(t=>t.trim()).filter(Boolean):[];const filt=!!((revOn()&&!U.revCtx)||q||aset||U.sc||grpOn()||U.onlyWin||U.onlyRestr||U.onlyObs||U.onlyCat||U.onlyNod||U.day||U.wkF);
   /* grupo de especialidades (grupos.js): las filas de los otros grupos van a una fila resumen por ambiente */
   const GRP=!CV&&!RV&&grpOn();
   const CATN=!CV&&!(U.ver&&U.verMode==='ver')&&typeof mxRowCat==='function';
@@ -264,13 +277,15 @@ function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=
   const ctx=lkCtx();lkuSet(ctx);
   let head='<colgroup><col class="s0"><col class="s3"><col class="s4">'+(MC?'<col class="cU"><col class="cM"><col class="cS">':'')+'<col class="cN"><col class="cI"><col class="cF">'+'<col>'.repeat(nd)+'</colgroup>';
   head+='<thead><tr><th class="fx s0" rowspan="2">Ítem</th><th class="fx s3" rowspan="2">Subcontratista</th><th class="fx s4" rowspan="2">Actividad</th>'+(!MC?'':'<th class="fx cU" rowspan="2">Und</th><th class="fx cM" rowspan="2">Metrado</th>'+(PERS?'<th class="fx cS" rowspan="2" title="Con metrado: rendimiento por persona al día (vacío = el del catálogo). Sin metrado: cuadrilla fija (personas)">Rend.</th>':'<th class="fx cS" rowspan="2" title="Metrado total menos lo programado">Saldo</th>'))+'<th class="fx cN" rowspan="2" title="Días programados">Días</th><th class="fx cI" rowspan="2">Inicio</th><th class="fx cF" rowspan="2">Fin</th>';
-  for(let w=U.week;w<U.week+U.win;w++){const wd=weekDays(w);head+=`<th class="wkh${U.wkF===w?' wsel':''}" colspan="6" data-wkh="${w}" title="${U.wkF===w?'Clic para ver todas las semanas':'Clic para ver solo las actividades de la semana '+w}"><b>Sem ${w}</b><span>${fmtD(wd[0])} – ${fmtD(wd[5])}</span></th>`}
+  for(let w=U.week;w<U.week+U.win;w++){const wd=weekDays(w);head+=`<th class="wkh${U.wkF===w?' wsel':''}" colspan="6" data-wkh="${w}" title="${U.wkF===w?'Clic para ver todas las semanas':'Clic para ver solo las actividades de la semana '+w}"><b>Sem ${w}</b><span>${fmtD(wd[0])} – ${fmtD(wd[5])}</span><small></small></th>`}
   head+='</tr><tr>';
   days.forEach(x=>{const nw=nwReason(x.d);head+=`<th class="dh${x.i===0?' wk0':''}${x.d===today?' tdy':''}${x.d===U.day?' dsel':''}${nw?' hol':''}" data-dh="${x.d}" title="${nw?esc(nw)+' · ':''}${x.d===U.day?'Clic para ver todas las actividades':'Clic para ver solo las actividades del '+fmtD(x.d)}"><b>${DL[x.i]}</b>${x.d.slice(8)}${typeof hitMark==='function'?hitMark(x.d):''}</th>`});
   head+='</tr></thead>';
   const rows=[];let shown=0;
+  const LIVE=!CV&&!(U.ver&&U.verMode==='ver');const wkOf=new Map();LKWK=null;
+  if(LIVE){LKWK=new Map();for(let w=U.week;w<U.week+U.win;w++){LKWK.set(w,{n:0,r:0});for(const d of weekDays(w))wkOf.set(d,w)}}
   /* faltan programar (Matriz): filas fantasma dentro de cada ambiente; solo con los filtros de piso/sector/SC */
-  const GH=CV||(U.ver&&U.verMode==='ver')?null:lkGhosts();const fOk=!(qs.length||U.onlyWin||U.onlyRestr||U.onlyObs||U.onlyCat||U.day||wkSet||aset||RV);const ghOk=!!GH&&fOk;const MXT_CNT=fOk&&!CV&&!(U.ver&&U.verMode==='ver')&&typeof mxRowWarn==='function';LK_GHOK=ghOk||MXT_CNT;MXT_ON=!!U.lkGh&&MXT_CNT;
+  const GH=CV||(U.ver&&U.verMode==='ver')?null:lkGhosts();const fOk=!(qs.length||U.onlyWin||U.onlyRestr||U.onlyObs||U.onlyCat||U.onlyNod||U.day||wkSet||aset||RV);const ghOk=!!GH&&fOk;const MXT_CNT=fOk&&!CV&&!(U.ver&&U.verMode==='ver')&&typeof mxRowWarn==='function';LK_GHOK=ghOk||MXT_CNT;MXT_ON=!!U.lkGh&&MXT_CNT;
   for(const{p,secs}of visTree()){
     const snapW=bases&&bases.get(p.id);const snap=snapW?snapW.snap||{}:null;
     const blocks=[];let pAmb=0,pAct=0;
@@ -295,8 +310,12 @@ function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=
           if(aset&&!aset.has(an(x.name)))return false;
           if(qs.length){let t=LKQT.m.get(x);if(t===undefined){t=(x.name+' '+a.name+' '+a.code+' '+conOf(x.sc).name).toLowerCase();LKQT.m.set(x,t)}if(!qs.some(w=>t.includes(w)))return false}
           if(og){OG.push(x);return false}
-          if(CATN&&lkOffCat(x)){LK_OFF++}else if(U.onlyCat&&CATN&&!kp)return false;
+          const off=CATN&&lkOffCat(x),nod=LIVE&&!xd.length&&!!String(x.name||'').trim()&&!DONE.has(x.id)&&!(typeof mxDoneSt==='function'&&mxDoneSt(x)==='ok');
+          if(U.onlyCat&&CATN&&!kp&&!off||U.onlyNod&&LIVE&&!kp&&!nod)return false;
+          if(off)LK_OFF++;if(nod)LK_NOD++;
           return true});
+        if(LIVE)for(const x of vis){if(x._rv&&x._rv.del)continue;const to=lkRiskTo(x.id);let ws=null,rs=null;for(const d of DY(x)){const w=wkOf.get(d);if(w===undefined)continue;(ws=ws||new Set()).add(w);if(to&&lkRiskDay(x,d,to,today))(rs=rs||new Set()).add(w)}
+          if(ws)for(const w of ws)LKWK.get(w).n++;if(rs)for(const w of rs)LKWK.get(w).r++}
         if(HIS)for(const x of vis){if(x.sc!==H1)continue;const rd=persRend(x);if(hasM(x)&&!rd&&(x.days||[]).some(d=>HIS.has(d)))HNR++;for(const d of x.days||[])if(HIS.has(d))HIS.set(d,HIS.get(d)+persOf(x,d,rd))}
         LK_PAST+=nPast;LK_DONE+=nDone;
         /* opción B (11/10): terminadas en la Matriz y aún programadas desde mañana; con «Faltan programar» encendido */
@@ -359,16 +378,17 @@ function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=
           const ptip=(x._rv||pv||PM())?propRowTip(x,pv):'';const ptt=ptip?' · Propuesta: '+esc(ptip):'';
           /* C-16: días adelantados a la predecesora del tren; C-15: el título de los días rayados dice qué marca la Matriz */
           const ti=TI&&TI.get(x.id);const tiT=ti?' · ⚠ '+esc(lkTrInvTip(ti)):'';const mxT=mxw&&MXT_ON?` · La Matriz dice «${MXS[mxw]}»: sigue programada`:'';
+          const riTo=LIVE&&prn?lkRiskTo(x.id):'';const riT=riTo?` · En riesgo: ${esc(restrPend(x.id).map(r=>`${r.desc||r.type||'restricción'} (${r.comp?(r.comp<today?'compromiso vencido el ':'compromiso ')+fmtD(r.comp):'sin compromiso'})`).join('; '))}`:'';
           for(let k=0;k<nd;k++){const x2=days[k];const di=DI[k];const on=ds.has(x2.d);let cl=di.pre;
             if(on){cl+=' on';if(k===0||!ds.has(days[k-1].d))cl+=' rs';if(k===nd-1||!ds.has(days[k+1].d))cl+=' re'}
             if(sd){if(on&&!sd.has(x2.d)&&!isNew)cl+=' add';if(!on&&sd.has(x2.d))cl+=' rem'}
             if(pv){if(!on&&pv.add.has(x2.d))cl+=' pa';if(on&&pv.del.has(x2.d))cl+=' pr'}
             if(x._rv){const od=x._rv.off?new Set(x._rv.off.days||[]):null;if(od&&!x._rv.del){if(!on&&od.has(x2.d))cl+=' rvo';if(on&&!od.has(x2.d))cl+=' rvn'}if(on&&rvC&&rvC.has(x2.d))cl+=' rvc';if(rvP&&rvP.has(x2.d))cl+=' rvp'}
-            if(cis&&!on&&cis.has(x2.d))cl+=' cin';const mxtD=on&&mxw&&MXT_ON&&x2.d>today;if(mxtD)cl+=' mxt';const tiD=on&&ti&&x2.d<ti.ps;if(tiD)cl+=' tinv';const lbd=on&&libDay(x,x2.d);if(lbd)cl+=' lib';cl+=di.post;if(a.hito===x2.d)cl+=' hito';
+            if(cis&&!on&&cis.has(x2.d))cl+=' cin';const mxtD=on&&mxw&&MXT_ON&&x2.d>today;if(mxtD)cl+=' mxt';const tiD=on&&ti&&x2.d<ti.ps;if(tiD)cl+=' tinv';const ri=on&&riTo&&lkRiskDay(x,x2.d,riTo,today);if(ri)cl+=' risk';const lbd=on&&libDay(x,x2.d);if(lbd)cl+=' lib';cl+=di.post;if(a.hito===x2.d)cl+=' hito';
             /* día que no fue por decisión del plan diario: ↷ con el motivo y a dónde pasó */
             const rp=!on&&x.rpl&&x.rpl[x2.d];if(rp)cl+=' rpl';
             /* (auditoría de código 08/10, L6) estado de Campo desconocido: se muestra como «No cumplido» en vez de romper la grilla */
-            const rc=di.past?recOf(x2.d,x.id):null;const rst=rc?ST[rc.status]||ST.no:null;const mk=(rc?`<i class="dm ${rst.c}">${rst.i}</i>`:'')+(rp&&!rc?'<i class="dm rp">↷</i>':'');const mt=ptt+(tiD?tiT:'')+(mxtD?mxT:'')+(rp?` · No fue (plan diario): ${esc(rp.m||'')} → ${rp.to?fmtD(rp.to):''}`:'')+(rvC&&rvC.has(x2.d)?' · Mismo ambiente: '+esc(rvC.get(x2.d).join(', ')):'')+(rc?` · Campo: ${rst.t}${rc.exec!=null?' '+fq(rc.exec)+' '+esc(rc.und||x.und||''):''}${rc.cnc?' ('+esc(rc.cnc)+')':''}`:'');
+            const rc=di.past?recOf(x2.d,x.id):null;const rst=rc?ST[rc.status]||ST.no:null;const mk=(rc?`<i class="dm ${rst.c}">${rst.i}</i>`:'')+(rp&&!rc?'<i class="dm rp">↷</i>':'');const mt=ptt+(ri?riT:'')+(tiD?tiT:'')+(mxtD?mxT:'')+(rp?` · No fue (plan diario): ${esc(rp.m||'')} → ${rp.to?fmtD(rp.to):''}`:'')+(rvC&&rvC.has(x2.d)?' · Mismo ambiente: '+esc(rvC.get(x2.d).join(', ')):'')+(rc?` · Campo: ${rst.t}${rc.exec!=null?' '+fq(rc.exec)+' '+esc(rc.und||x.und||''):''}${rc.cnc?' ('+esc(rc.cnc)+')':''}`:'');
             /* modo metrado: un día marcado sin cantidad se ve como barra hueca (no como 0): falta escribir cuánto */
             if(PERS&&on){const pr=persRend(x);const v=persOf(x,x2.d,pr);const why=v?`${v} persona${v===1?'':'s'}`:hasM(x)?((x.qty||{})[x2.d]==null?'día sin cantidad':'falta el rendimiento'):'sin metrado ni cuadrilla fija';h+=`<td class="${cl}${v?'':' pz'}" data-d="${x2.d}" title="${di.f}: ${why}${mt}">${v?`<span class="qv">${v}</span>`:''}${mk}</td>`}
             else if(qmode&&mq&&on){const v=(x.qty||{})[x2.d];h+=`<td class="${cl}${v!=null?'':' qz'}" data-d="${x2.d}" title="${di.f}: ${v!=null?fq(v)+' '+esc(x.und||''):'día programado sin cantidad · toca para escribirla'}${mt}">${v!=null?`<span class="qv">${fq(v)}</span>`:''}${mk}</td>`}
@@ -395,7 +415,7 @@ function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=
   else tbl.innerHTML=head+'<tbody>'+rows.map(r=>r.h).join('')+'</tbody>';
   gridHead=head;gridRows=rows;
   if(keep){const a=document.activeElement;if(!a||!tbl.contains(a))restoreFocus(tbl,keep)}
-  lkHistSync(tbl);markPeers();
+  lkHistSync(tbl);lkWkSync(tbl);markPeers();
 }
 /* ---------- Lookahead grande: solo se dibujan las filas que se ven (y un margen) ----------
    Con cientos o miles de actividades, dibujar todas las filas hacía lenta la pestaña. Las filas se agrupan en bloques
@@ -466,7 +486,7 @@ function virtPaint(force,keep){const g=GV;if(!g)return;const tbl=g.tbl;if(!tbl.i
       if(top0.cells[0].style.height!==hT)top0.cells[0].style.height=hT;if(bot.cells[0].style.height!==hB)bot.cells[0].style.height=hB}
     else{const nb=document.createElement('tbody');nb.innerHTML=vsp(padT,nd)+win.map(r=>r.h).join('')+vsp(padB,nd);tb.replaceWith(nb)}}
   else tbl.innerHTML=g.head+'<tbody>'+vsp(padT,nd)+win.map(r=>r.h).join('')+vsp(padB,nd)+'</tbody>';
-  gridHead=g.head;gridRows=win;g.r0=r0;g.r1=r1;lkHistSync(tbl);
+  gridHead=g.head;gridRows=win;g.r0=r0;g.r1=r1;lkHistSync(tbl);lkWkSync(tbl);
   /* medir (después) los bloques nuevos, cambiados o sin alto conocido: así las alturas de lo que no se ve son cada vez más exactas */
   const tb2=tbl.tBodies[0];
   for(let bi=b0;bi<=b1;bi++){const bk=g.blocks[bi];const i0=bk.i0-r0;let need=!fresh||!BH.has(bk.k);if(!need)for(let j=0;j<bk.n;j++)if(fresh.has(i0+j)){need=true;break}
@@ -645,7 +665,7 @@ function wireGrid(tbl){lkuWire(tbl);tbl.addEventListener('pointerover',lkHov);lk
     else if(b.dataset.addpiso)addPiso();
     else if(b.dataset.pisomenu)pisoMenu(b,b.dataset.pisomenu);
     else if(b.dataset.secmenu)secMenu(b,b.dataset.secmenu);
-    else if(b.dataset.clearf){U.q='';U.sc='';U.grp='';LKOGX.clear();U.acts=[];U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.day='';U.wkF=0;$('#fq').value='';saveUI();requestRender()}
+    else if(b.dataset.clearf){U.q='';U.sc='';U.grp='';LKOGX.clear();U.acts=[];U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.onlyNod=false;U.day='';U.wkF=0;$('#fq').value='';saveUI();requestRender()}
     else if(b.dataset.gotoRestr){RRU=null;U.rView='';U.tab='restr';U.rfilter='pend';U.rAct=b.dataset.gotoRestr;render()}
   });
   /* C-21 (tanda 2): clic derecho en la cabecera de un día (en tablet, mantenerla presionada) → menú del calendario (admin y editores) */
@@ -788,6 +808,8 @@ function paintDir(on){if(!paint||paint.on===on)return;paint.on=on;if(!on&&paint.
 function endPaint(){
   const p=paint;paint=null;const by={};for(const c of p.cells.values())if(c.td)c.td.classList.remove('pdel');
   if(p.sk&&p.sk.size){const L=[...p.sk].sort((a,b)=>a[0].localeCompare(b[0]));toast(`No se programó ${L.length===1?'el '+fmtD(L[0][0])+' ('+L[0][1]+')':L.length+' días no laborables ('+L.map(([d])=>fmtD(d)).join(', ')+')'}. ${lkCalOk()?'Para programarlo: clic derecho en la cabecera del día (en tablet, mantenla presionada) › «Trabajar este día», o desactiva «Al pintar días, saltar no laborables» en Configuración › Calendario.':'Si ese día se va a trabajar, pide al ingeniero que lo marque como día que se trabaja.'}`)}for(const{a,d}of p.cells.values())(by[a]=by[a]||[]).push(d);for(const a of Object.keys(by))LK_KEEP.add(a);
+  /* con el filtro «Sin fecha», la fila sigue a la vista al ponerle el primer día (casi siempre se programan varios) */
+  if(U.onlyNod)for(const a of Object.keys(by))LK_KEEP.add(a);
   const ops=[];for(const[a,ds]of Object.entries(by)){const x=S.act.get(a);if(!x)continue;const set=new Set(x.days||[]);ds.forEach(d=>p.on?set.add(d):set.delete(d));
     const nd=[...set].sort();if(nd.join()!==(x.days||[]).slice().sort().join()){const q={...(x.qty||{})};if(!p.on)ds.forEach(d=>delete q[d]);const nx={...x,days:nd};if(x.qty)nx.qty=q;ops.push(op('acts',a,qAutoElig(nx)?qAutoFill(nx):nx))}}
   /* si se programan días después de la fecha en que se marcó terminada, se reabre sola: seguir programándola no debe estar bloqueado.
