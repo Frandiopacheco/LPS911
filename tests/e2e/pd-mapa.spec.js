@@ -8,7 +8,7 @@ const AMB = [
   ['ambientes', 'a2', { sectorId: 's1', code: 'A-2', name: 'Dpto 102', order: 1, geo: { L1: [600, 100, 900, 100, 900, 300, 600, 300] } }],
 ];
 const acts = (n, amb, days = [MANANA]) => Array.from({ length: n }, (_, i) => ['acts', `mm${amb}${i}`, { ambId: amb, sc: 'c' + (1 + i % 3), name: `Actividad larga de prueba número ${i} en el ambiente`, und: 'm2', metrado: 10, days, order: 10 + i }]);
-const entrar = async page => { await page.click('#mmeetb'); await page.click('#mmbar [data-mmode="plan"]'); await page.click('#mmbar [data-msplit][aria-pressed="true"]'); /* las pruebas abren los paneles; en la obra arrancan plegados */ await expect(page.locator('#mstage .pdm')).toBeVisible(); };
+const entrar = async page => { await page.click('#mmeetb'); await page.click('#mmbar [data-mmode="plan"]'); await expect(page.locator('#mmbar [data-msplit]')).toBeVisible(); if (await page.locator('#mmbar [data-msplit][aria-pressed="true"]').count()) await page.click('#mmbar [data-msplit]'); /* las pruebas abren los paneles; en la obra arrancan plegados */ await expect(page.locator('#mstage .pdm')).toBeVisible(); };
 
 test('mapa mental: nombres a los costados, resaltar un ambiente, abrir una actividad y volver a los números', async ({ page }) => {
   const errors = await openApp(page, { tab: 'mapa', extra: [...LAMINA, ...AMB, ...acts(3, 'a1')] });
@@ -23,6 +23,12 @@ test('mapa mental: nombres a los costados, resaltar un ambiente, abrir una activ
   await a1.locator('.pdma>span').click();
   await expect(page.locator('.pdmb[data-b="a2"]')).toHaveClass(/dim/);
   await page.locator('.pdmb[data-b="a1"] .pdma>span').click();
+  await expect(page.locator('.pdmb[data-b="a2"]')).not.toHaveClass(/dim/);
+  // el resaltado no se arrastra al volver a entrar a la reunión
+  await page.locator('.pdmb[data-b="a1"] .pdma>span').click();
+  await expect(page.locator('.pdmb[data-b="a2"]')).toHaveClass(/dim/);
+  await page.click('#mmx');
+  await entrar(page);
   await expect(page.locator('.pdmb[data-b="a2"]')).not.toHaveClass(/dim/);
   // tocar una actividad abre su ficha de siempre
   await page.locator('.pdmb[data-b="a1"] .pdmr').first().click();
