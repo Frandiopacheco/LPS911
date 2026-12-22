@@ -129,7 +129,7 @@ Botón `#fplano` en la barra (si `canPla()` y no es celular) → `lkPlano()` (pl
 - **Und · Metrado · Saldo** solo con `MC`: modos «Metrado» y «Personal», y en la revisión de propuestas (el SC puede cambiar el metrado). `fx` = columnas fijas (6 o 9); úsalo en todo `colspan`.
 - **Nombre de la actividad en una línea**, con «…» y completo en el `title`.
 - **«∉» fuera de las filas:** botón `#fcat` «∉ N» en la barra (`LK_OFF`, `lkOffCat` con caché); tocarlo (`U.onlyCat`, no se guarda) deja solo esas filas, ya con su «∉» para asignarlas. La marca «SC» sigue en la fila.
-- Etapa 2 hecha el 22-12-2026 (abajo, «Días en riesgo»). **Sigue (aprobar antes):** etapa 3, una línea por ambiente con los SC por día y plegar ambientes.
+- Etapa 2 (abajo, «Días en riesgo») y etapa 3 (abajo, «Subcontratistas por ambiente») hechas el 22-12-2026.
 - Prueba: `tests/e2e/lookahead-ancho.spec.js`.
 
 ## Dónde estoy y elegir varias filas (22-12-2026, pedido del dueño) · `js/look-ubica.js`
@@ -147,3 +147,11 @@ Botón `#fplano` en la barra (si `canPla()` y no es celular) → `lkPlano()` (pl
 - **Conteo por semana** (`LKWK`, `lkWkSync`): «N act. · M en riesgo» de lo que se ve con los filtros. Va en un `<small>` que se llena **después** de dibujar: no lo metas en el HTML del encabezado (`head`), porque cada cambio rehacería toda la tabla. La primera fila del encabezado mide 42 px (`top` de la segunda, igual).
 - **«Sin fecha N»** (`#fnod`, `U.onlyNod`, no se guarda): actividades con nombre, sin ningún día y sin terminar. Con el filtro puesto, la fila sigue a la vista al ponerle el primer día (`LK_KEEP`).
 - Prueba: `tests/e2e/lookahead-riesgo.spec.js`.
+
+## Subcontratistas por ambiente y día, y ambientes plegables (etapa 3, 22-12-2026; regla revisada y aprobada por el dueño)
+- **Regla, por ambiente y día** (`lkAmbScs(acts,d)`): 1) junta las actividades del ambiente con ese día programado; 2) cuenta **subcontratistas distintos**; 3) 1 = gris, 2 = ámbar claro, 3 o más = ámbar fuerte (`.adn.n1/n2/n3`). El dueño eligió **contar a todos aunque se filtre un SC**: filtrar no debe esconder con quién se cruza (por eso usa `acts`, no `vis`). No cuenta los días posteriores a «terminada» (`libDay`) ni lo que una propuesta elimina. Es un aviso: no bloquea ni reemplaza los cruces del Plan diario (`crossOf`), que miran la posición en el plano.
+- Tocar el número (`data-adn`) abre `lkAmbPop`: cada SC con sus actividades de ese día. Usa `gridActs`, las filas con que se dibujó (en una versión guardada no son las de hoy).
+- **La fila del ambiente** ya no es una sola celda: `td.amb` (3 columnas, fija a la izquierda; adentro `.ambl` nombre y botones, `.ambc` los avisos de Matriz, secuencia, hito y comentarios en una segunda línea si los hay), `td.ambm` (actividades y cuántas en riesgo) y un `td.ad` por día. Si agregas una columna fija a la grilla, revisa los `colspan`. En la versión cliente no hay números.
+- **Plegar:** el id del ambiente va en `U.collapsed`, como pisos y sectores (se recuerda en el equipo). «Plegar ambientes» (`data-foldamb`, encabezado) actúa sobre los del piso y sector elegidos; «Plegar todo» del menú sigue siendo de sectores.
+- Al buscar o filtrar filas sueltas (`FOPEN`: búsqueda, restricciones, sin fecha, día, semana, revisión de propuestas…) los ambientes se muestran abiertos. Filtrar por SC no los abre. Lo que lleva a una actividad (`gotoAct`, comentarios, propuestas, «+ actividad», «por programar») abre su ambiente: usa `lkOpenAmb(id)` si agregas otro camino.
+- Prueba: `tests/e2e/lookahead-ambientes.spec.js`.
