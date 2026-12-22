@@ -92,7 +92,7 @@ async function lkcArch(id,key){const c=LKC.get(id);if(!c||!lkcCanArch(c))return;
   fcol('lkcom').doc(id).update({arch:{t:NOW(),by:lkcMe(),n:me.name||''}}).then(()=>toast('Comentario archivado')).catch(lkcErr)}
 /** «Ver»: lleva la grilla a la fila comentada (quita búsqueda/filtros que la oculten si hace falta) y la resalta */
 function lkcGo(c){const aid=c.k==='act'?c.ref:null,amb=c.k==='amb'?c.ref:(aid&&S.act.get(aid)?S.act.get(aid).ambId:null);if(!amb||!S.amb.has(amb)){toast('Esa fila ya no está en el lookahead.');return}
-  const pid=pisoOfAmb(amb);if(pid&&U.piso&&U.piso!==pid)U.piso=pid;const a=S.amb.get(amb);if(a&&U.collapsed.includes(a.sectorId))U.collapsed=U.collapsed.filter(x=>x!==a.sectorId);saveUI();requestRender();
+  const pid=pisoOfAmb(amb);if(pid&&U.piso&&U.piso!==pid)U.piso=pid;const a=S.amb.get(amb);if(a)U.collapsed=U.collapsed.filter(x=>x!==a.sectorId&&x!==amb);saveUI();requestRender();
   let n=0;const show=()=>{const el=aid?$(`#grid .ci[data-a="${aid}"][data-f="name"]`):$(`#grid [data-amb="${amb}"][data-f="name"]`);
     if(!el){if(++n<20)setTimeout(show,60);else toast('No se ve en la grilla: revisa la búsqueda o los filtros de Vista.');return}
     el.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});const td=el.closest('td');if(td){td.classList.add('lkcflash');setTimeout(()=>td.classList.remove('lkcflash'),2000)}};setTimeout(show,60)}

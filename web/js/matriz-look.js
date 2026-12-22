@@ -221,10 +221,10 @@ function lkGhosts(){if(typeof mxPendList!=='function')return null;
     /* «¿Terminó?» solo si alguna de sus filas tuvo días (todos vencidos): una fila vacía nunca se programó */
     m.get(r.a.id).push({c:r.c,o:r.o,rows,past:rows.some(id=>(S.act.get(id).days||[]).length)})}}
   LKGHC.k=k;LKGHC.v=m;return m}
-function lkGhostRow(a,g,first,ambHtml,days,DI,nd){const c=g.c;const k=a.id+'|'+c.id;const sc=lkGhostSc(c);const co=conOf(sc);const can=(canWrite||PM())&&!verRO();
-  let h=`<tr class="ar gh${first?' first':''}" data-gh="${esc(k)}" style="--c:${esc(co.color)}"><td class="s0"><div class="s0in">${can?`<button class="rb" data-ghmenu="${esc(k)}" aria-label="Opciones">&#8942;</button>`:''}</div></td>${ambHtml}
+function lkGhostRow(a,g,first,mc,days,DI,nd){const c=g.c;const k=a.id+'|'+c.id;const sc=lkGhostSc(c);const co=conOf(sc);const can=(canWrite||PM())&&!verRO();
+  let h=`<tr class="ar gh${first?' first':''}" data-gh="${esc(k)}" style="--c:${esc(co.color)}"><td class="s0"><div class="s0in">${can?`<button class="rb" data-ghmenu="${esc(k)}" aria-label="Opciones">&#8942;</button>`:''}</div></td>
     <td class="s3 sc" style="--c:${esc(co.color)}"><span class="ghsc">${esc(co.name)}</span></td><td class="s4 act"><span class="ghn" title="${esc(c.name)} · la Matriz la da como pendiente en este ambiente${g.past?' (tuvo días antes)':''}">${esc(c.name)}</span>${g.o&&g.o.ob&&(g.o.s==='t'||g.o.s==='n')?`<button type="button" class="ghb mobb" data-mobl="${esc(k)}" title="La actividad está hecha pero tiene ${g.o.ob} ${g.o.ob===1?'observación abierta':'observaciones abiertas'}: toca para verlas; toca un día de la fila para programar cuándo se levantan">${g.o.ob} obs.</button>`:can?`<button type="button" class="ghb${g.past?' ghq':''}" data-ghq="${esc(k)}" title="${g.past?'Ya tuvo días programados y nadie la cerró: toca para responder si terminó o programarla':'Toca para programarla o marcarla en la Matriz'}">${g.past?'¿Terminó?':'Falta'}</button>`:`<span class="ghb${g.past?' ghq':''}">${g.past?'¿Terminó?':'Falta'}</span>`}</td>
-    <td class="cU"></td><td class="cM"></td><td class="cS"></td><td class="ro cN"></td><td class="ro cI"></td><td class="ro cF"></td>`;
+    ${mc?'<td class="cU"></td><td class="cM"></td><td class="cS"></td>':''}<td class="ro cN"></td><td class="ro cI"></td><td class="ro cF"></td>`;
   const T=todayIso();for(let i=0;i<nd;i++){const di=DI[i];h+=`<td class="${di.pre}${di.post}"${can&&days[i].d>=T?` data-d="${days[i].d}" title="${di.f}: programar «${esc(c.name)}»"`:''}></td>`}
   return h+'</tr>'}
 /* SC de la fila nueva: el SC en modo propuesta, el suyo; con filtro de SC, el primero del filtro que hace la actividad; si no, el principal */
@@ -267,7 +267,7 @@ function lkGhostAsk(btn,key){const[amb,cid]=key.split('|');const c=MX.cat.get(ci
 
 /* llevar a un ambiente del lookahead: a su primera actividad (si no tiene, al piso y su sector) */
 function mxGoAmb(amb){const sib=[...S.act.values()].filter(x=>x.ambId===amb).sort((a,b)=>(a.order||0)-(b.order||0));if(sib.length){gotoAct(sib[0].id);return}
-  const a=S.amb.get(amb);const p=pisoOfAmb(amb);if(p&&U.piso!==p){U.piso=p;U.pisoAll=false}if(a)U.collapsed=(U.collapsed||[]).filter(c=>c!==a.sectorId&&c!==p);U.tab='look';saveUI();render();
+  const a=S.amb.get(amb);const p=pisoOfAmb(amb);if(p&&U.piso!==p){U.piso=p;U.pisoAll=false}if(a)U.collapsed=(U.collapsed||[]).filter(c=>c!==a.sectorId&&c!==p&&c!==amb);U.tab='look';saveUI();render();
   toast(`${a?a.code+' '+a.name:'El ambiente'} todavía no tiene actividades en el lookahead.`)}
 
 /* llevar a la celda de la Matriz (ambiente × actividad) y resaltar su fila y su columna 3 s. Si un filtro la esconde, se abre */
