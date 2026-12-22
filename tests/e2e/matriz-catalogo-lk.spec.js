@@ -11,8 +11,14 @@ const CAT = [
 test('lookahead: ∉ en lo que no está en el catálogo; «SC» en la fila de otro SC y se suma el SC a la actividad', async ({ page }) => {
   const errors = await openApp(page, { tab: 'look', extra: CAT });
   await page.evaluate(() => { U.piso = ''; render(); });
-  // «Entubado empotrado» (e0) no está en el catálogo
+  // «Entubado empotrado» (e0) no está en el catálogo: la fila no lleva marca; la barra cuenta y, al tocarla, muestra solo esas filas
+  await expect(page.locator('#fcat')).toHaveText(/^∉ [1-9]/);
+  await expect(page.locator('#grid [data-mxc="e0"]')).toHaveCount(0);
+  await expect(page.locator('#grid tr[data-a="i0"]')).toHaveCount(1);
+  await page.click('#fcat');
+  await expect(page.locator('#grid tr[data-a="i0"]')).toHaveCount(0);
   await expect(page.locator('#grid [data-mxc="e0"]')).toHaveText('∉');
+  await page.click('#fcat');
   await expect(page.locator('#grid [data-mxc="i0"]')).toHaveCount(0);
   await expect(page.locator('#grid [data-mxc="cross"]')).toHaveText('SC');
   await page.click('#grid [data-mxc="cross"]');
@@ -22,6 +28,7 @@ test('lookahead: ∉ en lo que no está en el catálogo; «SC» en la fila de ot
   await expect(page.locator('#grid [data-mxc="cross"]')).toHaveCount(0);
   expect(await page.evaluate(() => mxCatOf(S.act.get('cross')))).toBe('k2');
   // ∉ abre «elegir o agregar al catálogo»
+  await page.click('#fcat');
   await page.click('#grid [data-mxc="e0"]');
   await expect(page.locator('#lqm')).toContainText('no está en el catálogo');
   noErrors(errors, 'catálogo en el lookahead');
