@@ -2,7 +2,7 @@
 name: asesor
 description: Revisor de alto nivel para cambios delicados (datos, permisos, servidor, producción). Úsalo al final, antes de subir, para revisar el cambio terminado con ojos frescos. Para decidir un enfoque antes de empezar, solo si el usuario lo pide. No escribe código ni edita archivos.
 tools: Read, Grep, Glob, Bash
-model: fable
+model: claude-opus-5-6
 effort: high
 ---
 

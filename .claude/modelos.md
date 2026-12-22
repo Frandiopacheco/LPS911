@@ -8,7 +8,7 @@ Lo que cambia según la tarea es **a qué subagente se le pasa trabajo**:
 
 | Subagente | Modelo | Para qué |
 | --- | --- | --- |
-| `asesor` | el más alto (Fable 5.2), esfuerzo alto | **Revisar el cambio terminado** cuando es delicado: una lectura con ojos frescos, antes del commit o del PR. Solo lectura. |
+| `asesor` | Opus 5.6, esfuerzo alto (elegido por el usuario, 22-12-2026; antes Fable 5.2) | **Revisar el cambio terminado** cuando es delicado: una lectura con ojos frescos, antes del commit o del PR. Solo lectura. |
 | `buscador` | económico, esfuerzo bajo | Buscar y verificar en el código. Solo lectura. |
 
 ## Clasificar cada pedido al empezar
