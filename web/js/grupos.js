@@ -46,11 +46,11 @@ function lkOgItems(aId,OG){if(!OG.length)return[];const by=new Map();for(const x
   for(const g of [...by.keys()].sort((a,b)=>(ord.get(a)??99)-(ord.get(b)??99))){const L=by.get(g);const k=aId+'|'+g;const open=LKOGX.has(k);out.push({o:{g,L,k,open}});if(open)for(const x of L)out.push({x,og:1})}
   return out}
 /** fila resumen: barra gris en los días en que algún SC del grupo trabaja en el ambiente (más oscura con más actividades) */
-function lkOgRow(a,o,first,ambHtml,days,DI,nd){const by=new Map();let d0='',d1='';
+function lkOgRow(a,o,first,mc,days,DI,nd){const by=new Map();let d0='',d1='';
   for(const x of o.L)for(const d of Array.isArray(x.days)?x.days:[]){if(!by.has(d))by.set(d,[]);by.get(d).push(x);if(!d0||d<d0)d0=d;if(d>d1)d1=d}
   const gn=egrpN(o.g);const scs=[...new Set(o.L.map(x=>conOf(x.sc).name))];const n=o.L.length;
-  let h=`<tr class="ar lkog${first?' first':''}${o.open?' open':''}" data-og="${esc(o.k)}"><td class="s0"></td>${ambHtml}<td class="s3 lkogn"><button class="lkogb" aria-expanded="${o.open}" title="${o.open?'Ocultar':'Ver'} las actividades de ${esc(gn)} en este ambiente">${o.open?'▾':'▸'} ${esc(gn)}</button></td>
-   <td class="s4 act lkoga" title="${esc(o.L.map(x=>x.name+' · '+conOf(x.sc).name).join('\n'))}">${n} actividad${n===1?'':'es'} · ${esc(scs.join(', '))}</td><td class="cU"></td><td class="cM"></td><td class="cS"></td><td class="ro cN"></td><td class="ro cI">${fmtS(d0)}</td><td class="ro cF">${fmtS(d1)}</td>`;
+  let h=`<tr class="ar lkog${first?' first':''}${o.open?' open':''}" data-og="${esc(o.k)}"><td class="s0"></td><td class="s3 lkogn"><button class="lkogb" aria-expanded="${o.open}" title="${o.open?'Ocultar':'Ver'} las actividades de ${esc(gn)} en este ambiente">${o.open?'▾':'▸'} ${esc(gn)}</button></td>
+   <td class="s4 act lkoga" title="${esc(o.L.map(x=>x.name+' · '+conOf(x.sc).name).join('\n'))}">${n} actividad${n===1?'':'es'} · ${esc(scs.join(', '))}</td>${mc?'<td class="cU"></td><td class="cM"></td><td class="cS"></td>':''}<td class="ro cN"></td><td class="ro cI">${fmtS(d0)}</td><td class="ro cF">${fmtS(d1)}</td>`;
   for(let i=0;i<nd;i++){const di=DI[i];const L=by.get(days[i].d);const k=L?L.length:0;let cl=di.pre;
     if(k){cl+=' ogo og'+Math.min(k,3);if(i===0||!by.has(days[i-1].d))cl+=' rs';if(i===nd-1||!by.has(days[i+1].d))cl+=' re'}
     h+=`<td class="${cl}${di.post}"${k?` title="${di.f} · ${esc(gn)}: ${esc(L.map(x=>x.name+' ('+conOf(x.sc).name+')').join(', '))}"`:''}>${k>1?`<span class="ogn">${k}</span>`:''}</td>`}
