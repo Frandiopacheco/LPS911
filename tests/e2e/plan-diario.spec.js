@@ -456,6 +456,10 @@ test('modo reunión: primero el cumplimiento de hoy, luego el plan de mañana co
   await page.click('#mmbar [data-mdd="-1"]');
   await expect(page.locator('#mmbar [data-cxv]')).toBeVisible();
   await expect(page.locator('#mrst [data-rtab="mcxb"]')).toBeVisible();
+  await page.click('#mmbar [data-msplit][aria-pressed="true"]'); // panel plegado, como arranca en la obra: entra el mapa mental
+  // con el mapa mental el achurado empieza apagado (⚠ en el ambiente); con los números, prendido
+  await expect(page.locator('#mstage rect[fill="url(#hxr)"]')).toHaveCount(0);
+  await page.click('#mmbar [data-mmm]');
   await expect(page.locator('#mstage rect[fill="url(#hxr)"]').first()).toBeAttached();
   await page.click('#mmbar [data-cxv]');
   await expect(page.locator('#mstage rect[fill="url(#hxr)"]')).toHaveCount(0);
@@ -569,7 +573,11 @@ test('reunión, plan: la ficha explica con quién comparte el lugar y permite de
   await page.click('#mmeetb');
   await page.click('#mmbar [data-mmode="plan"]');
   await page.click('#mmbar [data-mdd="-1"]'); // hoy hay cruce en A-1
-  await page.locator('#mstage .pvl.nb').first().click(); // tocar el número abre su ficha (el achurado abre la decisión)
+  await page.click('#mmbar [data-msplit][aria-pressed="true"]'); // panel plegado, como arranca en la obra: entra el mapa mental
+  await page.locator('#mstage .pdmx').first().click(); // el ⚠ del ambiente explica el cruce
+  await expect(page.locator('#pop')).toBeVisible();
+  await page.evaluate(() => closePop());
+  await page.locator('#mstage .pdmr').first().click(); // tocar la actividad abre su ficha
   await expect(page.locator('#mzc .zccx').first()).toContainText('Comparte el lugar con');
   await page.locator('#mzc .zccx').first().click();
   await expect(page.locator('#pop [data-x="ok"]')).toBeVisible();
