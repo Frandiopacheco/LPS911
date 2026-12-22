@@ -61,7 +61,7 @@ function lkuOpen(btn,mode){const ir=mode==='ir';
 function lkuGo(k){const id=k.slice(2),t=k[0];const up=[];
   if(t==='h'){const a=S.amb.get(id);if(a)up.push(a.sectorId)}
   {const s=S.sec.get(t==='s'?id:up[0]);if(s&&t!=='p')up.push(pisoOfSecObj(s))}
-  if(up.some(x=>U.collapsed.includes(x))){U.collapsed=U.collapsed.filter(x=>!up.includes(x));saveUI();renderGrid()}
+  if(up.some(x=>U.collapsed.includes(x))){U.collapsed=U.collapsed.filter(x=>!up.includes(x));saveUI();render()}
   const ok=r=>t==='h'?r.k.startsWith(k+':'):r.k===k;const R=lkuRows(),i=R.findIndex(ok);
   if(i<0){toast('Ese lugar no tiene actividades a la vista: quita los filtros o muestra lo oculto en «Vista».');return}
   const tbl=document.getElementById('grid'),gw=tbl.parentElement;
@@ -76,7 +76,8 @@ function lkuSecBtn(){const b=document.getElementById('fsec');if(!b)return;const 
 
 /* ---------- 3) elegir varias filas ---------- */
 let LKANC=null;
-const lkSelOk=()=>canWrite&&!cliOn()&&!(U.ver&&U.verMode==='ver')&&!(U.cliv&&U.cliVer);
+/* en la revisión de propuestas no: moverlas en grupo cambiaría lo vigente y no lo propuesto */
+const lkSelOk=()=>canWrite&&!cliOn()&&!revOn()&&!(U.ver&&U.verMode==='ver')&&!(U.cliv&&U.cliVer);
 const lkActIds=()=>lkuRows().filter(r=>r.k.startsWith('x:')).map(r=>r.k.slice(2)).filter(id=>S.act.has(id));
 /** Ctrl+clic (suma o quita) o Mayús+clic (todo el tramo desde la última). La fila ya marcada con un clic cuenta como la primera. */
 function lkPick(aid,range){const vis=lkActIds();
