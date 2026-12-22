@@ -440,8 +440,8 @@ table.g{border-collapse:separate;border-spacing:0;font-size:13px}
 
 .g th,.g td{box-sizing:border-box;border-bottom:1px solid var(--line2);padding:0;height:var(--rh);background:var(--panel);white-space:nowrap}
 .g thead th{position:sticky;top:0;z-index:3;background:var(--panel2);font-weight:600;font-size:12px;color:var(--ink2);border-bottom:1px solid var(--line)}
-.g thead tr:nth-child(2) th{top:30px}
-.g thead tr:first-child th{height:30px}
+.g thead tr:nth-child(2) th{top:42px}
+.g thead tr:first-child th{height:42px}
 .g thead th.fx{z-index:5;text-align:left;padding:0 6px;vertical-align:bottom;padding-bottom:6px}
 .g .wkh{border-left:2px solid var(--line);text-align:left;padding:0 6px;font-size:12px;overflow:hidden;text-overflow:ellipsis;max-width:0/* el título no ensancha los días de su semana */}
 .g .wkh b{font-size:13px;color:var(--ink)}.g th.wkh{cursor:pointer}.g th.wkh:hover{background:var(--accent-soft)}.g th.wkh.wsel{background:var(--accent)}.g th.wkh.wsel b,.g th.wkh.wsel span{color:var(--accent-ink)}
@@ -5740,3 +5740,9 @@ body.lkdock .lkub{max-width:calc(var(--lwa,210px) - 8px)}
 .pop .lkua{padding:5px 10px 5px 34px;font-size:13px}.lkua span{flex:none;min-width:44px;font:600 11.5px var(--f-mono);color:var(--muted)}
 .lkun{padding:12px}
 @media (pointer:coarse){.pop .lkusb,.pop .lkua{min-height:42px}}
+/* Lookahead: día en riesgo (restricción que no se asegura para ese día) y conteo por semana */
+td.d.on.risk::after{background:repeating-linear-gradient(135deg,var(--c) 0 4px,color-mix(in srgb,var(--c) 26%,var(--panel)) 4px 9px)}
+td.d.on.risk .qv{color:var(--ink)}td.d.on.risk .qv::before{content:"";position:absolute;z-index:-1;inset:8px 24%;border-radius:3px;background:var(--panel)}
+#gw.qm td.d.on.qz.risk::after{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 55%,transparent) 0 2px,transparent 2px 8px)}
+.g .wkh small{display:block;font:500 11.5px/1.25 var(--f-ui);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g .wkh small b{font:inherit;font-weight:700;color:var(--bad)}.g th.wkh.wsel small,.g th.wkh.wsel small b{color:var(--accent-ink)}

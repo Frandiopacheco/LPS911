@@ -576,7 +576,7 @@ function gotoAct(aid){const x=S.act.get(aid);if(!x){toast('La actividad ya no es
   let n=0,relaxed=false;const find=()=>{if(typeof gridReveal==='function')gridReveal(aid);const tr=$(`#grid tr[data-a="${CSS.escape(aid)}"]`);
     if(tr){tr.scrollIntoView({block:'center',behavior:'smooth'});lkHighlight(aid,3000);
       const msg=[past?'Actividad no ejecutada: sus días ya pasaron. Reprográmala o libera la restricción.':'',relaxed?'Se quitaron los filtros del lookahead para mostrarla.':''].filter(Boolean).join(' ');if(msg)toast(msg);return}
-    if(++n===5&&!relaxed){/* la tapaba un filtro: se quitan los filtros y se vuelve a buscar */relaxed=true;U.q='';U.acts=[];if(U.sc&&!scOk(x.sc))U.sc='';U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.day='';U.wkF=0;saveUI();render()}
+    if(++n===5&&!relaxed){/* la tapaba un filtro: se quitan los filtros y se vuelve a buscar */relaxed=true;U.q='';U.acts=[];if(U.sc&&!scOk(x.sc))U.sc='';U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.onlyNod=false;U.day='';U.wkF=0;saveUI();render()}
     if(n<12)setTimeout(find,150);else toast('No se encontró la actividad en el lookahead.')};setTimeout(find,120)}
 /** «Ver en el plano»: abre el Plan diario en el piso y el día en que la actividad va (el próximo desde hoy) y la resalta */
 function gotoPlano(aid){const x=S.act.get(aid);if(!x){toast('La actividad ya no está en el lookahead.');return}const pid=pisoOfAct(aid);const t=todayIso();
