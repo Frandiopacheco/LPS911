@@ -7,8 +7,9 @@ const L5 = '2026-10-05', M6 = '2026-10-06', X7 = '2026-10-07', J8 = '2026-10-08'
 const A = (id, o) => ['acts', id, { ambId: 'a1', sc: 'c1', name: 'Act ' + id, und: 'M2', metrado: null, days: [], order: 90, ...o }];
 async function drag(page, aid, d0, d1, check) {
   const a = page.locator(`#grid tr[data-a="${aid}"] td.d[data-d="${d0}"]`), b = page.locator(`#grid tr[data-a="${aid}"] td.d[data-d="${d1}"]`);
-  await a.scrollIntoViewIfNeeded();
-  const ba = await a.boundingBox(), bb = await b.boundingBox();
+  // al abrir, la grilla se redibuja cuando terminan de llegar los datos: si la celda se reemplaza en ese instante, se vuelve a tomar
+  await page.waitForLoadState('networkidle');
+  let ba, bb; await expect(async () => { await a.scrollIntoViewIfNeeded({ timeout: 1000 }); ba = await a.boundingBox(); bb = await b.boundingBox(); expect(ba && bb).toBeTruthy(); }).toPass({ timeout: 8000 });
   await page.mouse.move(ba.x + ba.width / 2, ba.y + ba.height / 2); await page.mouse.down();
   await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 12 });
   if (check) await check();

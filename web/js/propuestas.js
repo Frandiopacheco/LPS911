@@ -629,7 +629,7 @@ function rvPanelSync(){let el=document.getElementById('rvpanel');
   {const g=document.getElementById('gw');const gt=g?Math.round(g.getBoundingClientRect().top):120;const folded=el.classList.contains('fold');el.style.top=Math.max(60,gt+(folded?70:4))+'px';el.style.maxHeight=`calc(100vh - ${Math.max(60,gt+4)+14}px)`}
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 function revGo(dir){const L=revItems();if(!L.length)return;let i=REVSEL?L.findIndex(o=>o.id===REVSEL.id):-1;i=i<0?(dir>0?0:L.length-1):(i+dir+L.length)%L.length;const o=L[i];REVSEL={sc:o.sc,id:o.id,k:0};
-  const x=o.it.after||S.act.get(o.id)||{};const am=S.amb.get(x.ambId);if(am){const sec=am.sectorId;const pid=pisoOfAmb(am.id);U.collapsed=U.collapsed.filter(c=>c!==sec&&c!==pid);
+  const x=o.it.after||S.act.get(o.id)||{};const am=S.amb.get(x.ambId);if(am){const sec=am.sectorId;const pid=pisoOfAmb(am.id);U.collapsed=U.collapsed.filter(c=>c!==sec&&c!==pid&&c!==am.id);
     /* oct 2026: si la propuesta está en otro piso o fuera de las semanas que se ven, la grilla va allá (antes se elegía una fila oculta y Enter la aceptaba sin verla) */
     if(U.piso&&pid&&U.piso!==pid){U.piso=pid;U.pisoAll=false;U.sector='';gridRows=null}
     const ds=[...(x.days||[])].sort();if(ds.length){const w=weekOf(ds[0]);if(w<U.week||w>=U.week+U.win){U.week=w;gridRows=null}}}

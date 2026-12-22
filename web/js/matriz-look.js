@@ -267,7 +267,7 @@ function lkGhostAsk(btn,key){const[amb,cid]=key.split('|');const c=MX.cat.get(ci
 
 /* llevar a un ambiente del lookahead: a su primera actividad (si no tiene, al piso y su sector) */
 function mxGoAmb(amb){const sib=[...S.act.values()].filter(x=>x.ambId===amb).sort((a,b)=>(a.order||0)-(b.order||0));if(sib.length){gotoAct(sib[0].id);return}
-  const a=S.amb.get(amb);const p=pisoOfAmb(amb);if(p&&U.piso!==p){U.piso=p;U.pisoAll=false}if(a)U.collapsed=(U.collapsed||[]).filter(c=>c!==a.sectorId&&c!==p);U.tab='look';saveUI();render();
+  const a=S.amb.get(amb);const p=pisoOfAmb(amb);if(p&&U.piso!==p){U.piso=p;U.pisoAll=false}if(a)U.collapsed=(U.collapsed||[]).filter(c=>c!==a.sectorId&&c!==p&&c!==amb);U.tab='look';saveUI();render();
   toast(`${a?a.code+' '+a.name:'El ambiente'} todavía no tiene actividades en el lookahead.`)}
 
 /* llevar a la celda de la Matriz (ambiente × actividad) y resaltar su fila y su columna 3 s. Si un filtro la esconde, se abre */
