@@ -132,3 +132,12 @@ Botón `#fplano` en la barra (si `canPla()` y no es celular) → `lkPlano()` (pl
 - **«∉» fuera de las filas:** botón `#fcat` «∉ N» en la barra (`LK_OFF`, `lkOffCat` con caché); tocarlo (`U.onlyCat`, no se guarda) deja solo esas filas, ya con su «∉» para asignarlas. La marca «SC» sigue en la fila.
 - **Siguen (aprobar antes):** etapa 2, barra rayada con restricción pendiente, resumen por semana y «Sin fecha» a la vista; etapa 3, una línea por ambiente con los SC por día y plegar ambientes.
 - Prueba: `tests/e2e/lookahead-ancho.spec.js`.
+
+## Dónde estoy y elegir varias filas (22-12-2026, pedido del dueño) · `js/look-ubica.js`
+- **Por qué:** con «Todos los pisos» no se sabía en qué piso se estaba al bajar, la lista de sectores («P1 · S1 · Sector 1»…) obligaba a memorizar, y mover varias filas pasaba por ⋮ › Seleccionar.
+- **Ruta** (`#lkub`, dentro de `#gw`, alto 0, en el hueco libre del encabezado): piso › sector › ambiente de la primera fila visible (`lkuAt`, búsqueda binaria sobre las filas dibujadas; se recalcula por cuadro al desplazarse y en cada `renderGrid` con `lkuSet(ctx)`). Lo fijo del encabezado son los `th`, no el `thead`: mide con `lkuHd`.
+- **Lista de lugares** (`lkuOpen(btn, 'ir'|'filtro')`): agrupada por piso, con los ambientes y un buscador sin tildes (Enter elige). Desde la ruta salta (`lkuGo('p:'|'s:'|'h:'+id)`, despliega lo plegado); desde `#fsec` (ahora un botón, antes un `select`) filtra el sector, y si se buscó un ambiente además lleva a él.
+- **Elegir filas:** clic en el n.º marca una (`LKROW`); Ctrl+clic en cualquier parte de la fila suma o quita (`lkPick`, la marcada cuenta como la primera; no programa el día tocado); Mayús+clic toma el tramo visible; un clic simple en otro n.º empieza de nuevo. En tablet, con algo elegido, tocar el n.º suma.
+- **Clic derecho** en una fila: con varias elegidas, `lkSelMenu` (±1 día, mover días, cambiar de ambiente, subir/bajar, quitar selección); en otra fila, su `actMenu`. Escribiendo en un campo queda el menú del navegador; en modo consulta avisa que se toque «Programar».
+- **Subir/Bajar** (`lkGrpShift`) salta las filas que no están a la vista (terminadas, filtradas): antes parecía que no hacía nada. Arrastrar el n.º de una elegida lleva las elegidas de ese ambiente (`lkGrpReorder`).
+- Prueba: `tests/e2e/lookahead-ubica.spec.js`.
