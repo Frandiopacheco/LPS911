@@ -24,6 +24,12 @@ test('mapa mental: nombres a los costados, resaltar un ambiente, abrir una activ
   await expect(page.locator('.pdmb[data-b="a2"]')).toHaveClass(/dim/);
   await page.locator('.pdmb[data-b="a1"] .pdma>span').click();
   await expect(page.locator('.pdmb[data-b="a2"]')).not.toHaveClass(/dim/);
+  // el resaltado no se arrastra al volver a entrar a la reunión
+  await page.locator('.pdmb[data-b="a1"] .pdma>span').click();
+  await expect(page.locator('.pdmb[data-b="a2"]')).toHaveClass(/dim/);
+  await page.click('#mmx');
+  await entrar(page);
+  await expect(page.locator('.pdmb[data-b="a2"]')).not.toHaveClass(/dim/);
   // tocar una actividad abre su ficha de siempre
   await page.locator('.pdmb[data-b="a1"] .pdmr').first().click();
   await expect(page.locator('#mzc.pl [data-dv^="no"]').first()).toBeVisible();
