@@ -2,7 +2,7 @@
 
 Instrucciones genéricas (sirven en cualquier proyecto: copia `.claude/modelos.md` y `.claude/agents/` y agrega `@.claude/modelos.md` al `CLAUDE.md`).
 
-El modelo principal de la conversación es fijo y **del nivel más alto** (lo elige el usuario; hoy Fable 5.2). Esfuerzo **medio** para el día a día y **alto** en las conversaciones delicadas (permisos, servidor, datos, producción). Como el principal ya es el modelo más capaz, **decide el enfoque y ejecuta directo**: no consulta a un asesor antes de empezar (se retiró el 06-12-2026: era el mismo modelo releyendo el repositorio desde cero, dos veces por tarea, y alargaba cada pedido varios minutos).
+El modelo principal de la conversación es fijo (lo elige el usuario; hoy **Opus 5.6**, desde el 22-12-2026; antes Fable 5.2). Esfuerzo **medio** para el día a día y **alto** en las conversaciones delicadas (permisos, servidor, datos, producción). El principal **decide el enfoque y ejecuta directo**: no consulta a un asesor antes de empezar (se retiró el 06-12-2026: era el mismo modelo releyendo el repositorio desde cero, dos veces por tarea, y alargaba cada pedido varios minutos).
 
 Lo que cambia según la tarea es **a qué subagente se le pasa trabajo**:
 
