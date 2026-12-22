@@ -198,7 +198,7 @@ El proyecto se trabaja también desde Claude Code (claude.ai/code, app de Claude
 
 ## Modelo, esfuerzo y subagentes (decidido con el dueño, 11-11-2026; asesor solo al final desde el 06-12-2026, con Opus 5.6 alto desde el 22-12-2026)
 
-El dueño trabaja con un modelo principal fijo del nivel más alto (Fable 5.2), que decide el enfoque y ejecuta directo; cada pedido se clasifica al empezar (básica / delicada) y solo en las delicadas (reglas, `functions/`, ciclo diario/PPC, pases a producción) el subagente `asesor` (Opus 5.6, esfuerzo alto) revisa el cambio terminado, al final. Ya no se consulta al asesor antes de empezar (decidido con el dueño, 06-12-2026: era el mismo modelo releyendo el repo y alargaba cada tarea). Las búsquedas y verificaciones van al `buscador` (es el «subagente de modelo económico» de las auditorías). Las instrucciones son genéricas y están en `.claude/modelos.md` (subagentes en `.claude/agents/`):
+El dueño trabaja con un modelo principal fijo (Opus 5.6 desde el 22-12-2026; antes Fable 5.2), que decide el enfoque y ejecuta directo; cada pedido se clasifica al empezar (básica / delicada) y solo en las delicadas (reglas, `functions/`, ciclo diario/PPC, pases a producción) el subagente `asesor` (Opus 5.6, esfuerzo alto) revisa el cambio terminado, al final. Ya no se consulta al asesor antes de empezar (decidido con el dueño, 06-12-2026: era el mismo modelo releyendo el repo y alargaba cada tarea). Las búsquedas y verificaciones van al `buscador` (es el «subagente de modelo económico» de las auditorías). Las instrucciones son genéricas y están en `.claude/modelos.md` (subagentes en `.claude/agents/`):
 
 @.claude/modelos.md
 
