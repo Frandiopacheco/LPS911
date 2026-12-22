@@ -130,7 +130,7 @@ Botón `#fplano` en la barra (si `canPla()` y no es celular) → `lkPlano()` (pl
 - **Und · Metrado · Saldo** solo con `MC`: modos «Metrado» y «Personal», y en la revisión de propuestas (el SC puede cambiar el metrado). `fx` = columnas fijas (6 o 9); úsalo en todo `colspan`.
 - **Nombre de la actividad en una línea**, con «…» y completo en el `title`.
 - **«∉» fuera de las filas:** botón `#fcat` «∉ N» en la barra (`LK_OFF`, `lkOffCat` con caché); tocarlo (`U.onlyCat`, no se guarda) deja solo esas filas, ya con su «∉» para asignarlas. La marca «SC» sigue en la fila.
-- **Siguen (aprobar antes):** etapa 2, barra rayada con restricción pendiente, resumen por semana y «Sin fecha» a la vista; etapa 3, una línea por ambiente con los SC por día y plegar ambientes.
+- Etapa 2 hecha el 22-12-2026 (abajo, «Días en riesgo»). **Sigue (aprobar antes):** etapa 3, una línea por ambiente con los SC por día y plegar ambientes.
 - Prueba: `tests/e2e/lookahead-ancho.spec.js`.
 
 ## Dónde estoy y elegir varias filas (22-12-2026, pedido del dueño) · `js/look-ubica.js`
@@ -141,3 +141,10 @@ Botón `#fplano` en la barra (si `canPla()` y no es celular) → `lkPlano()` (pl
 - **Clic derecho** en una fila: con varias elegidas, `lkSelMenu` (±1 día, mover días, cambiar de ambiente, subir/bajar, quitar selección); en otra fila, su `actMenu`. Escribiendo en un campo queda el menú del navegador; en modo consulta avisa que se toque «Programar».
 - **Subir/Bajar** (`lkGrpShift`) salta las filas que no están a la vista (terminadas, filtradas): antes parecía que no hacía nada. Arrastrar el n.º de una elegida lleva las elegidas de ese ambiente (`lkGrpReorder`).
 - Prueba: `tests/e2e/lookahead-ubica.spec.js`.
+
+## Días en riesgo, conteo por semana y «Sin fecha» (etapa 2, 22-12-2026; regla revisada y aprobada por el dueño)
+- **Regla, por cada día programado** (`lkRiskTo(aid)` + `lkRiskDay(x,d,hasta,hoy)`; solo pinta, no cambia datos): 1) si ya pasó, llena; 2) sin restricciones pendientes, llena; 3) si alguna pendiente no tiene compromiso (`comp`) o ya venció (`comp < hoy`), **rayado**; 4) si el último compromiso es **antes** de ese día, llena; si es ese día o después, **rayado**. El dueño eligió «solo los días en riesgo» frente a rayar toda la barra. Usa el **compromiso**, no la fecha requerida (`need`). Tampoco se raya hoy si ya hay registro de Campo, ni lo posterior a «terminada».
+- Clase `td.risk`; el título del día dice qué falta y su compromiso, y la «R» (`restrTip`) también muestra el compromiso. No se marca en la versión cliente ni al ver una versión guardada (`LIVE`).
+- **Conteo por semana** (`LKWK`, `lkWkSync`): «N act. · M en riesgo» de lo que se ve con los filtros. Va en un `<small>` que se llena **después** de dibujar: no lo metas en el HTML del encabezado (`head`), porque cada cambio rehacería toda la tabla. La primera fila del encabezado mide 42 px (`top` de la segunda, igual).
+- **«Sin fecha N»** (`#fnod`, `U.onlyNod`, no se guarda): actividades con nombre, sin ningún día y sin terminar. Con el filtro puesto, la fila sigue a la vista al ponerle el primer día (`LK_KEEP`).
+- Prueba: `tests/e2e/lookahead-riesgo.spec.js`.
