@@ -5752,9 +5752,13 @@ body.lkdock .lkub{max-width:calc(var(--lwa,210px) - 8px)}
 .lkun{padding:12px}
 @media (pointer:coarse){.pop .lkusb,.pop .lkua{min-height:42px}}
 /* Lookahead: día en riesgo (restricción que no se asegura para ese día) y conteo por semana */
-td.d.on.risk::after{background:repeating-linear-gradient(135deg,var(--c) 0 4px,color-mix(in srgb,var(--c) 26%,var(--panel)) 4px 9px)}
+/* solo background-image: el color del SC queda debajo y el día nunca se ve vacío en un navegador antiguo */
+:root{--rk-st:rgba(255,255,255,.74)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rk-st:rgba(24,29,27,.74)}}
+:root[data-theme="dark"]{--rk-st:rgba(24,29,27,.74)}
+td.d.on.risk::after{background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--rk-st) 4px 9px)}
 td.d.on.risk .qv{color:var(--ink)}td.d.on.risk .qv::before{content:"";position:absolute;z-index:-1;inset:8px 24%;border-radius:3px;background:var(--panel)}
-#gw.qm td.d.on.qz.risk::after{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 55%,transparent) 0 2px,transparent 2px 8px)}
+#gw.qm td.d.on.qz.risk::after{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 55%,transparent) 0 2px,transparent 2px 8px)}
 .g .wkh small{display:block;font:500 11.5px/1.25 var(--f-ui);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g .wkh small b{font:inherit;font-weight:700;color:var(--bad)}.g th.wkh.wsel small,.g th.wkh.wsel small b{color:var(--accent-ink)}
 /* pantalla angosta y Lookahead acoplado: al desplazarse solo queda fija la columna Actividad; el nombre del ambiente se queda en ese ancho */

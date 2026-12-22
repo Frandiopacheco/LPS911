@@ -27,6 +27,12 @@ test('la ruta dice piso, sector y ambiente al bajar, y salta a otro lugar', asyn
   await expect(page.locator('#grid tr[data-sec-row]')).toHaveCount(1);
   await page.click('#fsec'); await page.click('#pop [data-do="all"]');
   await expect(page.locator('#fsec')).toContainText('Todos los sectores');
+  // con todo plegado, saltar a un ambiente abre su piso y su sector
+  await page.evaluate(() => { U.collapsed = [...S.pis.keys(), ...S.sec.keys()]; render(); });
+  await expect(page.locator('#grid tr[data-ambh]')).toHaveCount(0);
+  await page.click('#lkub'); await page.fill('#lkuq', 'oficina 52'); await page.keyboard.press('Enter');
+  await expect(page.locator('#grid tr[data-ambh="z5_2"]')).toBeInViewport();
+  await expect(page.locator('#lkub')).toContainText('Óficina 52');
   noErrors(errors, 'ruta');
 });
 
@@ -52,6 +58,8 @@ test('elegir filas: clic, Ctrl+clic y clic derecho para moverlas juntas', async 
   await page.click('#pop [data-do="p1"]');
   await expect.poll(() => dias(page, 'e0')).toEqual(E);
   await expect.poll(() => dias(page, 't1')).toEqual(T);
+  // en la revisión de propuestas no se eligen filas en grupo
+  expect(await page.evaluate(() => { const a = lkSelOk(); U.rev = true; const b = lkSelOk(); U.rev = false; return [a, b]; })).toEqual([true, false]);
   // clic derecho en otra fila: sus propias acciones
   await row('i0').locator('td.s4').click({ button: 'right' });
   await expect(page.locator('#grid tr.asel')).toHaveCount(0);
