@@ -43,7 +43,7 @@ function buildLookShell(main){
   gridRows=null;gridHead='';
   main.innerHTML=`<div class="view">
   <div class="bar lkbar">
-    <span class="lkz lkz1"><input type="search" id="fq" placeholder="Buscar ambiente, actividad o SC (varios: separa con coma)" aria-label="Buscar"><select id="fsec" aria-label="Sector"></select><span id="fgrp"></span><span id="fday"></span><button class="ib fclr" id="fclr" hidden title="Quitar búsqueda, sector, subcontratistas y filtros">✕ Quitar filtros</button></span>
+    <span class="lkz lkz1"><input type="search" id="fq" placeholder="Buscar ambiente, actividad o SC (varios: separa con coma)" aria-label="Buscar"><button class="ib" id="fsec" aria-haspopup="true" aria-label="Sector"></button><span id="fgrp"></span><span id="fday"></span><button class="ib fclr" id="fclr" hidden title="Quitar búsqueda, sector, subcontratistas y filtros">✕ Quitar filtros</button></span>
     <button class="ib" id="fmore" aria-expanded="false" aria-haspopup="true" title="Grilla o flujo, semanas visibles, lo oculto, filtros y plegar">Vista <span class="fmn" id="fmn" hidden></span> ▾</button>
     <span class="lkz lkprog" id="lkprog" hidden aria-label="Herramientas para programar"></span>
     <span class="sp" style="flex:1"></span>
@@ -93,7 +93,7 @@ function buildLookShell(main){
   lkPopWire();
   $('#fclr').onclick=()=>{clearTimeout(lkQTimer);lkQTimer=0;U.q='';U.sector='';U.sc='';U.grp='';LKOGX.clear();U.onlyWin=false;U.onlyRestr=false;U.onlyObs=false;U.onlyCat=false;U.changes=false;U.acts=[];const q=$('#fq');if(q)q.value='';gridRows=null;saveUI();requestRender();moreSync();toast('Filtros quitados')};
   $('#fleg').onchange=e=>{U.legOff=!e.target.checked;saveUI();moreSync()};moreSync();
-  $('#fsec').onchange=e=>{U.sector=e.target.value;saveUI();requestRender()};
+  $('#fsec').onclick=e=>lkuOpen(e.currentTarget,'filtro');
   $('#fgrp').onclick=e=>{const b=e.target.closest('[data-grp]');if(b)lkGrpSet(b.dataset.grp)};
   $('#fact').onclick=e=>{if(!pop.hidden&&popFor===e.currentTarget){closePop();return}actPop(e.currentTarget)};
   $('#fmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;U.qmode=b.dataset.m;saveUI();closeQEditor(true);requestRender();if(U.qmode==='metrado')requestAnimationFrame(()=>requestAnimationFrame(lkQModeTip))};
@@ -119,7 +119,7 @@ function buildLookShell(main){
   $('#legend').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const id=c.dataset.id;let L=scSel();
     if(e.ctrlKey||e.metaKey||e.shiftKey)L=L.includes(id)?L.filter(z=>z!==id):[...L,id];else L=L.length===1&&L[0]===id?[]:[id];
     U.sc=L.join(',');saveUI();requestRender()};
-  wireGrid($('#grid'));$('#gw').addEventListener('scroll',()=>{closeQEditor(true);virtScroll()},{passive:true});
+  wireGrid($('#grid'));$('#gw').addEventListener('scroll',()=>{closeQEditor(true);virtScroll();lkuSoon()},{passive:true});
   main.dataset.built='1';
 }
 let gridRows=null,gridHead='',lkQTimer=0;
@@ -169,7 +169,7 @@ function renderLookInner(main){
   const secs=[...S.sec.values()].filter(s=>vset.has(pisoOfSecObj(s))).sort((a,b)=>pOrd(pisoOfSecObj(a))-pOrd(pisoOfSecObj(b))||byOrder(a,b));
   if(U.sector&&!secs.some(s=>s.id===U.sector))U.sector='';
   {const fa=$('#fact');if(fa){fa.textContent=actBtnLabel();fa.classList.toggle('on',U.acts.length>0)}}
-  $('#fsec').innerHTML='<option value="">Todos los sectores'+(U.piso?' del piso':'')+'</option>'+secs.map(s=>`<option value="${s.id}"${U.sector===s.id?' selected':''}>${U.piso?'':esc((S.pis.get(pisoOfSecObj(s))||{}).code||'')+' · '}${esc(s.code)} · ${esc(s.name)}</option>`).join('');
+  lkuSecBtn();
   {const fw=$('#fwin');if(fw.value!==String(U.win)){if(![...fw.options].some(o=>o.value===String(U.win)))fw.insertAdjacentHTML('beforeend',`<option value="${U.win}">${U.win} sem</option>`);fw.value=String(U.win)}}
   $$('#fmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===U.qmode));$('#gw').classList.toggle('qm',U.qmode==='metrado');$('#gw').classList.toggle('qp',U.qmode==='personal');
   $('#fonly').checked=U.onlyWin;$('#fpastc').checked=!!U.showPast;$('#frestr').checked=U.onlyRestr;
@@ -261,7 +261,7 @@ function renderGrid(tbl,days,dset){LK_PAST=0;LK_OFF=0;LK_DONE=0;LK_GHN=0;LK_MXT=
   const nd=days.length;const MC=U.qmode==='metrado'||(U.qmode==='personal'&&!CV)||RV,fx=MC?9:6;lkFit(nd,MC);const LKCO=!CV&&typeof lkcOn==='function'&&lkcOn();/* Control de proyecto no edita: su ⋯ solo abre los comentarios (los ingenieros comentan desde el ⋯ al programar) */const LKCP=LKCO&&typeof isPlanArea==='function'&&isPlanArea();const ro=canWrite&&!PM()?'':' readonly';const roS=CV?' readonly':ro;const QM=U.qmode==='metrado';/* la tira de flujos solo con el «Asistente de programación» encendido (25-10-2026) */const FSTRIP=U.lkGh&&!CV&&!(U.ver&&U.verMode==='ver')&&typeof frevStripMap==='function'?frevStripMap():null;const PERS=U.qmode==='personal'&&!CV;const H1=PERS&&scSel().length===1?scSel()[0]:'';const HIS=H1?new Map(days.map(x=>[x.d,0])):null;let HNR=0;
   /* (auditoría de código 08/10, L2) el HTML de cada fila se arma recién cuando se pinta (LkRow): en el Lookahead grande, solo
      las filas visibles. Lo que la fila lee de afuera se fija aquí (o lo repone lkCtx al armarla después, al desplazarse). */
-  const ctx=lkCtx();
+  const ctx=lkCtx();lkuSet(ctx);
   let head='<colgroup><col class="s0"><col class="s3"><col class="s4">'+(MC?'<col class="cU"><col class="cM"><col class="cS">':'')+'<col class="cN"><col class="cI"><col class="cF">'+'<col>'.repeat(nd)+'</colgroup>';
   head+='<thead><tr><th class="fx s0" rowspan="2">Ítem</th><th class="fx s3" rowspan="2">Subcontratista</th><th class="fx s4" rowspan="2">Actividad</th>'+(!MC?'':'<th class="fx cU" rowspan="2">Und</th><th class="fx cM" rowspan="2">Metrado</th>'+(PERS?'<th class="fx cS" rowspan="2" title="Con metrado: rendimiento por persona al día (vacío = el del catálogo). Sin metrado: cuadrilla fija (personas)">Rend.</th>':'<th class="fx cS" rowspan="2" title="Metrado total menos lo programado">Saldo</th>'))+'<th class="fx cN" rowspan="2" title="Días programados">Días</th><th class="fx cI" rowspan="2">Inicio</th><th class="fx cF" rowspan="2">Fin</th>';
   for(let w=U.week;w<U.week+U.win;w++){const wd=weekDays(w);head+=`<th class="wkh${U.wkF===w?' wsel':''}" colspan="6" data-wkh="${w}" title="${U.wkF===w?'Clic para ver todas las semanas':'Clic para ver solo las actividades de la semana '+w}"><b>Sem ${w}</b><span>${fmtD(wd[0])} – ${fmtD(wd[5])}</span></th>`}
@@ -613,7 +613,7 @@ let LKHK=null;
 function lkHov(e){if(!(typeof mxPC==='function'&&mxPC()))return;const c=e.target&&e.target.closest?e.target.closest('td.d,th.dh'):null;const d=c?(c.dataset.d||c.dataset.dh||''):'';if(LKHK===d)return;LKHK=d;
   let st=document.getElementById('lkhovst');if(!st){st=document.createElement('style');st.id='lkhovst';document.head.appendChild(st)}
   st.textContent=d?`#grid td.d[data-d="${d}"]{box-shadow:inset 0 0 0 999px var(--lkhov)}#grid th.dh[data-dh="${d}"]{box-shadow:inset 0 0 0 999px var(--lkhov)}`:''}
-function wireGrid(tbl){tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);tbl.addEventListener('pointerleave',()=>{LKHK=null;const st=document.getElementById('lkhovst');if(st)st.textContent=''});
+function wireGrid(tbl){lkuWire(tbl);tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);tbl.addEventListener('pointerleave',()=>{LKHK=null;const st=document.getElementById('lkhovst');if(st)st.textContent=''});
   const lz=e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.dataset.lz)scFill(t)};tbl.addEventListener('mousedown',lz,true);tbl.addEventListener('touchstart',lz,{capture:true,passive:true});tbl.addEventListener('focusin',lz,true);
   tbl.addEventListener('focusin',e=>{const t=e.target;if(t.classList.contains('ci'))t.dataset.o=t.value;if(t.tagName==='INPUT'&&t.dataset.a&&t.dataset.f==='name'&&!t.readOnly)actSuggest(t);const a=t.dataset&&t.dataset.a||null;if(a!==myAct){myAct=a;sendPresence()}});
   tbl.addEventListener('focusout',e=>{const t=e.target;if(t.classList.contains('ci')){commitField(t);delete t.dataset.o;setTimeout(()=>{if(!tbl.contains(document.activeElement)&&myAct){myAct=null;sendPresence()}flushDeferred()},0)}});
@@ -637,7 +637,7 @@ function wireGrid(tbl){tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);t
     if(b.dataset.obs){obsMenu(b,b.dataset.obs);return}
     if(b.dataset.buf){cliBufClick(b);return}
     if(b.dataset.tg){const id=b.dataset.tg;U.collapsed=U.collapsed.includes(id)?U.collapsed.filter(x=>x!==id):[...U.collapsed,id];saveUI();requestRender()}
-    else if(b.dataset.actmenu){if(e.ctrlKey||e.metaKey||e.shiftKey||SELA.size)selToggle(b.dataset.actmenu);else actMenu(b,b.dataset.actmenu)}
+    else if(b.dataset.actmenu){if(e.ctrlKey||e.metaKey||e.shiftKey||SELA.size)lkPick(b.dataset.actmenu,e.shiftKey);else actMenu(b,b.dataset.actmenu)}
     else if(b.dataset.ambmenu)ambMenu(b,b.dataset.ambmenu);
     else if(b.dataset.addamb)addAmbMenu(b,b.dataset.addamb,null);
     else if(b.dataset.addact)addAct(b.dataset.addact);
@@ -691,7 +691,7 @@ function wireGrid(tbl){tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);t
     const td=e.target.closest('tr[data-gh] td.d');if(td&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey))lkGhostDay(td.parentElement.dataset.gh,td.dataset.d)});
   tbl.addEventListener('click',e=>{const b=e.target.closest('[data-qrep]');if(!b)return;e.stopPropagation();const x=S.act.get(b.dataset.qrep);if(!x)return;
     distribute(x.id,(x.days||[]).filter(d=>(x.qty||{})[d]==null).sort(),null)});
-  tbl.addEventListener('click',e=>{const h=e.target.closest('.anum:not(.dg)');if(!h)return;const tr=h.closest('tr[data-a]');if(tr)lkRowSel(tr.dataset.a)});
+  tbl.addEventListener('click',e=>{const h=e.target.closest('.anum:not(.dg)');if(!h)return;const tr=h.closest('tr[data-a]');if(tr)lkRowTap(tr.dataset.a,e.pointerType==='touch')});
   tbl.addEventListener('pointerdown',e=>{const h=e.target.closest('.anum.dg');if(!h||e.button!==0)return;const tr=h.closest('tr[data-a]');const x=tr&&S.act.get(tr.dataset.a);if(!x)return;
     e.preventDefault();e.stopPropagation();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
     const drag={x,tr,tgt:null,after:false,moved:false,y0:e.clientY};tr.classList.add('ordsrc');document.body.classList.add('ordrag');
@@ -699,7 +699,7 @@ function wireGrid(tbl){tbl.addEventListener('pointerover',lkHov);lkOgWire(tbl);t
     const mv=ev=>{if(Math.abs(ev.clientY-drag.y0)>4)drag.moved=true;const el=document.elementFromPoint(ev.clientX,ev.clientY);const r=el&&el.closest('tr[data-a]');clr();drag.tgt=null;
       if(!r||r===tr)return;const y=S.act.get(r.dataset.a);if(!y||y.ambId!==x.ambId)return;const b=r.getBoundingClientRect();drag.tgt=y;drag.after=ev.clientY>b.top+b.height/2;r.classList.add(drag.after?'orda':'ordb')};
     const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clr();tr.classList.remove('ordsrc');document.body.classList.remove('ordrag');
-      if(drag.moved&&drag.tgt)reorderAct(x,drag.tgt,drag.after);else if(!drag.moved)lkRowSel(x.id)};
+      if(drag.moved&&drag.tgt){if(SELA.size>1&&SELA.has(x.id))lkGrpReorder([...SELA],drag.tgt,drag.after);else reorderAct(x,drag.tgt,drag.after)}else if(!drag.moved)lkRowTap(x.id,e.pointerType==='touch')};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)},true);
   tbl.addEventListener('pointerup',e=>{if(qtap){const td=e.target.closest('td.d');if(td===qtap.td&&Math.hypot(e.clientX-qtap.x,e.clientY-qtap.y)<10)openQEditor(td);qtap=null;return}if(!tap)return;const td=e.target.closest('td.d');if(td===tap.td&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<10){const a=S.act.get(td.parentElement.dataset.a);if(a&&td.classList.contains('lib')){tap=null;lkReopen(a);return}if(a){paint={on:!(a.days||[]).includes(td.dataset.d),cells:new Map()};paintCell(td);endPaint()}}tap=null});
 }
@@ -941,7 +941,7 @@ function actMenu(btn,aid){if(cliOn()){cliActMenu(btn,aid);return}const x=S.act.g
   const LKCm=typeof lkcOn==='function'&&lkcOn()?lkcOpenOf('act:'+aid).length:-1;
   /* 25-10-2026 (dueño): agrupado por momento, Programar primero, luego Preparar (restricción, liberación) y Organizar */
   openPop(btn,`<div class="ph">Programar</div><button data-do="mvb">Mover sus días…</button>${hasM(x)&&(x.days||[]).length?(PM()||cliOn()?`<button data-do="rep">Repartir el metrado en los días marcados<kbd>${(x.days||[]).length} días</kbd></button>`:`<button data-do="qauto">Repartir el metrado parejo desde mañana<kbd>${x.qa===true?'automático':'manual'}</kbd></button>`):''}<button data-do="clr">Borrar días programados</button>${doneOf(x)?'<button data-do="reo">Reabrir actividad (quitar “terminada”)</button>':''}<div class="ph">Preparar</div><button data-do="rst">Agregar restricción</button>${canLibAsk(x)?`<button data-do="lib">◆ ${libOf(aid)&&!libDone(libOf(aid).st)?'Ver liberación':'Solicitar liberación…'}</button>`:''}${LKCm>=0?`<div class="ph">Coordinar</div><button data-do="com">💬 ${LKCm?'Comentarios<kbd>'+LKCm+' abierto'+(LKCm>1?'s':'')+'</kbd>':'Comentar…'}</button>`:''}<div class="ph">Organizar</div><button data-do="ins">Insertar actividad debajo<kbd>Ctrl+Enter</kbd></button><button data-do="dup">Duplicar con sus días</button>${typeof canAmbMove==='function'&&canAmbMove()?'<button data-do="amb">Cambiar de ambiente…</button>':''}<button data-do="sel">Seleccionar para mover en bloque<kbd>Ctrl+clic</kbd></button><div class="pmr"><button data-do="up">↑ Subir</button><button data-do="dn">↓ Bajar</button></div><hr><button data-do="del" class="danger">Eliminar actividad</button>`,
-  {com:()=>setTimeout(()=>lkcOpen(btn,'act:'+aid),0),sel:()=>selToggle(aid),amb:()=>setTimeout(()=>ambMoveDialog(btn,[aid]),0),buf:()=>setTimeout(()=>bufDialog(btn,'x',aid,'la actividad '+(x.name||'')),0),mvb:()=>setTimeout(()=>blockMoveDialog(btn,[aid],x.name||'la actividad'),0),reo:()=>reopenDone(aid),ins:()=>insertAct(aid),dup:()=>insertAct(aid,true),up:()=>moveItem('acts','ambId',x,-1),dn:()=>moveItem('acts','ambId',x,1),
+  {com:()=>setTimeout(()=>lkcOpen(btn,'act:'+aid),0),sel:()=>selToggle(aid),amb:()=>setTimeout(()=>ambMoveDialog(btn,[aid]),0),buf:()=>setTimeout(()=>bufDialog(btn,'x',aid,'la actividad '+(x.name||'')),0),mvb:()=>setTimeout(()=>blockMoveDialog(btn,[aid],x.name||'la actividad'),0),reo:()=>reopenDone(aid),ins:()=>insertAct(aid),dup:()=>insertAct(aid,true),up:()=>PM()?moveItem('acts','ambId',x,-1):lkGrpShift([aid],-1),dn:()=>PM()?moveItem('acts','ambId',x,1):lkGrpShift([aid],1),
    clr:()=>apply([op('acts',aid,{...x,days:[],qty:{}})],'Días borrados'),rst:()=>newRestr(aid),lib:()=>setTimeout(()=>libAsk(aid),0),rep:()=>distribute(aid,(x.days||[]).slice().sort(),null),qauto:()=>{const y=S.act.get(aid);if(y)apply([op('acts',aid,qAutoFill(y))],'Metrado repartido parejo desde mañana (la fila vuelve a reparto automático)')},
    del:()=>apply([arc('acts',aid)],PM()?`Pedido de quitar “${x.name||'sin nombre'}” (queda en tu propuesta)`:`Actividad “${x.name||'sin nombre'}” eliminada (queda en la Papelera de Configuración)`)})}
 function ambMenu(btn,ambId){if(cliOn()){cliAmbMenu(btn,ambId);return}const a=S.amb.get(ambId);if(!a)return;

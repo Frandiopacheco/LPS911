@@ -58,8 +58,8 @@ test('Lookahead grande: solo se arma el HTML de las filas que se pintan', async 
   const st = () => page.evaluate(() => ({ n: LKHB, total: GV.rows.length, armadas: GV.rows.filter(r => r.s !== null).length, tramo: GV.r1 - GV.r0,
     tramoArmado: GV.rows.slice(GV.r0, GV.r1).every(r => r.s !== null) }));
   // redibujar (como cuando llega un cambio): solo se arma el tramo visible
-  await page.evaluate(() => { LKHB = 0; render(); });
-  const a = await st();
+  // (dibujar y medir en el mismo paso: si no, un dato que llega al abrir redibuja en medio y se cuentan dos dibujos)
+  const a = await page.evaluate(() => { LKHB = 0; render(); return { n: LKHB, total: GV.rows.length, armadas: GV.rows.filter(r => r.s !== null).length, tramo: GV.r1 - GV.r0 }; });
   expect(a.total, 'obra grande').toBeGreaterThan(2000);
   expect(a.n, 'filas armadas al redibujar').toBe(a.tramo);
   expect(a.armadas).toBe(a.tramo);
